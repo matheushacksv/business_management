@@ -12,7 +12,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Case, CharField, Exists, F, OuterRef, ProtectedError, Q, Value, When
+from django.db.models import Case, CharField, Exists, F, Max, OuterRef, ProtectedError, Q, Value, When
 from django.db.models.functions import Coalesce
 
 from apps.companies.services import list_companies_service, normalize_cnpj
@@ -356,6 +356,7 @@ def list_transactions_service(
     group=None, subgroup_id=None, account_id=None, contact_id=None,
     amount_min=None, amount_max=None, search: str | None = None, ordering: str | None = None,
 ):
+    _extend_recurring_daily()
     # Every filter is optional; list values become `__in` lookups (multi-select)
     filters = {
         'company_id': company_id, 'date__gte': date_from, 'date__lte': date_to,
@@ -805,6 +806,7 @@ def invoices_zip(invoices) -> bytes:
 # Series services (installments / recurring)
 
 MAX_SERIES_COUNT = 120  # 10 years of monthly occurrences
+RECURRING_MONTHS = 12  # a recurring series always has its occurrences up to 12 months ahead
 SERIES_EDITABLE_FIELDS = ('amount', 'subgroup_id', 'account_id', 'contact_id', 'reference', 'notes')
 
 
@@ -822,13 +824,14 @@ def split_amount(total: Decimal, count: int) -> list[Decimal]:
 
 
 def create_series_service(
-    *, user: User, kind: str, count: int, first_date: dt.date, company_id: int, subgroup_id: int,
+    *, user: User, kind: str, first_date: dt.date, count: int | None = None, company_id: int, subgroup_id: int,
     type: str, amount: Decimal | None = None, total_amount: Decimal | None = None,
     status: str = TransactionStatus.PLANNED, account_id: int | None = None,
     contact_id: int | None = None, reference: str = '', notes: str = '',
 ) -> TransactionSeries:
-    # ponytail: fixed-length only; open-ended recurrence needs a scheduler creating future rows
-    if not 1 <= count <= MAX_SERIES_COUNT:
+    if kind == SeriesKind.RECURRING:  # no end: the first 12 months now, the next ones as months go by
+        count = RECURRING_MONTHS
+    if count is None or not 1 <= count <= MAX_SERIES_COUNT:
         raise ValidationError(f'count must be between 1 and {MAX_SERIES_COUNT}')
     if kind == SeriesKind.INSTALLMENT:
         if count < 2:
@@ -902,9 +905,11 @@ def update_series_service(*, user: User, series_id: int, from_index: int = 1, **
 
 
 def cancel_series_service(*, user: User, series_id: int, from_index: int = 1) -> int:
-    """Delete PLANNED occurrences from `from_index` on. Realized ones are history and stay."""
+    """Delete PLANNED occurrences from `from_index` on. Realized ones are history and stay.
+    A recurring series ends here: no more occurrences are created."""
     series = get_series_service(user=user, series_id=series_id)
     with transaction.atomic(), pghistory.context(user=user.pk):
+        TransactionSeries.objects.filter(pk=series.pk).update(ended=True)
         deleted, _ = series.transactions.filter(    #type:ignore
             series_index__gte=from_index, status=TransactionStatus.PLANNED
         ).delete()
@@ -912,3 +917,44 @@ def cancel_series_service(*, user: User, series_id: int, from_index: int = 1) ->
             series.delete()
     return deleted
 
+
+
+def extend_recurring_series(today: dt.date | None = None) -> int:
+    """Recurring series not ended get their next occurrences (copies of the last one, planned) until
+    the month 11 months from now. Idempotent; returns how many were created."""
+    today = today or timezone.localdate()
+    horizon = add_months(today.replace(day=1), RECURRING_MONTHS)  # first day after the covered months
+    due = (TransactionSeries.objects.filter(kind=SeriesKind.RECURRING, ended=False)
+           .annotate(last=Max('transactions__date')).filter(last__lt=add_months(horizon, -1)))
+    created = 0
+    for series in due:
+        occurrences = series.transactions.order_by('series_index')  # type:ignore
+        first, last = occurrences.first(), occurrences.last()
+        new, index = [], last.series_index
+        while (day := add_months(first.date, index)) < horizon:
+            index += 1
+            new.append(Transaction(
+                company_id=last.company_id, subgroup_id=last.subgroup_id, account_id=last.account_id,
+                contact_id=last.contact_id, type=last.type, amount=last.amount, reference=last.reference,
+                notes=last.notes, status=TransactionStatus.PLANNED, date=day, series=series, series_index=index,
+            ))
+        try:
+            with transaction.atomic(), pghistory.context(source='recurring'):
+                Transaction.objects.bulk_create(new)
+                TransactionSeries.objects.filter(pk=series.pk).update(count=index)
+        except IntegrityError:  # another request extended it meanwhile
+            continue
+        created += len(new)
+    return created
+
+
+_extended_on: dt.date | None = None
+
+
+def _extend_recurring_daily() -> None:
+    """ponytail: no scheduler in the stack: the first transaction query of the day (per process) extends
+    the recurring series; move to a daily job if one appears."""
+    global _extended_on
+    if _extended_on != timezone.localdate():
+        extend_recurring_series()
+        _extended_on = timezone.localdate()

@@ -114,7 +114,7 @@ class TransactionOut(ModelSchema):
 
 class CreateSeries(Schema):
     kind: SeriesKind
-    count: int = Field(ge=1, le=120)
+    count: int | None = Field(None, ge=1, le=120)  # installments only: recurring has no end
     first_date: dt.date
     company_id: int
     subgroup_id: int

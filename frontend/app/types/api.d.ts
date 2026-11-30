@@ -3184,7 +3184,7 @@ export interface components {
         CreateSeries: {
             kind: components["schemas"]["SeriesKind"];
             /** Count */
-            count: number;
+            count?: number | null;
             /**
              * First Date
              * Format: date

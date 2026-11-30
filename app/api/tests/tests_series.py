@@ -107,8 +107,18 @@ class SeriesEndpointTests(TestCase):
         self.assertEqual(D(data['total_amount']), D('54000.00'))
         self.assertEqual(data['transactions'][-1]['date'], '2026-12-05')
 
-    def test_single_recurring_occurrence_is_allowed(self):
-        self.assertEqual(len(self.create(kind='recurring', count=1, total_amount=None, amount='10')['transactions']), 1)
+    def test_recurring_has_no_end_until_cancelled(self):
+        data = self.create(kind='recurring', count=None, total_amount=None, amount='10', first_date='2026-01-31')
+        self.assertEqual(len(data['transactions']), 12)  # no months asked: always a year ahead
+        last = Transaction.objects.get(series_id=data['id'], series_index=12)
+        Transaction.objects.filter(pk=last.pk).update(amount=D('15'))  # e.g. "reajuste" from here on
+        self.assertEqual(services.extend_recurring_series(date(2026, 3, 10)), 2)  # Jan 2027 and Feb 2027
+        self.assertEqual(services.extend_recurring_series(date(2026, 3, 10)), 0)
+        new = Transaction.objects.filter(series_id=data['id'], series_index__gt=12).order_by('series_index')
+        self.assertEqual([(t.date, t.amount, t.status) for t in new],
+                         [(date(2027, 1, 31), D('15'), 'planned'), (date(2027, 2, 28), D('15'), 'planned')])
+        services.cancel_series_service(user=self.admin, series_id=data['id'], from_index=10)
+        self.assertEqual(services.extend_recurring_series(date(2027, 6, 1)), 0)  # cancelled: ends
 
     def test_series_occurrences_appear_in_transaction_list(self):
         series = self.create(count=3, total_amount='300')
@@ -179,7 +189,7 @@ class SeriesEndpointTests(TestCase):
                                  content_type='application/json', headers=auth_for(user or self.finance))
 
     def test_update_from_index(self):
-        series = self.create(kind='recurring', count=6, total_amount=None, amount='1000')
+        series = self.create(kind='installment', count=6, total_amount='6000')
 
         response = self.patch(series['id'], {'amount': '1200.00', 'notes': ' reajuste '}, from_index=4)
 

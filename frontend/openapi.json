@@ -13493,10 +13493,17 @@
       "$ref": "#/components/schemas/SeriesKind"
      },
      "count": {
-      "maximum": 120,
-      "minimum": 1,
-      "title": "Count",
-      "type": "integer"
+      "anyOf": [
+       {
+        "maximum": 120,
+        "minimum": 1,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Count"
      },
      "first_date": {
       "format": "date",
@@ -13587,7 +13594,6 @@
     },
     "required": [
      "kind",
-     "count",
      "first_date",
      "company_id",
      "subgroup_id",

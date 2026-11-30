@@ -61,12 +61,8 @@ const modes = [
   { label: 'Recorrente', value: 'recurring' },
 ]
 const amountLabel = computed(() => (mode.value === 'installment' ? 'Valor total' : mode.value === 'recurring' ? 'Valor de cada mês' : 'Valor'))
-const preview = computed(() => {
-  if (mode.value === 'single' || !state.amount || !state.count) return ''
-  return mode.value === 'installment'
-    ? `${state.count}× de ${formatMoney(state.amount / state.count)} (centavos ajustados na 1ª)`
-    : `${state.count} meses · total ${formatMoney(state.amount * state.count)}`
-})
+const preview = computed(() => mode.value === 'installment' && state.amount && state.count
+  ? `${state.count}× de ${formatMoney(state.amount / state.count)} (centavos ajustados na 1ª)` : '')
 
 // "Criar e novo": keeps company, date, type, status, subgroup and account for the next one
 const again = ref(false)
@@ -104,12 +100,13 @@ async function submit(event?: Event) {
     } else {
       await unwrap(api.POST('/api/transaction-series', {
         body: {
-          ...common, kind: mode.value as any, count: state.count, first_date: state.date, company_id: state.company_id,
+          ...common, kind: mode.value as any, count: mode.value === 'installment' ? state.count : null, first_date: state.date,
+          company_id: state.company_id,
           amount: mode.value === 'recurring' ? amount : null,
           total_amount: mode.value === 'installment' ? amount : null,
         },
       }))
-      notifySuccess(`${state.count} lançamentos criados`)
+      notifySuccess(mode.value === 'installment' ? `${state.count} lançamentos criados` : 'Recorrente criado: todo mês, até ser cancelado')
       if (again.value) resetForNext()
       emit('saved', null, again.value)
     }
@@ -152,17 +149,17 @@ async function submit(event?: Event) {
       <UInputNumber v-model="state.amount" :min="0" :step="0.01" :increment="false" :decrement="false"
                     :format-options="{ style: 'currency', currency: 'BRL' }" locale="pt-BR" class="w-full" />
     </UFormField>
-    <UFormField v-if="mode !== 'single'" :label="mode === 'installment' ? 'Parcelas' : 'Meses'" required :hint="preview">
-      <UInputNumber v-model="state.count" :min="mode === 'installment' ? 2 : 1" :max="120" class="w-full" />
+    <UFormField v-if="mode === 'installment'" label="Parcelas" required :hint="preview">
+      <UInputNumber v-model="state.count" :min="2" :max="120" class="w-full" />
     </UFormField>
     <UFormField v-else label="Forma de pagamento">
       <USelect v-model="state.account_id" :items="accounts" placeholder="Opcional" class="w-full" />
     </UFormField>
 
-    <UFormField v-if="mode !== 'single'" label="Forma de pagamento">
+    <UFormField v-if="mode === 'installment'" label="Forma de pagamento">
       <USelect v-model="state.account_id" :items="accounts" placeholder="Opcional" class="w-full" />
     </UFormField>
-    <UFormField label="Cliente/Fornecedor" :class="mode === 'single' ? 'sm:col-span-2' : ''">
+    <UFormField label="Cliente/Fornecedor" :class="mode !== 'installment' ? 'sm:col-span-2' : ''">
       <AppContactSelect v-model="state.contact_id" :initial-label="t?.contact_name" />
     </UFormField>
 
