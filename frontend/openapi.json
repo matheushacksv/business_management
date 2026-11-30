@@ -10460,6 +10460,88 @@
     ]
    }
   },
+  "/api/contact/{contact_id}/timeline": {
+   "get": {
+    "operationId": "api_endpoints_dunning_customer_timeline_endpoint",
+    "summary": "Customer Timeline Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "contact_id",
+      "schema": {
+       "title": "Contact Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TimelineItemOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Contacts"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/contact/{contact_id}/log": {
+   "get": {
+    "operationId": "api_endpoints_dunning_customer_log_endpoint",
+    "summary": "Customer Log Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "contact_id",
+      "schema": {
+       "title": "Contact Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/LogItemOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Contacts"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/webhooks/pipedrive/deal": {
    "post": {
     "operationId": "api_endpoints_integrations_pipedrive_deal_webhook",
@@ -20866,11 +20948,24 @@
     "title": "ActivityIn",
     "type": "object"
    },
+   "InteractionKind": {
+    "enum": [
+     "note",
+     "reply",
+     "promise",
+     "agreement"
+    ],
+    "title": "InteractionKind",
+    "type": "string"
+   },
    "NoteOut": {
     "properties": {
      "id": {
       "title": "Id",
       "type": "integer"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/InteractionKind"
      },
      "text": {
       "title": "Text",
@@ -20887,6 +20982,34 @@
       ],
       "title": "Author Name"
      },
+     "occurred_at": {
+      "format": "date-time",
+      "title": "Occurred At",
+      "type": "string"
+     },
+     "promise_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Promise Date"
+     },
+     "promise_amount": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Promise Amount"
+     },
      "created_at": {
       "format": "date-time",
       "title": "Created At",
@@ -20895,7 +21018,11 @@
     },
     "required": [
      "id",
+     "kind",
      "text",
+     "occurred_at",
+     "promise_date",
+     "promise_amount",
      "created_at"
     ],
     "title": "NoteOut",
@@ -20906,6 +21033,71 @@
      "text": {
       "minLength": 1,
       "title": "Text",
+      "type": "string"
+     },
+     "kind": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/InteractionKind"
+       }
+      ],
+      "default": "note"
+     },
+     "occurred_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Occurred At"
+     },
+     "promise_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Promise Date"
+     },
+     "promise_amount": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Promise Amount"
+     },
+     "follow_up_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Follow Up Date"
+     },
+     "follow_up_title": {
+      "default": "",
+      "maxLength": 120,
+      "title": "Follow Up Title",
       "type": "string"
      }
     },
@@ -21484,6 +21676,183 @@
      "start_date"
     ],
     "title": "ConfigIO",
+    "type": "object"
+   },
+   "TimelineItemOut": {
+    "properties": {
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "activity",
+       "scheduled",
+       "interaction",
+       "call",
+       "legal"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "text": {
+      "default": "",
+      "title": "Text",
+      "type": "string"
+     },
+     "user_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Name"
+     },
+     "company_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Name"
+     },
+     "activity_kind": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ActivityKind"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "interaction_kind": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/InteractionKind"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "promise_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Promise Date"
+     },
+     "promise_amount": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Promise Amount"
+     },
+     "answered": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Answered"
+     },
+     "duration": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duration"
+     },
+     "record_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Record Url"
+     }
+    },
+    "required": [
+     "at",
+     "kind",
+     "title"
+    ],
+    "title": "TimelineItemOut",
+    "type": "object"
+   },
+   "LogItemOut": {
+    "properties": {
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "user_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Name"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "at",
+     "user_name",
+     "source",
+     "text"
+    ],
+    "title": "LogItemOut",
     "type": "object"
    },
    "EventStatus": {

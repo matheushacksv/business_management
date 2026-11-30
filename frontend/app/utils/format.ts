@@ -84,6 +84,8 @@ export const LABELS = {
 
 export const DUNNING_LABELS = {
   activityKind: { message: 'Mensagem', call: 'Ligação', task: 'Tarefa' } as Record<string, string>,
+  interactionKind: { reply: 'Resposta do cliente', promise: 'Promessa de pagamento', agreement: 'Acordo', note: 'Observação' } as Record<string, string>,
+  interactionColor: { reply: 'info', promise: 'warning', agreement: 'success', note: 'neutral' } as Record<string, 'info' | 'warning' | 'success' | 'neutral'>,
   activityIcon: { message: 'i-lucide-message-circle', call: 'i-lucide-phone', task: 'i-lucide-square-check' } as Record<string, string>,
   outcome: { open: 'Em aberto', resolved: 'Pago', renegotiated: 'Renegociado', legal: 'Jurídico', dismissed: 'Excluído' } as Record<string, string>,
 }

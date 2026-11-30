@@ -6,7 +6,7 @@ from typing import Literal
 from ninja import Schema
 from pydantic import Field
 
-from apps.dunning.models import ActivityKind, Outcome, Severity
+from apps.dunning.models import ActivityKind, InteractionKind, Outcome, Severity
 
 
 class StageIn(Schema):
@@ -183,12 +183,22 @@ class ConfigIO(Schema):
 
 class NoteIn(Schema):
     text: str = Field(min_length=1)
+    kind: InteractionKind = InteractionKind.NOTE
+    occurred_at: dt.datetime | None = None  # when it happened (default: now)
+    promise_date: dt.date | None = None
+    promise_amount: Decimal | None = Field(None, gt=0, max_digits=14, decimal_places=2)
+    follow_up_date: dt.date | None = None  # creates the next activity
+    follow_up_title: str = Field('', max_length=120)
 
 
 class NoteOut(Schema):
     id: int
+    kind: InteractionKind
     text: str
     author_name: str | None = None
+    occurred_at: dt.datetime
+    promise_date: dt.date | None
+    promise_amount: Decimal | None
     created_at: dt.datetime
 
     @staticmethod
@@ -203,3 +213,26 @@ class RenegotiateIn(Schema):
     down_payment: Decimal | None = Field(None, gt=0, max_digits=14, decimal_places=2)
     down_payment_date: dt.date | None = None
     close_contract: bool = False  # cancellation settled by agreement: the sale becomes canceled
+
+
+class TimelineItemOut(Schema):
+    at: dt.datetime
+    kind: Literal['activity', 'scheduled', 'interaction', 'call', 'legal']
+    title: str
+    text: str = ''
+    user_name: str | None = None
+    company_name: str | None = None
+    activity_kind: ActivityKind | None = None
+    interaction_kind: InteractionKind | None = None
+    promise_date: dt.date | None = None
+    promise_amount: Decimal | None = None
+    answered: bool | None = None
+    duration: int | None = None
+    record_url: str | None = None
+
+
+class LogItemOut(Schema):
+    at: dt.datetime
+    user_name: str | None
+    source: str | None  # system changes (e.g. api4com, asaas) have no user
+    text: str

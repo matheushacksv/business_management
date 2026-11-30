@@ -11,6 +11,7 @@ from api.schemas.dunning_dto import (
     CardOut,
     ConfigIO,
     InstallmentOut,
+    LogItemOut,
     NoteIn,
     NoteOut,
     PatchActivity,
@@ -20,8 +21,9 @@ from api.schemas.dunning_dto import (
     RenegotiateIn,
     StageIn,
     StageOut,
+    TimelineItemOut,
 )
-from apps.dunning import services
+from apps.dunning import history, services
 from apps.dunning.models import Cadence, Config, Stage
 from apps.users.permissions import CHANGE, DELETE, VIEW, require_permission
 
@@ -98,7 +100,7 @@ def list_notes_endpoint(request, card_id: int):
 @router.post('/dunning/card/{card_id}/notes', response={201: NoteOut})
 @require_permission('dunning', CHANGE)
 def add_note_endpoint(request, card_id: int, data: NoteIn):
-    return 201, services.add_note_service(user=request.user, card_id=card_id, text=data.text)
+    return 201, services.add_note_service(user=request.user, card_id=card_id, **data.dict())
 
 
 @router.patch('/dunning/activity/{activity_id}', response=ActivityOut)
@@ -198,3 +200,17 @@ def get_config_endpoint(request):
 @require_permission('dunning', CHANGE)
 def update_config_endpoint(request, data: ConfigIO):
     return services.update_config_service(**data.dict())
+
+
+# Customer page: collection timeline and change log
+
+@router.get('/contact/{contact_id}/timeline', response=list[TimelineItemOut], tags=['Contacts'])
+@require_permission('contacts', VIEW)
+def customer_timeline_endpoint(request, contact_id: int):
+    return history.customer_timeline_service(user=request.user, contact_id=contact_id)
+
+
+@router.get('/contact/{contact_id}/log', response=list[LogItemOut], tags=['Contacts'])
+@require_permission('contacts', VIEW)
+def customer_log_endpoint(request, contact_id: int):
+    return history.customer_log_service(user=request.user, contact_id=contact_id)

@@ -9,7 +9,9 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.companies.services import list_companies_service
-from apps.dunning.models import Activity, Cadence, CadenceStep, Card, CardNote, Config, Outcome, Severity, Stage
+from apps.dunning.models import (
+    Activity, ActivityKind, Cadence, CadenceStep, Card, CardNote, Config, InteractionKind, Outcome, Severity, Stage,
+)
 from apps.finance.models import Transaction, TransactionStatus, TransactionType
 from apps.legal.models import CollectionCase
 from apps.users.models import User
@@ -501,12 +503,25 @@ def list_notes_service(*, user: User, card_id: int):
     return CardNote.objects.filter(card=get_card_service(user=user, card_id=card_id)).select_related('author')
 
 
-def add_note_service(*, user: User, card_id: int, text: str) -> CardNote:
+def add_note_service(*, user: User, card_id: int, text: str, kind: str = InteractionKind.NOTE,
+                     occurred_at: dt.datetime | None = None, promise_date: dt.date | None = None,
+                     promise_amount: Decimal | None = None, follow_up_date: dt.date | None = None,
+                     follow_up_title: str = '') -> CardNote:
+    """Interaction with the customer, dated when it happened. A follow-up date creates the next activity
+    (e.g. "Verificar pagamento" on the promised day) in the same step."""
     if not text.strip():
         raise ValidationError('Empty note')
     card = get_card_service(user=user, card_id=card_id)
     with transaction.atomic(), pghistory.context(user=user.pk):
-        return CardNote.objects.create(card=card, author=user, text=text.strip())
+        note = CardNote.objects.create(
+            card=card, author=user, kind=kind, text=text.strip(), occurred_at=occurred_at or timezone.now(),
+            promise_date=promise_date if kind == InteractionKind.PROMISE else None,
+            promise_amount=promise_amount if kind == InteractionKind.PROMISE else None,
+        )
+        if follow_up_date:
+            Activity.objects.create(card=card, kind=ActivityKind.TASK, title=(follow_up_title.strip() or 'Follow-up')[:120],
+                                    due_date=follow_up_date)
+    return note
 
 
 def renegotiate_card_service(*, user: User, card_id: int, total: Decimal, count: int, first_due: dt.date,

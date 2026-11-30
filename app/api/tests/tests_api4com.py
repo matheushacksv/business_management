@@ -71,7 +71,7 @@ class Api4comTests(TestCase):
         self.assertNotIn('token', listed[0])
         self.assertTrue(self.api('get', '/me').json()['has_phone_line'])
 
-    def test_call_answered_completes_activity(self):
+    def test_answered_call_is_recorded_and_never_completes_the_activity(self):
         line = self.connect()
         r = self.api('post', f'/dunning/activity/{self.activity.pk}/call')
         self.assertEqual(r.status_code, 201, r.content)
@@ -80,29 +80,17 @@ class Api4comTests(TestCase):
 
         meta = body['metadata']
         self.assertEqual(self.hook(line, {'eventType': 'channel-answer', 'id': 'u1', 'metadata': meta}).json()['status'], 'processed')
-        self.activity.refresh_from_db()
-        self.assertIsNone(self.activity.done_at)  # only once the call ends with a real conversation
 
         self.hook(line, {'eventType': 'channel-hangup', 'id': 'u1', 'answeredAt': '2026-11-25 10:00:05', 'duration': 42,
                          'hangupCause': 'NORMAL_CLEARING', 'recordUrl': 'https://listener.api4com.com/files/listen/u1.mp3',
                          'metadata': meta})
         self.activity.refresh_from_db()
-        self.assertTrue(self.activity.done_at and self.activity.answered)
-        self.assertEqual(self.activity.done_by, self.admin)
+        self.assertIsNone(self.activity.done_at)  # the call is a record; ticking the activity is the person's call
         call = Call.objects.get()
         self.assertEqual((call.duration, call.external_id, call.record_url), (42, 'u1', 'https://listener.api4com.com/files/listen/u1.mp3'))
         listed = self.api('get', f'/contact/{self.contact.pk}/calls').json()
         self.assertEqual((listed[0]['duration'], listed[0]['activity_title']), (42, 'Ligar'))
         self.assertIsNotNone(self.api('get', f'/call/{call.pk}').json()['ended_at'])
-
-    def test_short_answered_call_keeps_activity_open(self):
-        line = self.connect()
-        call_id = self.api('post', f'/dunning/activity/{self.activity.pk}/call').json()['id']
-        self.hook(line, {'eventType': 'channel-hangup', 'id': 'u3', 'answeredAt': '2026-11-25 10:00:05', 'duration': 4,
-                         'metadata': {'gateway': 'gestao-enriquecedor', 'callRef': str(call_id)}})
-        self.activity.refresh_from_db()
-        self.assertIsNone(self.activity.done_at)  # picked up and hung up / dropped: call again
-        self.assertIsNotNone(Call.objects.get().answered_at)
 
     def test_call_without_activity(self):
         line = self.connect()

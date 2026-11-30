@@ -101,6 +101,38 @@ class DunningTests(TestCase):
         manager = User.objects.create_user(email='m@test.com', password='Str@ngPassw8rd2026', role=Role.MANAGER)
         self.assertEqual(self.api('post', f'/dunning/card/{card["id"]}/notes', {'text': 'x'}, user=manager).status_code, 403)
 
+    def test_interaction_apart_from_activity_and_customer_history(self):
+        self.installment(dt.date(2026, 11, 19))
+        card = self.cards()[0]
+        first = self.api('post', f'/dunning/card/{card["id"]}/activities',
+                         {'kind': 'message', 'title': 'Cobrança', 'due_date': '2026-11-20', 'message': 'Olá'}).json()
+        # Friday 14h: message sent, activity ticked
+        self.assertEqual(self.api('patch', f'/dunning/activity/{first["id"]}', {'done': True}).status_code, 200)
+        done_at = Activity.objects.get(pk=first['id']).done_at
+        # Friday 21h the customer promised to pay in two days; registered later, with a follow-up
+        r = self.api('post', f'/dunning/card/{card["id"]}/notes', {
+            'text': 'Paga em dois dias', 'kind': 'promise', 'occurred_at': '2026-11-20T21:00:00-03:00',
+            'promise_date': '2026-11-22', 'promise_amount': '1000.00', 'follow_up_date': '2026-11-23',
+            'follow_up_title': 'Verificar pagamento'})
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual((r.json()['kind'], r.json()['promise_date']), ('promise', '2026-11-22'))
+        self.assertEqual(Activity.objects.get(pk=first['id']).done_at, done_at)  # the activity is untouched
+        follow_up = Activity.objects.get(title='Verificar pagamento')
+        self.assertEqual((follow_up.due_date, follow_up.done_at), (dt.date(2026, 11, 23), None))
+
+        timeline = self.api('get', f'/contact/{self.client_.pk}/timeline').json()
+        kinds = {(i['kind'], i['title']) for i in timeline}
+        self.assertIn(('interaction', 'Promessa de pagamento'), kinds)
+        self.assertIn(('activity', first['title']), kinds)
+        self.assertIn(('scheduled', 'Verificar pagamento'), kinds)
+
+        self.api('patch', f'/dunning/activity/{first["id"]}', {'done': False})  # unticked: the log keeps both
+        log = [i['text'] for i in self.api('get', f'/contact/{self.client_.pk}/log').json()]
+        self.assertIn(f'Concluiu "{first["title"]}"', log)
+        self.assertIn(f'Desmarcou "{first["title"]}"', log)
+        self.assertIn('Registrou: Promessa de pagamento', log)
+        self.assertTrue(any(t.startswith('Entrou na cobrança') for t in log))
+
     def test_paid_off_resolves_and_new_delay_opens_new_card(self):
         tx = self.installment(dt.date(2026, 11, 19))
         self.cards()

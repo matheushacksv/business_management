@@ -35,16 +35,33 @@ async function load() {
 }
 watch(() => [open.value, props.cardId], () => { if (open.value) load() }, { immediate: true })
 
-const note = reactive({ text: '', sending: false })
+// Interaction with the customer (reply, promise, agreement), dated when it happened; may create the follow-up
+const nowLocal = () => new Date().toLocaleString('sv-SE').slice(0, 16).replace(' ', 'T')
+const interactionKinds = Object.entries(DUNNING_LABELS.interactionKind).map(([value, label]) => ({ label, value }))
+const note = reactive({ open: false, sending: false, kind: 'reply', text: '', occurred_at: '', promise_date: '',
+  promise_amount: undefined as number | undefined, follow_up: false, follow_up_date: '', follow_up_title: '' })
+function openNote() {
+  Object.assign(note, { open: true, kind: 'reply', text: '', occurred_at: nowLocal(), promise_date: '', promise_amount: undefined,
+    follow_up: false, follow_up_date: '', follow_up_title: 'Verificar pagamento' })
+}
+watch(() => note.promise_date, d => { if (d && note.kind === 'promise') Object.assign(note, { follow_up: true, follow_up_date: d }) })
+const noteReady = computed(() => !!note.text.trim() && !!note.occurred_at && (!note.follow_up || !!note.follow_up_date))
 async function addNote() {
-  if (!note.text.trim()) return
   note.sending = true
+  const promise = note.kind === 'promise'
   try {
-    const created = await unwrap(api.POST('/api/dunning/card/{card_id}/notes', {
-      params: { path: { card_id: props.cardId! } }, body: { text: note.text },
+    await unwrap(api.POST('/api/dunning/card/{card_id}/notes', {
+      params: { path: { card_id: props.cardId! } },
+      body: {
+        kind: note.kind as any, text: note.text, occurred_at: new Date(note.occurred_at).toISOString(),
+        promise_date: promise && note.promise_date ? note.promise_date : null,
+        promise_amount: promise && note.promise_amount ? note.promise_amount.toFixed(2) : null,
+        follow_up_date: note.follow_up ? note.follow_up_date : null, follow_up_title: note.follow_up ? note.follow_up_title : '',
+      },
     }))
-    notes.value.unshift(created)
-    note.text = ''
+    note.open = false
+    await load()
+    emit('changed')
   } catch (e) {
     notifyError(e)
   } finally {
@@ -181,15 +198,10 @@ const whatsapp = (a: Activity) => {
 }
 const copy = (value: string) => navigator.clipboard.writeText(value).then(() => notifySuccess('Copiado'))
 
-// Complete: did the customer answer? + notes
-const done = reactive({ id: null as number | null, answered: null as boolean | null, notes: '' })  // answered: optional (reply may come later)
-function startDone(a: Activity) {
-  Object.assign(done, { id: a.id, answered: null, notes: '' })
-}
+// Tick = the team did it (call made, message sent), whatever the customer did; untick undoes it (both stay in the log)
 async function patchActivity(a: Activity, body: Record<string, unknown>) {
   try {
     await unwrap(api.PATCH('/api/dunning/activity/{activity_id}', { params: { path: { activity_id: a.id } }, body }))
-    done.id = null
     await load()
     emit('changed')
   } catch (e) {
@@ -223,7 +235,7 @@ async function addActivity() {
   }
 }
 
-// API4COM: an answered call (real conversation) completes the activity; calls listed in the "Ligações" panel
+// API4COM: each call is recorded (answered or not, duration, recording) in the "Ligações" panel; it never ticks the activity
 const { calling, call } = usePhoneCall()
 const callsList = ref<{ load: () => void; dial: () => void; calling: boolean } | null>(null)
 const callingId = ref<number | null>(null)
@@ -232,8 +244,11 @@ function callFor(a: Activity) {
   call({ activity_id: a.id }, () => { callsList.value?.load(); load(); emit('changed') })
 }
 
-const pending = computed(() => activities.value.filter(a => !a.done_at))
-const history = computed(() => activities.value.filter(a => a.done_at))
+// To do first (by date), then the done ones (latest first); every one shown in full
+const ordered = computed(() => [
+  ...activities.value.filter(a => !a.done_at).sort((x, y) => x.due_date.localeCompare(y.due_date)),
+  ...activities.value.filter(a => a.done_at).sort((x, y) => y.done_at!.localeCompare(x.done_at!)),
+])
 const isOpen = computed(() => !!card.value && !card.value.closed_at)
 </script>
 
@@ -308,81 +323,77 @@ const isOpen = computed(() => !!card.value && !card.value.closed_at)
             </div>
 
             <ul class="flex flex-col gap-2">
-              <li v-for="a in pending" :key="a.id" class="rounded-lg p-3 ring ring-default">
+              <li v-for="a in ordered" :key="a.id" class="rounded-lg p-3 ring ring-default" :class="{ 'bg-elevated/40': a.done_at }">
                 <div class="flex items-start gap-3">
+                  <UButton :icon="a.done_at ? 'i-lucide-circle-check' : 'i-lucide-circle'" size="sm" variant="link"
+                           :color="a.done_at ? 'success' : 'neutral'" class="-m-1 shrink-0 p-1" :disabled="!canChange"
+                           :aria-label="a.done_at ? 'Desmarcar' : 'Concluir'" @click="patchActivity(a, { done: !a.done_at })" />
                   <UIcon :name="DUNNING_LABELS.activityIcon[a.kind]!" class="mt-0.5 size-4 shrink-0 text-muted" />
                   <div class="min-w-0 flex-1">
-                    <p class="text-sm text-highlighted">{{ a.title }}</p>
-                    <p class="text-xs tabular" :class="a.due_date < today() ? 'text-error' : a.due_date === today() ? 'text-warning' : 'text-dimmed'">
+                    <p class="text-sm" :class="a.done_at ? 'text-muted' : 'text-highlighted'">{{ a.title }}</p>
+                    <p v-if="a.done_at" class="text-xs text-success">Concluída {{ formatDateTime(a.done_at) }} · {{ a.done_by_name ?? '—' }}</p>
+                    <p v-else class="text-xs tabular" :class="a.due_date < today() ? 'text-error' : a.due_date === today() ? 'text-warning' : 'text-dimmed'">
                       {{ formatDate(a.due_date) }}
                     </p>
                   </div>
                   <div v-if="canChange && isOpen" class="flex gap-1">
-                    <UButton v-if="auth.me.value?.has_phone_line && card.contact_phone" icon="i-lucide-phone-outgoing" size="xs"
+                    <UButton v-if="!a.done_at && auth.me.value?.has_phone_line && card.contact_phone" icon="i-lucide-phone-outgoing" size="xs"
                              color="neutral" variant="ghost" aria-label="Ligar" :loading="calling && callingId === a.id" @click="callFor(a)" />
                     <UButton v-if="a.message && whatsapp(a)" icon="i-lucide-send" size="xs" color="neutral" variant="ghost"
                              :to="whatsapp(a)" target="_blank" aria-label="Abrir no WhatsApp" />
                     <UButton v-if="a.message" icon="i-lucide-copy" size="xs" color="neutral" variant="ghost" aria-label="Copiar mensagem"
                              @click="copy(text(a))" />
-                    <UButton label="Concluir" icon="i-lucide-check" size="xs" variant="soft" @click="startDone(a)" />
-                    <UButton icon="i-lucide-trash-2" size="xs" color="neutral" variant="ghost" aria-label="Excluir" @click="removeActivity(a)" />
+                    <UButton v-if="!a.done_at" icon="i-lucide-trash-2" size="xs" color="neutral" variant="ghost" aria-label="Excluir"
+                             @click="removeActivity(a)" />
                   </div>
                 </div>
                 <p v-if="a.message" class="mt-2 whitespace-pre-line rounded-md bg-elevated/60 p-2 text-sm text-toned">{{ text(a) }}</p>
-                <div v-if="done.id === a.id" class="mt-3 flex flex-col gap-2">
-                  <div class="flex gap-2">
-                    <UButton label="Cliente respondeu" size="xs" icon="i-lucide-message-circle-reply"
-                             :color="done.answered === true ? 'success' : 'neutral'" :variant="done.answered === true ? 'soft' : 'outline'"
-                             @click="done.answered = done.answered === true ? null : true" />
-                    <UButton label="Sem retorno" size="xs" icon="i-lucide-message-circle-off"
-                             :color="done.answered === false ? 'warning' : 'neutral'" :variant="done.answered === false ? 'soft' : 'outline'"
-                             @click="done.answered = done.answered === false ? null : false" />
-                  </div>
-                  <UTextarea v-model="done.notes" :rows="2" autoresize placeholder="Observações" class="w-full" />
-                  <div class="flex gap-2">
-                    <UButton label="Salvar" size="xs" @click="patchActivity(a, { done: true, answered: done.answered, notes: done.notes })" />
-                    <UButton label="Cancelar" size="xs" color="neutral" variant="ghost" @click="done.id = null" />
-                  </div>
-                </div>
+                <p v-if="a.notes" class="mt-1 whitespace-pre-line text-sm text-muted">{{ a.notes }}</p>
               </li>
-              <li v-if="!pending.length" class="text-sm text-dimmed">Nenhuma atividade pendente.</li>
+              <li v-if="!ordered.length" class="text-sm text-dimmed">Nenhuma atividade.</li>
             </ul>
-
-            <template v-if="history.length">
-              <p class="mt-5 mb-2 text-xs font-medium uppercase tracking-wide text-dimmed">Histórico</p>
-              <ul class="flex flex-col divide-y divide-muted">
-                <li v-for="a in history" :key="a.id" class="flex items-start gap-3 py-2 text-sm">
-                  <UIcon :name="DUNNING_LABELS.activityIcon[a.kind]!" class="mt-0.5 size-4 shrink-0 text-dimmed" />
-                  <div class="min-w-0 flex-1">
-                    <p class="text-toned">
-                      {{ a.title }}
-                      <UBadge v-if="a.answered === false" label="Sem retorno" color="warning" variant="subtle" size="sm" />
-                      <UBadge v-else-if="a.answered" label="Respondeu" color="success" variant="subtle" size="sm" />
-                    </p>
-                    <p class="text-xs text-dimmed">{{ formatDateTime(a.done_at) }} · {{ a.done_by_name ?? '—' }}</p>
-                    <p v-if="a.notes" class="mt-1 whitespace-pre-line text-muted">{{ a.notes }}</p>
-                  </div>
-                  <UButton v-if="canChange && isOpen" icon="i-lucide-undo-2" size="xs" color="neutral" variant="ghost"
-                           aria-label="Reabrir" @click="patchActivity(a, { done: false })" />
-                </li>
-              </ul>
-            </template>
           </SPanel>
 
           <div class="flex flex-col gap-4">
           <SPanel title="Ligações">
             <ContactsCalls ref="callsList" :contact-id="card.contact_id" :phone="card.contact_phone" />
           </SPanel>
-          <SPanel title="Observações">
-            <form v-if="canChange" class="flex flex-col gap-2" @submit.prevent="addNote">
+          <SPanel title="Interações">
+            <template v-if="canChange" #actions>
+              <UButton label="Registrar" icon="i-lucide-plus" size="sm" color="neutral" variant="outline" @click="note.open ? (note.open = false) : openNote()" />
+            </template>
+            <form v-if="note.open" class="mb-3 flex flex-col gap-2" @submit.prevent="addNote">
+              <USelect v-model="note.kind" :items="interactionKinds" class="w-full" />
+              <UFormField label="Quando aconteceu">
+                <UInput v-model="note.occurred_at" type="datetime-local" class="w-full" />
+              </UFormField>
               <UTextarea v-model="note.text" :rows="2" autoresize class="w-full" />
-              <UButton type="submit" label="Adicionar" icon="i-lucide-send" size="sm" :loading="note.sending"
-                       :disabled="!note.text.trim()" class="self-end" />
+              <div v-if="note.kind === 'promise'" class="grid grid-cols-2 gap-2">
+                <UFormField label="Vai pagar em">
+                  <UInput v-model="note.promise_date" type="date" class="w-full" />
+                </UFormField>
+                <UFormField label="Valor">
+                  <UInputNumber v-model="note.promise_amount" :min="0" :step="0.01" :increment="false" :decrement="false"
+                                :format-options="{ style: 'currency', currency: 'BRL' }" locale="pt-BR" class="w-full" />
+                </UFormField>
+              </div>
+              <UCheckbox v-model="note.follow_up" label="Criar follow-up" />
+              <div v-if="note.follow_up" class="grid grid-cols-2 gap-2">
+                <UInput v-model="note.follow_up_title" class="w-full" aria-label="Atividade de follow-up" />
+                <UInput v-model="note.follow_up_date" type="date" class="w-full" aria-label="Data do follow-up" />
+              </div>
+              <UButton type="submit" label="Salvar" size="sm" :loading="note.sending" :disabled="!noteReady" class="self-end" />
             </form>
-            <ul class="mt-3 flex max-h-80 flex-col gap-2 overflow-y-auto">
+            <ul class="flex max-h-96 flex-col gap-2 overflow-y-auto">
               <li v-for="n in notes" :key="n.id" class="rounded-lg bg-elevated/50 p-2.5 text-sm ring ring-default">
-                <p class="mb-1 text-xs text-dimmed">{{ n.author_name ?? '—' }} · {{ formatDateTime(n.created_at) }}</p>
+                <div class="mb-1 flex items-center gap-2">
+                  <UBadge :label="DUNNING_LABELS.interactionKind[n.kind]" :color="DUNNING_LABELS.interactionColor[n.kind]" variant="subtle" size="sm" />
+                  <span class="text-xs text-dimmed">{{ formatDateTime(n.occurred_at) }} · {{ n.author_name ?? 'Sistema' }}</span>
+                </div>
                 <p class="whitespace-pre-line">{{ n.text }}</p>
+                <p v-if="n.promise_date" class="mt-1 text-xs text-warning">
+                  Prometeu pagar {{ n.promise_amount ? formatMoney(n.promise_amount) : '' }} em {{ formatDate(n.promise_date) }}
+                </p>
               </li>
               <li v-if="!notes.length" class="text-sm text-dimmed">Nenhuma.</li>
             </ul>

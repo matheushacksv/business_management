@@ -2146,6 +2146,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/contact/{contact_id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer Timeline Endpoint */
+        get: operations["api_endpoints_dunning_customer_timeline_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contact/{contact_id}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer Log Endpoint */
+        get: operations["api_endpoints_dunning_customer_log_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/webhooks/pipedrive/deal": {
         parameters: {
             query?: never;
@@ -5523,14 +5557,29 @@ export interface components {
              */
             due_date: string;
         };
+        /**
+         * InteractionKind
+         * @enum {string}
+         */
+        InteractionKind: "note" | "reply" | "promise" | "agreement";
         /** NoteOut */
         NoteOut: {
             /** Id */
             id: number;
+            kind: components["schemas"]["InteractionKind"];
             /** Text */
             text: string;
             /** Author Name */
             author_name?: string | null;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Promise Date */
+            promise_date: string | null;
+            /** Promise Amount */
+            promise_amount: string | null;
             /**
              * Created At
              * Format: date-time
@@ -5541,6 +5590,21 @@ export interface components {
         NoteIn: {
             /** Text */
             text: string;
+            /** @default note */
+            kind: components["schemas"]["InteractionKind"];
+            /** Occurred At */
+            occurred_at?: string | null;
+            /** Promise Date */
+            promise_date?: string | null;
+            /** Promise Amount */
+            promise_amount?: number | string | null;
+            /** Follow Up Date */
+            follow_up_date?: string | null;
+            /**
+             * Follow Up Title
+             * @default
+             */
+            follow_up_title: string;
         };
         /** PatchActivity */
         PatchActivity: {
@@ -5768,6 +5832,56 @@ export interface components {
              * @default true
              */
             legal_critical: boolean;
+        };
+        /** TimelineItemOut */
+        TimelineItemOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "activity" | "scheduled" | "interaction" | "call" | "legal";
+            /** Title */
+            title: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /** User Name */
+            user_name?: string | null;
+            /** Company Name */
+            company_name?: string | null;
+            activity_kind?: components["schemas"]["ActivityKind"] | null;
+            interaction_kind?: components["schemas"]["InteractionKind"] | null;
+            /** Promise Date */
+            promise_date?: string | null;
+            /** Promise Amount */
+            promise_amount?: string | null;
+            /** Answered */
+            answered?: boolean | null;
+            /** Duration */
+            duration?: number | null;
+            /** Record Url */
+            record_url?: string | null;
+        };
+        /** LogItemOut */
+        LogItemOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** User Name */
+            user_name: string | null;
+            /** Source */
+            source: string | null;
+            /** Text */
+            text: string;
         };
         /**
          * EventStatus
@@ -10394,6 +10508,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfigIO"];
+                };
+            };
+        };
+    };
+    api_endpoints_dunning_customer_timeline_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineItemOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_dunning_customer_log_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogItemOut"][];
                 };
             };
         };

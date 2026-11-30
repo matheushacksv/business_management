@@ -7,6 +7,7 @@ activities of the cadence (message on day 1, call on day 3...).
 
 import pghistory
 from django.db import models
+from django.utils import timezone
 
 
 class Severity(models.TextChoices):
@@ -121,17 +122,29 @@ class Activity(models.Model):
         ordering = ['due_date', 'id']
 
 
+class InteractionKind(models.TextChoices):
+    NOTE = 'note', 'Observação'
+    REPLY = 'reply', 'Resposta do cliente'
+    PROMISE = 'promise', 'Promessa de pagamento'
+    AGREEMENT = 'agreement', 'Acordo'
+
+
 @pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
 class CardNote(models.Model):
-    """Team notes on a card."""
+    """Interaction with the customer (or a team note), apart from the activities: an activity records what the
+    team did; this records what happened with the customer, when it happened (not when it was typed)."""
 
     card = models.ForeignKey(Card, on_delete=models.CASCADE, related_name='notes')
     author = models.ForeignKey('users.User', on_delete=models.SET_NULL, null=True, related_name='+')
+    kind = models.CharField(max_length=10, choices=InteractionKind.choices, default=InteractionKind.NOTE)
     text = models.TextField()
+    occurred_at = models.DateTimeField(default=timezone.now)
+    promise_date = models.DateField(null=True, blank=True)  # promise: the day the customer said they'd pay
+    promise_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ['-created_at', '-id']
+        ordering = ['-occurred_at', '-id']
 
 
 class Config(models.Model):

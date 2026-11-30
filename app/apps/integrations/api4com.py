@@ -3,7 +3,8 @@
 Each system user calls with their own API4COM token and extension. The admin connects a user with the
 user's API4COM login (the admin sets those passwords on the invite); a never-expiring token is created and
 the password is dropped. The outcome comes back on a per-user webhook URL holding a secret (API4COM does
-not sign webhooks). A call answered with at least MIN_TALK seconds of conversation completes its activity.
+not sign webhooks). Each call is a record of the attempt (answered or not, duration, recording) in the customer's
+history; it never completes an activity: ticking it is the person's call.
 """
 
 import hmac
@@ -16,7 +17,6 @@ import urllib.request
 
 import pghistory
 from django.core.exceptions import ValidationError
-from django.db import transaction
 from django.utils import timezone
 
 from apps.companies.services import list_companies_service
@@ -26,8 +26,7 @@ from apps.integrations.models import Call, EventStatus, PhoneLine, WebhookEvent
 from apps.users.models import User
 
 BASE_URL = 'https://api.api4com.com/api/v1'
-GATEWAY = 'gestao-enriquecedor'
-MIN_TALK = 15  # seconds: shorter = hung up / dropped, the activity stays open to call again  # our integration id on API4COM: webhook filter + call metadata
+GATEWAY = 'gestao-enriquecedor'  # our integration id on API4COM: webhook filter + call metadata
 ERRORS = {401: 'token inválido (senha trocada ou token removido): conecte o usuário de novo',
           424: 'Webphone fechado ou offline: abra a extensão no Chrome e confira "Você está online"'}
 
@@ -157,13 +156,8 @@ def process_event_service(*, event: WebhookEvent, line: PhoneLine | None = None)
             call.ended_at, call.duration = now, int(p.get('duration') or 0)
             call.hangup_cause = str(p.get('hangupCause', ''))[:40]
             call.record_url = _record_url(p.get('recordUrl')) or call.record_url
-        activity = call.activity
-        talked = call.ended_at and call.answered_at and (call.duration or 0) >= MIN_TALK
-        with transaction.atomic(), pghistory.context(source='api4com', user=call.user_id):
+        with pghistory.context(source='api4com', user=call.user_id):
             call.save()
-            if talked and activity and not activity.done_at:
-                activity.done_at, activity.done_by, activity.answered = now, call.user, True
-                activity.save(update_fields=['done_at', 'done_by', 'answered'])
         event.status = EventStatus.PROCESSED
         event.message = f'{p.get("eventType")}{" · atendida" if answered else ""}'
     event.processed_at = timezone.now()
