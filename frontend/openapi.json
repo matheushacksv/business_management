@@ -20838,6 +20838,17 @@
      "asaas_url": {
       "title": "Asaas Url",
       "type": "string"
+     },
+     "asaas_error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Asaas Error"
      }
     },
     "required": [

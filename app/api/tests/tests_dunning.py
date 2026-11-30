@@ -91,6 +91,15 @@ class DunningTests(TestCase):
         move(cadence.stage)
         self.assertEqual(pending(), [(0, TODAY)])
 
+    def test_due_on_a_day_off_is_late_only_after_the_next_business_day(self):
+        self.installment(dt.date(2026, 11, 29))  # Sunday: due Monday 30
+        services.sync_cards_service(today=dt.date(2026, 11, 30))
+        self.assertFalse(Card.objects.exists())  # Monday: not late yet
+        services.sync_cards_service(today=dt.date(2026, 12, 1))
+        self.assertEqual(Card.objects.count(), 1)  # Tuesday: 1 day late
+        self.assertEqual(services.effective_due(dt.date(2026, 11, 29)), dt.date(2026, 11, 30))
+        self.assertEqual(services.effective_due(dt.date(2026, 12, 25)), dt.date(2026, 12, 28))  # Christmas (Fri) -> Monday
+
     def test_team_notes(self):
         self.installment(dt.date(2026, 11, 19))
         card = self.cards()[0]

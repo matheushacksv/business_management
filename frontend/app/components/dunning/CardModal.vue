@@ -419,6 +419,7 @@ watch(() => props.cardId, () => { leftTab.value = 'activities' })
                 <div class="min-w-0">
                   <p class="text-toned">{{ formatDate(i.date) }}</p>
                   <p v-if="i.reference" class="truncate text-xs text-dimmed">{{ i.reference }}</p>
+                  <p v-if="i.asaas_error" class="text-xs text-warning">Link do Asaas não gerado: {{ i.asaas_error }}</p>
                 </div>
                 <div class="flex items-center gap-1">
                   <span class="text-error">{{ formatMoney(i.amount) }}</span>

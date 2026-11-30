@@ -80,6 +80,26 @@ class AsaasTests(TestCase):
         self.assertTrue(body['serviceDescription'].startswith('100% referente'), body)
         self.assertEqual(list(Invoice.objects.values_list('kind', flat=True)), ['service'])  # no product NF-e
 
+    @patch('django.utils.timezone.localdate', lambda *a: date(2026, 12, 15))
+    def test_dunning_creates_missing_charges_due_today(self):
+        from apps.dunning.models import Config
+        Config.objects.update(start_date=None)
+        self.configure()
+        card = self.client.get('/api/dunning/card?outcome=open', headers=self.auth()).json()[0]['id']
+        installments = lambda: self.client.get(f'/api/dunning/card/{card}/installments', headers=self.auth()).json()  # noqa: E731
+        rows = installments()
+        self.assertEqual([r['date'] for r in rows], ['2026-11-25', '2026-12-10'])  # dates kept: still overdue
+        self.assertTrue(all(r['asaas_url'] and r['asaas_error'] is None for r in rows), rows)
+        self.assertEqual([c[2]['dueDate'] for c in self.fake.made('POST', '/payments')], ['2026-12-15'] * 2)
+        installments()
+        self.assertEqual(len(self.fake.made('POST', '/payments')), 2)  # nothing new
+
+        Transaction.objects.update(asaas_id='', asaas_url='')
+        Contact.objects.filter(pk=self.contact.pk).update(email='')
+        rows = installments()
+        self.assertEqual(rows[0]['asaas_url'], '')
+        self.assertIn('Cliente sem', rows[0]['asaas_error'])
+
     def test_key_of_another_account_is_rejected(self):
         self.fake.cnpj = '11111111000111'
         self.assertEqual(self.configure().status_code, 400)

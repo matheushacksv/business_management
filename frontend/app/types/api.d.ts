@@ -5514,6 +5514,8 @@ export interface components {
             sale_id: number | null;
             /** Asaas Url */
             asaas_url: string;
+            /** Asaas Error */
+            asaas_error?: string | null;
         };
         /**
          * ActivityKind

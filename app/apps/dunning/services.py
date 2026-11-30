@@ -21,10 +21,25 @@ MONEY = DecimalField(max_digits=16, decimal_places=2)
 ZERO = Decimal('0')
 
 
+def _business_day(day: dt.date) -> bool:
+    return day.weekday() < 5 and day not in _holidays(day.year)
+
+
+def effective_due(day: dt.date) -> dt.date:
+    """Due on a weekend or holiday = due on the next business day (days late count from it)."""
+    while not _business_day(day):
+        day += dt.timedelta(days=1)
+    return day
+
+
 def _late(today: dt.date):
-    """Installments the customer should have paid already and that are not with the legal team."""
+    """Installments the customer should have paid already and that are not with the legal team. Late only after
+    the due date moved to a business day: due on Sunday is due on Monday, late from Tuesday."""
+    cutoff = today - dt.timedelta(days=1)
+    while not _business_day(cutoff):  # due up to the last business day before today, or on the days off after it
+        cutoff -= dt.timedelta(days=1)
     return Transaction.objects.filter(
-        type=TransactionType.INFLOW, status=TransactionStatus.PLANNED, date__lt=today,
+        type=TransactionType.INFLOW, status=TransactionStatus.PLANNED, date__lte=cutoff,
         collection_case__isnull=True, contact__isnull=False,
     )
 
@@ -235,12 +250,17 @@ def get_card_service(*, user: User, card_id: int) -> Card:
 
 
 def card_installments_service(*, user: User, card_id: int):
-    from apps.integrations.asaas import charge_url
+    from apps.integrations.asaas import charge_url, ensure_charge
 
     card = get_card_service(user=user, card_id=card_id)
-    installments = list(_overdue_of(card, timezone.localdate()).order_by('date', 'id'))
-    for tx in installments:
-        tx.asaas_url = charge_url(tx)  # {link} of the messages
+    today = timezone.localdate()
+    installments = list(_overdue_of(card, today).select_related('sale__product', 'series').order_by('date', 'id'))
+    can_charge = has_permission(user, 'dunning', CHANGE)
+    for tx in installments:  # {link} of the messages: missing charges are created due today
+        try:
+            tx.asaas_url = ensure_charge(tx, today) if can_charge else charge_url(tx)
+        except ValidationError as e:
+            tx.asaas_url, tx.asaas_error = '', '; '.join(e.messages)
     return installments
 
 

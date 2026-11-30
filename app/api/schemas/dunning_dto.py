@@ -72,7 +72,12 @@ class CardOut(Schema):
     legal_case_id: int | None
     overdue_amount: Decimal
     overdue_count: int
-    oldest_overdue: dt.date | None = None  # days late count from here
+    oldest_overdue: dt.date | None = None  # days late count from here: the due date moved to a business day
+
+    @staticmethod
+    def resolve_oldest_overdue(obj) -> dt.date | None:
+        from apps.dunning.services import effective_due
+        return effective_due(obj.oldest_overdue) if getattr(obj, 'oldest_overdue', None) else None
     next_activity: dt.date | None  # first pending activity: late (red), today (green) or later (grey)
     next_activity_title: str | None
     late_activities: int
@@ -99,6 +104,11 @@ class InstallmentOut(Schema):
     reference: str
     sale_id: int | None
     asaas_url: str  # charge link (boleto / Pix): {link} in the messages
+    asaas_error: str | None = None  # why the charge could not be created
+
+    @staticmethod
+    def resolve_asaas_error(obj):
+        return getattr(obj, 'asaas_error', None)
 
 
 class ActivityIn(Schema):

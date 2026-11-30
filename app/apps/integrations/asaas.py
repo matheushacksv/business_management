@@ -104,9 +104,9 @@ def _customer_body(c: Contact | None) -> dict:
     }
 
 
-def _customer(config: AsaasConfig, sale: Sale) -> str:
+def _customer(config: AsaasConfig, contact: Contact | None) -> str:
     """Found by CPF/CNPJ (then updated with the system's data) or created."""
-    body = _customer_body(sale.contact)
+    body = _customer_body(contact)
     found = [x for x in request(config, 'GET', '/customers', cpfCnpj=body['cpfCnpj'])['data'] if not x.get('deleted')]
     if found:
         return request(config, 'POST', f'/customers/{found[0]["id"]}', body)['id']
@@ -131,22 +131,41 @@ def create_charges_service(*, user: User, sale_id: int) -> int:
                    .select_related('series').order_by('date', 'id'))
     if not pending:
         raise ValidationError('Nenhuma parcela a receber sem cobrança')
-    customer = _customer(config, sale)
-    product = sale.product.name if sale.product else 'Prestação de serviços'  # type:ignore
+    customer = _customer(config, sale.contact)
     with pghistory.context(user=user.pk, source='asaas'):
-        for tx in pending:
-            ref = f'tx-{tx.pk}'
-            found = request(config, 'GET', '/payments', externalReference=ref)['data']
-            payment = found[0] if found else request(config, 'POST', '/payments', {
-                'customer': customer, 'billingType': 'BOLETO', 'value': float(tx.amount),
-                'dueDate': tx.date.isoformat(), 'description': f'{product} – {_label(tx)}'[:500],
-                'externalReference': ref,
-                'fine': {'value': float(config.fine_percent), 'type': 'PERCENTAGE'},
-                'interest': {'value': float(config.interest_percent)},
-            })
-            # saved one by one: a failure halfway keeps what Asaas already has
-            Transaction.objects.filter(pk=tx.pk).update(asaas_id=payment['id'], asaas_url=payment.get('invoiceUrl') or '')
+        for tx in pending:  # saved one by one: a failure halfway keeps what Asaas already has
+            _charge(config, customer, tx, sale, tx.date)
     return len(pending)
+
+
+def _charge(config: AsaasConfig, customer: str, tx: Transaction, sale: Sale | None, due: dt.date) -> str:
+    """Charge of the receivable (the one already on Asaas, by externalReference, or a new one), stored on it."""
+    ref = f'tx-{tx.pk}'
+    product = sale.product.name if sale and sale.product else 'Prestação de serviços'  # type:ignore
+    found = request(config, 'GET', '/payments', externalReference=ref)['data']
+    payment = found[0] if found else request(config, 'POST', '/payments', {
+        'customer': customer, 'billingType': 'BOLETO', 'value': float(tx.amount),
+        'dueDate': due.isoformat(), 'description': f'{product} – {_label(tx)}'[:500],
+        'externalReference': ref,
+        'fine': {'value': float(config.fine_percent), 'type': 'PERCENTAGE'},
+        'interest': {'value': float(config.interest_percent)},
+    })
+    tx.asaas_id, tx.asaas_url = payment['id'], payment.get('invoiceUrl') or ''
+    Transaction.objects.filter(pk=tx.pk).update(asaas_id=tx.asaas_id, asaas_url=tx.asaas_url)
+    return tx.asaas_url
+
+
+def ensure_charge(tx: Transaction, due: dt.date) -> str:
+    """Link of the receivable's charge, created on Asaas (due on `due`: past dates are refused there) when it has
+    none. Company without Asaas: ''. Customer data missing or Asaas refusing: ValidationError."""
+    if tx.asaas_id:
+        return charge_url(tx)
+    try:
+        config = _config(tx.company_id)  # type:ignore
+    except ValidationError:  # company without Asaas
+        return ''
+    with pghistory.context(source='asaas'):
+        return _charge(config, _customer(config, tx.contact), tx, tx.sale, due)
 
 
 def charge_url(tx: Transaction) -> str:
@@ -181,7 +200,8 @@ def sync_charge(tx: Transaction, deleted: bool = False) -> None:
     if deleted:
         request(config, 'DELETE', f'/payments/{tx.asaas_id}')
     else:
-        request(config, 'POST', f'/payments/{tx.asaas_id}', {'dueDate': tx.date.isoformat(), 'value': float(tx.amount)})
+        due = max(tx.date, timezone.localdate())  # late installment: Asaas refuses past due dates
+        request(config, 'POST', f'/payments/{tx.asaas_id}', {'dueDate': due.isoformat(), 'value': float(tx.amount)})
 
 
 # Webhook
