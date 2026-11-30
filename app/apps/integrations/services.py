@@ -22,7 +22,6 @@ from apps.sales.models import CommissionKind, Plan, Product, Sale, Salesperson
 from apps.sales.services import create_commission_service, create_sale_service, generate_receivables_service
 from apps.users.models import User
 
-SELLER_PERCENT = Decimal('10')
 
 
 # Credentials (HTTP Basic, set on the Pipedrive automation)
@@ -165,19 +164,22 @@ def _import_deal(data: DealPayload) -> tuple[Sale, list[str]]:
         name = re.sub(r'\s*\(.*?\)', '', data.plan).strip()  # "Plano PRO (04 Assessorias)" -> "Plano PRO"
         if name:  # its NF-e items are set up later on the Plans screen
             plan = Plan.objects.filter(name__iexact=name).first() or Plan.objects.create(name=name)
-        seller = Salesperson.objects.filter(name__iexact=data.owner_name).first() if data.owner_name else None
-        if data.owner_name and seller is None:
-            warnings.append(f'Vendedor "{data.owner_name}" não encontrado na Equipe: venda sem vendedor e sem comissão')
+        roles = {}
+        for field, name, label in (('salesperson_id', data.owner_name, 'Vendedor'), ('delivery_responsible_id', data.advisor_name, 'Assessor'),
+                                   ('scheduler_id', data.scheduler_name, 'SDR')):
+            person = Salesperson.objects.filter(name__iexact=name).first() if name else None
+            if name and person is None:
+                warnings.append(f'{label} "{name}" não encontrado na Equipe: sem comissão')
+            roles[field] = person.pk if person else None
+        # the deal's values win over the ones set per role in Equipe
         sale = create_sale_service(
             user=user, company_id=company.pk, date=data.signed_date or timezone.localdate(), amount=data.proposal_value,
             contact_id=contact.pk, product_id=product.pk if product else None, plan_id=plan.pk if plan else None,
-            salesperson_id=seller.pk if seller else None, payment_method=data.payment_method[:60],
-            installments_count=data.installments, notes=data.notes, pipedrive_id=data.deal_id,
+            payment_method=data.payment_method[:60], installments_count=data.installments, notes=data.notes,
+            pipedrive_id=data.deal_id, **roles,
+            commission_values={CommissionKind.ADVISOR: data.advisor_percent, CommissionKind.SCHEDULING: data.scheduler_amount},
         )
-        if seller:
-            create_commission_service(user=user, sale_id=sale.pk, salesperson_id=seller.pk,
-                                      kind=CommissionKind.SELLER, percent=SELLER_PERCENT)
-        warnings += _extra_commissions(user, sale, data)
+        warnings += _crm_commissions(user, sale, data)
         if data.first_installment_date:
             warnings += _receivables(user, sale, data, config)
     # outside the DB transaction: charges created on Asaas must not point to rolled-back receivables
@@ -191,33 +193,10 @@ def _import_deal(data: DealPayload) -> tuple[Sale, list[str]]:
     return sale, warnings
 
 
-EXTRA_COMMISSIONS = [  # (payload prefix, kind, value field, label)
-    ('advisor', CommissionKind.ADVISOR, 'advisor_percent', 'Assessor'),
-    ('scheduler', CommissionKind.SCHEDULING, 'scheduler_amount', 'Agendamento'),
-]
-
-
-def _extra_commissions(user: User, sale: Sale, data: DealPayload) -> list[str]:
-    """Optional: a name not in Equipe or without a value is a warning, never an error."""
+def _crm_commissions(user: User, sale: Sale, data: DealPayload) -> list[str]:
     warnings = []
-    for prefix, kind, field, label in EXTRA_COMMISSIONS:
-        name, value = getattr(data, f'{prefix}_name'), getattr(data, field)
-        if not name:
-            continue
-        person = Salesperson.objects.filter(name__iexact=name).first()
-        if person is None:
-            warnings.append(f'{label} "{name}" não encontrado na Equipe: sem comissão')
-            continue
-        if kind == CommissionKind.ADVISOR and sale.delivery_responsible_id is None:  # type:ignore
-            sale.delivery_responsible = person
-            sale.save(update_fields=['delivery_responsible'])
-        if value is None:
-            warnings.append(f'{label} "{name}" sem valor: comissão não criada')
-            continue
-        values = {'percent': value} if kind == CommissionKind.ADVISOR else {'fixed_amount': value}
-        create_commission_service(user=user, sale_id=sale.pk, salesperson_id=person.pk, kind=kind, **values)
     if data.crm:
-        crm_team = Salesperson.objects.filter(active=True, crm_amount__gt=0)
+        crm_team = Salesperson.objects.filter(active=True, earns_commission=True, crm_amount__gt=0)
         if not crm_team:
             warnings.append('CRM informado, mas ninguém na Equipe tem valor de CRM: sem comissão')
         for person in crm_team:

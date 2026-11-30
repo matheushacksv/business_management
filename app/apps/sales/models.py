@@ -51,6 +51,7 @@ class Salesperson(models.Model):
     active = models.BooleanField(default=True)
     monthly_salary = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal('0'))
     crm_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)  # CRM commission of each deal with CRM
+    earns_commission = models.BooleanField(default=True)  # off for owners: their roles on a sale create no commission
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -80,8 +81,11 @@ class Sale(models.Model):
     salesperson = models.ForeignKey(
         Salesperson, on_delete=models.PROTECT, null=True, blank=True, related_name='sales'
     )
-    delivery_responsible = models.ForeignKey(
+    delivery_responsible = models.ForeignKey(  # the advisor ("Assessor")
         Salesperson, on_delete=models.PROTECT, null=True, blank=True, related_name='deliveries'
+    )
+    scheduler = models.ForeignKey(  # SDR who booked the meeting
+        Salesperson, on_delete=models.PROTECT, null=True, blank=True, related_name='scheduled_sales'
     )
     date = models.DateField()
     amount = models.DecimalField(max_digits=14, decimal_places=2)
@@ -150,6 +154,10 @@ class SalesConfig(models.Model):
     """Single row."""
 
     commission_due = models.CharField(max_length=10, choices=CommissionDue.choices, default=CommissionDue.PAYMENT)
+    # Commission of each role set on a sale (empty = none created)
+    seller_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, default=Decimal('10'))
+    advisor_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    scheduling_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
 
     @classmethod
     def get(cls) -> 'SalesConfig':

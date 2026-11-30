@@ -29,12 +29,14 @@ class SalespersonCreate(NamedCreate):
     user_id: int | None = None
     monthly_salary: Decimal = Field(Decimal('0'), ge=0, max_digits=14, decimal_places=2)
     crm_amount: Decimal | None = Field(None, ge=0, max_digits=14, decimal_places=2)
+    earns_commission: bool = True
 
 
 class SalespersonPatch(ProductPatch):
     user_id: int | None = None
     monthly_salary: Decimal | None = Field(None, ge=0, max_digits=14, decimal_places=2)
     crm_amount: Decimal | None = Field(None, ge=0, max_digits=14, decimal_places=2)
+    earns_commission: bool | None = None
 
 
 class ProductOut(ModelSchema):
@@ -54,7 +56,7 @@ class SalespersonOut(ModelSchema):
 
     class Meta:
         model = Salesperson
-        fields = ['id', 'name', 'active', 'monthly_salary', 'crm_amount']
+        fields = ['id', 'name', 'active', 'monthly_salary', 'crm_amount', 'earns_commission']
 
 
 class CreateSale(Schema):
@@ -66,6 +68,7 @@ class CreateSale(Schema):
     plan_id: int | None = None
     salesperson_id: int | None = None
     delivery_responsible_id: int | None = None
+    scheduler_id: int | None = None
     payment_method: str = ''
     payment_terms: str = ''
     installments_count: int | None = Field(None, ge=1)
@@ -81,6 +84,7 @@ class PatchSale(Schema):
     plan_id: int | None = None
     salesperson_id: int | None = None
     delivery_responsible_id: int | None = None
+    scheduler_id: int | None = None
     payment_method: str | None = None
     payment_terms: str | None = None
     installments_count: int | None = Field(None, ge=1)
@@ -106,6 +110,7 @@ class SaleOut(ModelSchema):
     salesperson_id: int | None
     salesperson_name: str | None = Field(None, alias='salesperson.name')
     delivery_responsible_id: int | None
+    scheduler_id: int | None
     received_amount: Decimal   # realized receivables
     scheduled_amount: Decimal  # planned receivables
     pending_amount: Decimal    # sale amount - received
@@ -297,6 +302,9 @@ class StatementPassword(Schema):
 
 class SalesConfigIO(Schema):
     commission_due: CommissionDue
+    seller_percent: Decimal | None = Field(None, ge=0, le=100, max_digits=5, decimal_places=2)
+    advisor_percent: Decimal | None = Field(None, ge=0, le=100, max_digits=5, decimal_places=2)
+    scheduling_amount: Decimal | None = Field(None, ge=0, max_digits=14, decimal_places=2)
 
 
 class MonthTaxOut(Schema):

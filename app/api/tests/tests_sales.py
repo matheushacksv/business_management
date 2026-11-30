@@ -10,7 +10,7 @@ from apps.finance import selectors as finance_selectors
 from apps.finance import services as finance
 from apps.finance.models import Group, Transaction, TransactionSeries, TransactionStatus
 from apps.sales import services
-from apps.sales.models import Product, Sale, SaleEvent, Salesperson
+from apps.sales.models import Commission, Product, Sale, SaleEvent, SalesConfig, Salesperson
 from apps.users.models import Role, User
 
 D = Decimal
@@ -117,6 +117,25 @@ class SaleCrudTests(SalesBase):
         self.assertEqual(data['status'], 'active')
         self.assertEqual(D(data['received_amount']), D('0'))
         self.assertEqual(D(data['pending_amount']), D('9138.80'))
+
+    def test_roles_create_their_commissions(self):
+        config = SalesConfig.get()
+        config.scheduling_amount = D('300')
+        config.save()
+        vergo = services.create_salesperson_service(name='Vergo')
+        luciana = services.create_salesperson_service(name='Luciana')
+        owner = services.create_salesperson_service(name='Henrique', earns_commission=False)
+        r = self.req('post', '/api/sale', {'company_id': self.company.pk, 'date': '2026-11-09', 'amount': '30000',
+                                           'salesperson_id': self.amanda.pk, 'scheduler_id': vergo.pk,
+                                           'delivery_responsible_id': owner.pk})
+        self.assertEqual(r.status_code, 201, r.content)
+        sale_id = r.json()['id']
+        got = lambda: sorted((c.salesperson.name, c.kind, c.percent, c.fixed_amount)  # noqa: E731
+                             for c in Commission.objects.filter(sale_id=sale_id))
+        # owner as advisor: none; advisor % not set: none
+        self.assertEqual(got(), [('Amanda', 'seller', D('10.00'), None), ('Vergo', 'scheduling', None, D('300.00'))])
+        self.req('patch', f'/api/sale/{sale_id}', {'scheduler_id': luciana.pk, 'salesperson_id': None})
+        self.assertEqual(got(), [('Luciana', 'scheduling', None, D('300.00'))])
 
     def test_create_validation(self):
         cases = {

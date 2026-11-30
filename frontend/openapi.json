@@ -16009,6 +16009,11 @@
        }
       ],
       "title": "Crm Amount"
+     },
+     "earns_commission": {
+      "default": true,
+      "title": "Earns Commission",
+      "type": "boolean"
      }
     },
     "required": [
@@ -16063,6 +16068,11 @@
        }
       ],
       "title": "Crm Amount"
+     },
+     "earns_commission": {
+      "default": true,
+      "title": "Earns Commission",
+      "type": "boolean"
      }
     },
     "required": [
@@ -16136,6 +16146,17 @@
        }
       ],
       "title": "Crm Amount"
+     },
+     "earns_commission": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Earns Commission"
      }
     },
     "title": "SalespersonPatch",
@@ -16246,6 +16267,17 @@
       ],
       "title": "Delivery Responsible Id"
      },
+     "scheduler_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduler Id"
+     },
      "received_amount": {
       "title": "Received Amount",
       "type": "string"
@@ -16348,6 +16380,7 @@
      "plan_id",
      "salesperson_id",
      "delivery_responsible_id",
+     "scheduler_id",
      "received_amount",
      "scheduled_amount",
      "pending_amount",
@@ -16436,6 +16469,17 @@
        }
       ],
       "title": "Delivery Responsible Id"
+     },
+     "scheduler_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduler Id"
      },
      "payment_method": {
       "default": "",
@@ -16738,6 +16782,17 @@
        }
       ],
       "title": "Delivery Responsible Id"
+     },
+     "scheduler_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduler Id"
      },
      "payment_method": {
       "anyOf": [
@@ -17578,6 +17633,53 @@
     "properties": {
      "commission_due": {
       "$ref": "#/components/schemas/CommissionDue"
+     },
+     "seller_percent": {
+      "anyOf": [
+       {
+        "maximum": 100.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seller Percent"
+     },
+     "advisor_percent": {
+      "anyOf": [
+       {
+        "maximum": 100.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Advisor Percent"
+     },
+     "scheduling_amount": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduling Amount"
      }
     },
     "required": [

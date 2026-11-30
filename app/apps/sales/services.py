@@ -14,7 +14,7 @@ from apps.companies.models import MonthlyTax
 from apps.companies.services import list_companies_service
 from apps.finance.models import Contact, SubGroup, Transaction, TransactionSeries, TransactionStatus, TransactionType
 from apps.finance.services import create_contact_service, create_series_service, create_transaction_service
-from apps.sales.models import PERCENT_KINDS, Adjustment, Commission, CommissionDue, Plan, Product, SalaryPayment, Sale, Salesperson, SaleStatus, SalesConfig, StatementShare
+from apps.sales.models import PERCENT_KINDS, Adjustment, Commission, CommissionDue, CommissionKind, Plan, Product, SalaryPayment, Sale, Salesperson, SaleStatus, SalesConfig, StatementShare
 from apps.users.models import User
 
 ZERO = Decimal('0')
@@ -95,8 +95,10 @@ def delete_plan_service(*, plan_id: int) -> None:
     _delete_protected(Plan.objects.get(pk=plan_id))
 
 
-def create_salesperson_service(*, name: str, user_id: int | None = None, monthly_salary=Decimal('0'), crm_amount=None) -> Salesperson:
-    return _create_named(Salesperson, name=name, user_id=user_id, monthly_salary=monthly_salary, crm_amount=crm_amount)
+def create_salesperson_service(*, name: str, user_id: int | None = None, monthly_salary=Decimal('0'), crm_amount=None,
+                               earns_commission: bool = True) -> Salesperson:
+    return _create_named(Salesperson, name=name, user_id=user_id, monthly_salary=monthly_salary, crm_amount=crm_amount,
+                         earns_commission=earns_commission)
 
 
 def list_salespeople_service(*, active: bool | None = None):
@@ -135,25 +137,56 @@ def _with_totals(qs):
     ).select_related('company', 'contact', 'product', 'plan', 'salesperson', 'delivery_responsible')
 
 
-def _check_sale_refs(*, contact_id=None, product_id=None, plan_id=None, salesperson_id=None, delivery_responsible_id=None):
+SALE_REFS = ('contact_id', 'product_id', 'plan_id', 'salesperson_id', 'delivery_responsible_id', 'scheduler_id')
+
+
+def _check_sale_refs(*, contact_id=None, product_id=None, plan_id=None, salesperson_id=None, delivery_responsible_id=None,
+                     scheduler_id=None):
     for model, pk, label in (
         (Contact, contact_id, 'Contact'), (Product, product_id, 'Product'), (Plan, plan_id, 'Plan'),
         (Salesperson, salesperson_id, 'Salesperson'), (Salesperson, delivery_responsible_id, 'Delivery responsible'),
+        (Salesperson, scheduler_id, 'Scheduler'),
     ):
         if pk is not None and not model.objects.filter(pk=pk).exists():
             raise ValidationError(f'{label} does not exist')
 
 
-def create_sale_service(*, user: User, company_id: int, date: dt.date, amount: Decimal, **fields) -> Sale:
+# Role on the sale -> its commission, at the value set in SalesConfig
+ROLES = (('salesperson_id', CommissionKind.SELLER, 'seller_percent'),
+         ('delivery_responsible_id', CommissionKind.ADVISOR, 'advisor_percent'),
+         ('scheduler_id', CommissionKind.SCHEDULING, 'scheduling_amount'))
+
+
+def _sync_role_commissions(sale: Sale, previous: dict[str, int | None], values: dict | None = None) -> None:
+    """`previous`: the role fields that changed, with the person they had. That person's unpaid commission
+    of the role goes; the new one gets the role's value (`values` overrides it), unless they do not earn
+    commissions (owners). Paid commissions stay on record."""
+    config = SalesConfig.get()
+    for field, kind, setting in ROLES:
+        if field not in previous:
+            continue
+        if previous[field]:
+            sale.commissions.filter(kind=kind, salesperson_id=previous[field], payment__isnull=True).delete()  # type:ignore
+        person_id = getattr(sale, field)
+        value = (values or {}).get(kind) or getattr(config, setting)
+        if not person_id or not value or not Salesperson.objects.filter(pk=person_id, earns_commission=True).exists() \
+                or sale.commissions.filter(kind=kind, salesperson_id=person_id).exists():  # type:ignore
+            continue
+        Commission.objects.create(sale=sale, salesperson_id=person_id, kind=kind,
+                                  **({'percent': value} if kind in PERCENT_KINDS else {'fixed_amount': value}))
+
+
+def create_sale_service(*, user: User, company_id: int, date: dt.date, amount: Decimal,
+                        commission_values: dict | None = None, **fields) -> Sale:
     company = list_companies_service(user=user).get(pk=company_id)
-    _check_sale_refs(**{k: fields.get(k) for k in (
-        'contact_id', 'product_id', 'plan_id', 'salesperson_id', 'delivery_responsible_id')})
+    _check_sale_refs(**{k: fields.get(k) for k in SALE_REFS})
     for field in ('payment_method', 'payment_terms', 'notes'):
         if field in fields:
             fields[field] = fields[field].strip()
     try:
         with transaction.atomic(), pghistory.context(user=user.pk):
             sale = Sale.objects.create(company=company, date=date, amount=amount, **fields)
+            _sync_role_commissions(sale, {field: None for field, *_ in ROLES}, commission_values)
     except IntegrityError:
         raise ValidationError('Invalid sale')
     return get_sale_service(user=user, sale_id=sale.pk)
@@ -202,16 +235,17 @@ def get_sale_service(*, user: User, sale_id: int) -> Sale:
 def update_sale_service(*, user: User, sale_id: int, **fields) -> Sale:
     # ponytail: company is immutable, like transactions (receivables belong to it)
     sale = _sales_for(user).get(pk=sale_id)
-    _check_sale_refs(**{k: fields.get(k) for k in (
-        'contact_id', 'product_id', 'plan_id', 'salesperson_id', 'delivery_responsible_id')})
+    _check_sale_refs(**{k: fields.get(k) for k in SALE_REFS})
     for field in ('payment_method', 'payment_terms', 'notes'):
         if field in fields:
             fields[field] = fields[field].strip()
+    previous = {field: getattr(sale, field) for field, *_ in ROLES if field in fields and fields[field] != getattr(sale, field)}
     for field, value in fields.items():
         setattr(sale, field, value)
     try:
         with transaction.atomic(), pghistory.context(user=user.pk):
             sale.save(update_fields=[*fields, 'updated_at'])
+            _sync_role_commissions(sale, previous)
     except IntegrityError:
         raise ValidationError('Invalid sale')
     return get_sale_service(user=user, sale_id=sale.pk)

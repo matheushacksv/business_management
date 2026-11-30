@@ -121,7 +121,7 @@ def create_salesperson_endpoint(request, data: SalespersonCreate):
 @require_permission('sales', CHANGE)
 def update_salesperson_endpoint(request, salesperson_id: int, data: SalespersonPatch):
     fields = data.dict(exclude_unset=True)
-    for field in ('name', 'active', 'monthly_salary'):  # only user_id may be nulled (unlink login)
+    for field in ('name', 'active', 'monthly_salary', 'earns_commission'):  # only user_id may be nulled (unlink login)
         if fields.get(field, ...) is None:
             fields.pop(field)
     return services.update_salesperson_service(salesperson_id=salesperson_id, **fields)
@@ -289,7 +289,8 @@ def get_sales_config_endpoint(request):
 @require_permission('sales', CHANGE)
 def update_sales_config_endpoint(request, data: SalesConfigIO):
     config = SalesConfig.get()
-    config.commission_due = data.commission_due
+    for field, value in data.dict(exclude_unset=True).items():  # empty value = role without commission
+        setattr(config, field, value)
     config.save()
     return config
 

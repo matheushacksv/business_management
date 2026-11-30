@@ -3995,6 +3995,11 @@ export interface components {
             monthly_salary: string;
             /** Crm Amount */
             crm_amount?: string | null;
+            /**
+             * Earns Commission
+             * @default true
+             */
+            earns_commission: boolean;
         };
         /** SalespersonCreate */
         SalespersonCreate: {
@@ -4009,6 +4014,11 @@ export interface components {
             monthly_salary: number | string;
             /** Crm Amount */
             crm_amount?: number | string | null;
+            /**
+             * Earns Commission
+             * @default true
+             */
+            earns_commission: boolean;
         };
         /** SalespersonPatch */
         SalespersonPatch: {
@@ -4022,6 +4032,8 @@ export interface components {
             monthly_salary?: number | string | null;
             /** Crm Amount */
             crm_amount?: number | string | null;
+            /** Earns Commission */
+            earns_commission?: boolean | null;
         };
         /** SaleOut */
         SaleOut: {
@@ -4045,6 +4057,8 @@ export interface components {
             salesperson_name?: string | null;
             /** Delivery Responsible Id */
             delivery_responsible_id: number | null;
+            /** Scheduler Id */
+            scheduler_id: number | null;
             /** Received Amount */
             received_amount: string;
             /** Scheduled Amount */
@@ -4105,6 +4119,8 @@ export interface components {
             salesperson_id?: number | null;
             /** Delivery Responsible Id */
             delivery_responsible_id?: number | null;
+            /** Scheduler Id */
+            scheduler_id?: number | null;
             /**
              * Payment Method
              * @default
@@ -4176,6 +4192,8 @@ export interface components {
             salesperson_id?: number | null;
             /** Delivery Responsible Id */
             delivery_responsible_id?: number | null;
+            /** Scheduler Id */
+            scheduler_id?: number | null;
             /** Payment Method */
             payment_method?: string | null;
             /** Payment Terms */
@@ -4465,6 +4483,12 @@ export interface components {
         /** SalesConfigIO */
         SalesConfigIO: {
             commission_due: components["schemas"]["CommissionDue"];
+            /** Seller Percent */
+            seller_percent?: number | string | null;
+            /** Advisor Percent */
+            advisor_percent?: number | string | null;
+            /** Scheduling Amount */
+            scheduling_amount?: number | string | null;
         };
         /** PatchCommission */
         PatchCommission: {

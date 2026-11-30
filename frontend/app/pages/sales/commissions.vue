@@ -46,14 +46,28 @@ async function load() {
 watch(query, load, { immediate: true })
 
 // Due month: after the customer's first payment (default) or after the sale
+// and the commission of each role set on a sale (Vendedor, Assessor, SDR); empty = none
 const due = ref<'payment' | 'sale'>('payment')
-unwrap(api.GET('/api/commission/config')).then(c => (due.value = c.commission_due)).catch(notifyError)
-async function setDue(value: 'payment' | 'sale') {
+const ROLE_FIELDS = ['seller_percent', 'advisor_percent', 'scheduling_amount'] as const
+const rules = reactive({ open: false, saving: false, commission_due: 'payment' as 'payment' | 'sale',
+  seller_percent: undefined as number | undefined, advisor_percent: undefined as number | undefined, scheduling_amount: undefined as number | undefined })
+function setRules(c: components['schemas']['SalesConfigIO']) {
+  due.value = rules.commission_due = c.commission_due
+  for (const f of ROLE_FIELDS) rules[f] = c[f] == null ? undefined : Number(c[f])
+}
+unwrap(api.GET('/api/commission/config')).then(setRules).catch(notifyError)
+async function saveRules() {
+  rules.saving = true
+  const value = (v: number | undefined) => (v == null || Number.isNaN(v) ? null : v.toFixed(2))
   try {
-    due.value = (await unwrap(api.PUT('/api/commission/config', { body: { commission_due: value } }))).commission_due
+    setRules(await unwrap(api.PUT('/api/commission/config', { body: { commission_due: rules.commission_due,
+      seller_percent: value(rules.seller_percent), advisor_percent: value(rules.advisor_percent), scheduling_amount: value(rules.scheduling_amount) } })))
+    rules.open = false
     load()
   } catch (e) {
     notifyError(e)
+  } finally {
+    rules.saving = false
   }
 }
 
@@ -197,9 +211,8 @@ function exportXlsx() {
       <UButton label="Exportar" icon="i-lucide-file-down" color="neutral" variant="outline" @click="exportXlsx" />
       <UButton v-if="auth.can('sales', 'change')" label="Imposto do mês" icon="i-lucide-percent" color="neutral" variant="outline"
                @click="openTax" />
-      <USelect :model-value="due" :disabled="!auth.can('sales', 'change')" class="w-64" aria-label="Vencimento das comissões"
-               :items="[{ label: 'Vence após o 1º pagamento', value: 'payment' }, { label: 'Vence após a venda', value: 'sale' }]"
-               @update:model-value="(v: any) => setDue(v)" />
+      <UButton v-if="auth.can('sales', 'change')" label="Regras" icon="i-lucide-settings-2" color="neutral" variant="outline"
+               @click="rules.open = true" />
     </template>
     <template #toolbar>
       <USelect v-model="filters.month" :items="monthItems" :disabled="filters.status === 'planned'" class="w-32" aria-label="Mês de pagamento" />
@@ -270,6 +283,33 @@ function exportXlsx() {
         </div>
       </template>
     </UModal>
+    <UModal v-model:open="rules.open" title="Regras de comissão">
+      <template #body>
+        <form id="rules-form" class="grid gap-4 sm:grid-cols-3" @submit.prevent="saveRules">
+          <UFormField label="Vencimento" class="sm:col-span-3">
+            <USelect v-model="rules.commission_due" class="w-full"
+                     :items="[{ label: 'Mês seguinte ao 1º pagamento', value: 'payment' }, { label: 'Mês seguinte à venda', value: 'sale' }]" />
+          </UFormField>
+          <UFormField label="Vendedor (%)">
+            <UInputNumber v-model="rules.seller_percent" :min="0" :max="100" :step="0.01" :increment="false" :decrement="false" locale="pt-BR" class="w-full" />
+          </UFormField>
+          <UFormField label="Assessor (%)">
+            <UInputNumber v-model="rules.advisor_percent" :min="0" :max="100" :step="0.01" :increment="false" :decrement="false" locale="pt-BR" class="w-full" />
+          </UFormField>
+          <UFormField label="SDR (R$)">
+            <UInputNumber v-model="rules.scheduling_amount" :min="0" :step="0.01" :increment="false" :decrement="false"
+                          :format-options="{ style: 'currency', currency: 'BRL' }" locale="pt-BR" class="w-full" />
+          </UFormField>
+        </form>
+      </template>
+      <template #footer>
+        <div class="flex w-full justify-end gap-2">
+          <UButton label="Cancelar" color="neutral" variant="ghost" @click="rules.open = false" />
+          <UButton type="submit" form="rules-form" label="Salvar" :loading="rules.saving" />
+        </div>
+      </template>
+    </UModal>
+
     <UModal v-model:open="tax.open" title="Imposto do mês">
       <template #body>
         <div class="flex flex-col gap-4">

@@ -19,6 +19,7 @@ const state = reactive({
   plan_id: s?.plan_id ?? undefined,
   salesperson_id: s?.salesperson_id ?? undefined,
   delivery_responsible_id: s?.delivery_responsible_id ?? undefined,
+  scheduler_id: s?.scheduler_id ?? undefined,
   payment_method: s?.payment_method ?? '',
   payment_terms: s?.payment_terms ?? '',
   installments_count: s?.installments_count ?? undefined,
@@ -41,7 +42,7 @@ async function submit() {
   const body = {
     date: state.date, amount: state.amount.toFixed(2), contact_id: state.contact_id,
     product_id: state.product_id ?? null, plan_id: state.plan_id ?? null, salesperson_id: state.salesperson_id ?? null,
-    delivery_responsible_id: state.delivery_responsible_id ?? null, payment_method: state.payment_method,
+    delivery_responsible_id: state.delivery_responsible_id ?? null, scheduler_id: state.scheduler_id ?? null, payment_method: state.payment_method,
     payment_terms: state.payment_terms, installments_count: state.installments_count || null,
     status: state.status as any, notes: state.notes,
   }
@@ -83,8 +84,11 @@ async function submit() {
     <UFormField label="Vendedor">
       <USelect v-model="state.salesperson_id" :items="lookups.options.salespeople.value" placeholder="Opcional" class="w-full" />
     </UFormField>
-    <UFormField label="Responsável pela entrega">
+    <UFormField label="Assessor">
       <USelect v-model="state.delivery_responsible_id" :items="lookups.options.salespeople.value" placeholder="Opcional" class="w-full" />
+    </UFormField>
+    <UFormField label="SDR">
+      <USelect v-model="state.scheduler_id" :items="lookups.options.salespeople.value" placeholder="Opcional" class="w-full" />
     </UFormField>
     <UFormField label="Forma de pagamento">
       <UInput v-model="state.payment_method" placeholder="Ex.: Boleto - Asaas, PIX" class="w-full" />
