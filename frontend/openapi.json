@@ -1295,7 +1295,12 @@
        "anyOf": [
         {
          "items": {
-          "$ref": "#/components/schemas/TransactionStatus"
+          "enum": [
+           "planned",
+           "realized",
+           "legal"
+          ],
+          "type": "string"
          },
          "type": "array"
         },
@@ -1596,7 +1601,12 @@
        "anyOf": [
         {
          "items": {
-          "$ref": "#/components/schemas/TransactionStatus"
+          "enum": [
+           "planned",
+           "realized",
+           "legal"
+          ],
+          "type": "string"
          },
          "type": "array"
         },
@@ -1863,7 +1873,12 @@
        "anyOf": [
         {
          "items": {
-          "$ref": "#/components/schemas/TransactionStatus"
+          "enum": [
+           "planned",
+           "realized",
+           "legal"
+          ],
+          "type": "string"
          },
          "type": "array"
         },
@@ -2975,7 +2990,12 @@
        "anyOf": [
         {
          "items": {
-          "$ref": "#/components/schemas/TransactionStatus"
+          "enum": [
+           "planned",
+           "realized",
+           "legal"
+          ],
+          "type": "string"
          },
          "type": "array"
         },
@@ -3524,7 +3544,12 @@
        "anyOf": [
         {
          "items": {
-          "$ref": "#/components/schemas/TransactionStatus"
+          "enum": [
+           "planned",
+           "realized",
+           "legal"
+          ],
+          "type": "string"
          },
          "type": "array"
         },
@@ -3791,7 +3816,12 @@
        "anyOf": [
         {
          "items": {
-          "$ref": "#/components/schemas/TransactionStatus"
+          "enum": [
+           "planned",
+           "realized",
+           "legal"
+          ],
+          "type": "string"
          },
          "type": "array"
         },
@@ -4059,7 +4089,12 @@
        "anyOf": [
         {
          "items": {
-          "$ref": "#/components/schemas/TransactionStatus"
+          "enum": [
+           "planned",
+           "realized",
+           "legal"
+          ],
+          "type": "string"
          },
          "type": "array"
         },
@@ -4302,7 +4337,12 @@
        "anyOf": [
         {
          "items": {
-          "$ref": "#/components/schemas/TransactionStatus"
+          "enum": [
+           "planned",
+           "realized",
+           "legal"
+          ],
+          "type": "string"
          },
          "type": "array"
         },
@@ -4551,7 +4591,12 @@
        "anyOf": [
         {
          "items": {
-          "$ref": "#/components/schemas/TransactionStatus"
+          "enum": [
+           "planned",
+           "realized",
+           "legal"
+          ],
+          "type": "string"
          },
          "type": "array"
         },
@@ -12893,7 +12938,12 @@
       "anyOf": [
        {
         "items": {
-         "$ref": "#/components/schemas/TransactionStatus"
+         "enum": [
+          "planned",
+          "realized",
+          "legal"
+         ],
+         "type": "string"
         },
         "type": "array"
        },
@@ -14602,7 +14652,12 @@
       "anyOf": [
        {
         "items": {
-         "$ref": "#/components/schemas/TransactionStatus"
+         "enum": [
+          "planned",
+          "realized",
+          "legal"
+         ],
+         "type": "string"
         },
         "type": "array"
        },

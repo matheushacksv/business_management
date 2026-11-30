@@ -150,6 +150,11 @@ class Transfer(models.Model):
         ordering = ['-created_at', '-id']
 
 
+# "Jurídico": defaulted installment suspended while a lawsuit claims its own amount. Not expected money:
+# out of "Previsto", the DRE and the cash flow until received. Agreement installments are expected (Previsto).
+LEGAL_SUSPENDED = models.Q(status=TransactionStatus.PLANNED, collection_case__isnull=False, agreement_installment=False)
+
+
 @pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
 class Transaction(models.Model):
     company = models.ForeignKey('companies.Company', on_delete=models.PROTECT, related_name='transactions')

@@ -72,7 +72,7 @@ class ReportFilters(Schema):
     # Shared by the transaction list and the reports.
     # list[...] fields are multi-select: ?subgroup_id=1&subgroup_id=2
     company_id: list[int] | None = None
-    status: list[TransactionStatus] | None = None
+    status: list[Literal['planned', 'realized', 'legal']] | None = None  # legal = "Jurídico" (planned, suspended)
     type: list[TransactionType] | None = None
     group: list[Group] | None = None
     subgroup_id: list[int] | None = None

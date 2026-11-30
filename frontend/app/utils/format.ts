@@ -138,6 +138,8 @@ export const STATUS_OPTIONS = [
   { label: 'Previsto', value: 'planned' },
   { label: 'Realizado', value: 'realized' },
 ]
+// Filters only: "Jurídico" = planned installment suspended in a lawsuit (not a status you set)
+export const STATUS_FILTER_OPTIONS = [...STATUS_OPTIONS, { label: 'Jurídico', value: 'legal' }]
 export const ROLE_OPTIONS = Object.entries(LABELS.role).map(([value, label]) => ({ value, label }))
 
 /** Same rule as the backend NATURAL_TYPE: revenue groups are inflows, costs/expenses outflows. */

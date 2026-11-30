@@ -3049,7 +3049,7 @@ export interface components {
             /** Company Id */
             company_id?: number[] | null;
             /** Status */
-            status?: components["schemas"]["TransactionStatus"][] | null;
+            status?: ("planned" | "realized" | "legal")[] | null;
             /** Type */
             type?: components["schemas"]["TransactionType"][] | null;
             /** Group */
@@ -3537,7 +3537,7 @@ export interface components {
             /** Company Id */
             company_id?: number[] | null;
             /** Status */
-            status?: components["schemas"]["TransactionStatus"][] | null;
+            status?: ("planned" | "realized" | "legal")[] | null;
             /** Type */
             type?: components["schemas"]["TransactionType"][] | null;
             /** Group */
@@ -6751,7 +6751,7 @@ export interface operations {
         parameters: {
             query?: {
                 company_id?: number[] | null;
-                status?: components["schemas"]["TransactionStatus"][] | null;
+                status?: ("planned" | "realized" | "legal")[] | null;
                 type?: components["schemas"]["TransactionType"][] | null;
                 group?: components["schemas"]["Group"][] | null;
                 subgroup_id?: number[] | null;
@@ -6811,7 +6811,7 @@ export interface operations {
         parameters: {
             query?: {
                 company_id?: number[] | null;
-                status?: components["schemas"]["TransactionStatus"][] | null;
+                status?: ("planned" | "realized" | "legal")[] | null;
                 type?: components["schemas"]["TransactionType"][] | null;
                 group?: components["schemas"]["Group"][] | null;
                 subgroup_id?: number[] | null;
@@ -6843,7 +6843,7 @@ export interface operations {
         parameters: {
             query?: {
                 company_id?: number[] | null;
-                status?: components["schemas"]["TransactionStatus"][] | null;
+                status?: ("planned" | "realized" | "legal")[] | null;
                 type?: components["schemas"]["TransactionType"][] | null;
                 group?: components["schemas"]["Group"][] | null;
                 subgroup_id?: number[] | null;
@@ -7361,7 +7361,7 @@ export interface operations {
             query: {
                 year: number;
                 company_id?: number[] | null;
-                status?: components["schemas"]["TransactionStatus"][] | null;
+                status?: ("planned" | "realized" | "legal")[] | null;
                 type?: components["schemas"]["TransactionType"][] | null;
                 group?: components["schemas"]["Group"][] | null;
                 subgroup_id?: number[] | null;
@@ -7507,7 +7507,7 @@ export interface operations {
             query: {
                 year: number;
                 company_id?: number[] | null;
-                status?: components["schemas"]["TransactionStatus"][] | null;
+                status?: ("planned" | "realized" | "legal")[] | null;
                 type?: components["schemas"]["TransactionType"][] | null;
                 group?: components["schemas"]["Group"][] | null;
                 subgroup_id?: number[] | null;
@@ -7542,7 +7542,7 @@ export interface operations {
                 month?: number | null;
                 percent?: boolean;
                 company_id?: number[] | null;
-                status?: components["schemas"]["TransactionStatus"][] | null;
+                status?: ("planned" | "realized" | "legal")[] | null;
                 type?: components["schemas"]["TransactionType"][] | null;
                 group?: components["schemas"]["Group"][] | null;
                 subgroup_id?: number[] | null;
@@ -7577,7 +7577,7 @@ export interface operations {
                 month?: number | null;
                 percent?: boolean;
                 company_id?: number[] | null;
-                status?: components["schemas"]["TransactionStatus"][] | null;
+                status?: ("planned" | "realized" | "legal")[] | null;
                 type?: components["schemas"]["TransactionType"][] | null;
                 group?: components["schemas"]["Group"][] | null;
                 subgroup_id?: number[] | null;
@@ -7609,7 +7609,7 @@ export interface operations {
                 end: string;
                 granularity?: "month" | "day";
                 company_id?: number[] | null;
-                status?: components["schemas"]["TransactionStatus"][] | null;
+                status?: ("planned" | "realized" | "legal")[] | null;
                 type?: components["schemas"]["TransactionType"][] | null;
                 group?: components["schemas"]["Group"][] | null;
                 subgroup_id?: number[] | null;
@@ -7643,7 +7643,7 @@ export interface operations {
                 end: string;
                 granularity?: "month" | "day";
                 company_id?: number[] | null;
-                status?: components["schemas"]["TransactionStatus"][] | null;
+                status?: ("planned" | "realized" | "legal")[] | null;
                 type?: components["schemas"]["TransactionType"][] | null;
                 group?: components["schemas"]["Group"][] | null;
                 subgroup_id?: number[] | null;

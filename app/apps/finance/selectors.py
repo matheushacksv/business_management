@@ -14,7 +14,7 @@ from django.utils import timezone
 from django.db.models.functions import Coalesce, ExtractMonth, TruncMonth
 
 from apps.companies.services import list_companies_service
-from apps.finance.models import NATURAL_TYPE, Contact, Group, SubGroup, Transaction, TransactionStatus, TransactionType
+from apps.finance.models import LEGAL_SUSPENDED, NATURAL_TYPE, Contact, Group, SubGroup, Transaction, TransactionStatus, TransactionType
 from apps.finance.services import list_transactions_service, pending_invoices_service
 from apps.users.models import User
 
@@ -22,9 +22,7 @@ ZERO = Decimal('0')
 MONEY = DecimalField(max_digits=16, decimal_places=2)
 INFLOW_GROUPS = [g for g, t in NATURAL_TYPE.items() if t == TransactionType.INFLOW]
 
-# Installments under a collection case are uncertain money: out of the DRE and the cash flow
-# until received (realized)
-IN_COLLECTION = Q(status=TransactionStatus.PLANNED, collection_case__isnull=False)
+IN_COLLECTION = LEGAL_SUSPENDED  # see the model: out of the DRE and the cash flow
 
 # Natural type adds, opposite type (reversal) subtracts — inside its own group
 SIGNED_AMOUNT = Case(

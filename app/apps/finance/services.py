@@ -3,6 +3,8 @@ import datetime as dt
 import re
 import secrets
 import unicodedata
+from functools import reduce
+from operator import or_
 from decimal import ROUND_DOWN, Decimal, InvalidOperation
 
 import pghistory
@@ -16,7 +18,7 @@ from django.db.models.functions import Coalesce
 from apps.companies.services import list_companies_service, normalize_cnpj
 from apps.attachments.models import Attachment
 from apps.finance.models import (
-    CUSTOMER_REQUIRED, TRANSFER_SUBGROUP_NAME, Account, Contact, ContactKind, Group, Invoice, InvoiceKind, InvoiceShare, SeriesKind, SubGroup, Transaction,
+    CUSTOMER_REQUIRED, TRANSFER_SUBGROUP_NAME, Account, Contact, ContactKind, Group, Invoice, InvoiceKind, InvoiceShare, LEGAL_SUSPENDED, SeriesKind, SubGroup, Transaction,
     TransactionSeries, TransactionStatus, TransactionType, Transfer,
 )
 from apps.users.models import User
@@ -341,6 +343,14 @@ def parse_amount(text: str) -> Decimal | None:
 TRANSACTION_ORDERING = ('date', '-date', 'amount', '-amount', 'created_at', '-created_at')
 
 
+# "Previsto" = money expected; "Jurídico" (legal) = planned but suspended in a lawsuit
+STATUS_FILTERS = {
+    TransactionStatus.REALIZED: Q(status=TransactionStatus.REALIZED),
+    TransactionStatus.PLANNED: Q(status=TransactionStatus.PLANNED) & ~LEGAL_SUSPENDED,
+    'legal': LEGAL_SUSPENDED,
+}
+
+
 def list_transactions_service(
     *, user: User, company_id=None, date_from=None, date_to=None, status=None, type=None,
     group=None, subgroup_id=None, account_id=None, contact_id=None,
@@ -349,7 +359,7 @@ def list_transactions_service(
     # Every filter is optional; list values become `__in` lookups (multi-select)
     filters = {
         'company_id': company_id, 'date__gte': date_from, 'date__lte': date_to,
-        'status': status, 'type': type, 'subgroup__group': group, 'subgroup_id': subgroup_id,
+        'type': type, 'subgroup__group': group, 'subgroup_id': subgroup_id,
         'account_id': account_id, 'contact_id': contact_id,
         'amount__gte': amount_min, 'amount__lte': amount_max,
     }
@@ -363,9 +373,9 @@ def list_transactions_service(
             lookups[key] = value
 
     qs = _transactions_for(user).filter(**lookups)
-    if status and set(status if isinstance(status, (list, tuple, set)) else [status]) == {TransactionStatus.PLANNED}:
-        # "Previsto" = money expected: defaulted installments suspended in a legal case are not (shown as "Jurídico")
-        qs = qs.exclude(collection_case__isnull=False, agreement_installment=False)
+    if status:
+        chosen = status if isinstance(status, (list, tuple, set)) else [status]
+        qs = qs.filter(reduce(or_, (STATUS_FILTERS[s] for s in chosen)))
     if search:
         qs = qs.filter(
             Q(reference__icontains=search)

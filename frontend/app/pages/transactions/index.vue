@@ -233,7 +233,7 @@ watch(createOpen, (value) => { if (!value) copy.value = null })
       <USelectMenu v-model="filters.account_id" :items="accountItems" value-key="value" multiple
                    placeholder="Forma de pagamento" class="w-48" />
       <USelectMenu v-model="filters.type" :items="TYPE_OPTIONS" value-key="value" multiple placeholder="Tipo" class="w-32" />
-      <USelectMenu v-model="filters.status" :items="STATUS_OPTIONS" value-key="value" multiple placeholder="Status" class="w-36" />
+      <USelectMenu v-model="filters.status" :items="STATUS_FILTER_OPTIONS" value-key="value" multiple placeholder="Status" class="w-36" />
       <USelect v-model="filters.ordering" :items="orderings" class="w-44" />
       <UButton v-if="activeFilters" :label="`Limpar (${activeFilters})`" icon="i-lucide-x" color="neutral" variant="ghost" @click="clearFilters" />
     </template>

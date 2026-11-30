@@ -193,6 +193,17 @@ class CollectionCaseTests(TestCase):
         self.assertEqual(list(planned), [])
         all_ = services.list_transactions_service(user=self.admin, company_id=[self.a.pk])
         self.assertEqual({t.pk for t in all_}, {self.paid.pk, self.open1.pk, self.open2.pk})
+        legal = services.list_transactions_service(user=self.admin, status=['legal'], company_id=[self.a.pk])
+        self.assertEqual({t.pk for t in legal}, {self.open1.pk, self.open2.pk})
+        # agreement installment: expected money, "Previsto" in the list and in the DRE
+        Transaction.objects.filter(pk=self.open1.pk).update(agreement_installment=True)
+        planned = services.list_transactions_service(user=self.admin, status=['planned', 'realized'], company_id=[self.a.pk])
+        self.assertEqual({t.pk for t in planned}, {self.paid.pk, self.open1.pk})
+        from apps.finance.selectors import dre_selector
+        revenue = next(line for line in dre_selector(user=self.admin, year=self.open1.date.year, company_id=[self.a.pk])['lines']
+                       if line['key'] == 'group:operating_revenue')
+        listed = sum(t.amount for t in planned if t.date.year == self.open1.date.year)
+        self.assertEqual(sum(revenue['months']), listed)
 
     def test_due_before_agreement_is_the_balance(self):
         case = self.create(proposal_amount='5000.00').json()  # paid 1000; only 1000 of installments in the system
