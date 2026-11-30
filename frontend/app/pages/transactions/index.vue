@@ -177,6 +177,7 @@ const createOpen = ref(false)
 const transferOpen = ref(false)
 const importOpen = ref(false)
 const statementOpen = ref(false)
+const reconcileOpen = ref(false)
 function onTransferred(transfer: { outflow_id: number }) {
   transferOpen.value = false
   load()
@@ -213,6 +214,8 @@ watch(createOpen, (value) => { if (!value) copy.value = null })
                variant="outline" @click="importOpen = true" />
       <UButton v-if="auth.can('transactions', 'create') && auth.can('transactions', 'change')" label="Importar extrato"
                icon="i-lucide-landmark" color="neutral" variant="outline" @click="statementOpen = true" />
+      <UButton v-if="auth.can('transactions', 'change')" label="Conciliar Asaas" icon="i-lucide-scan-search" color="neutral"
+               variant="outline" @click="reconcileOpen = true" />
       <UButton label="Exportar" icon="i-lucide-file-down" color="neutral" variant="outline" @click="exportXlsx" />
       <UButton v-if="auth.can('transactions', 'create')" label="Transferência" icon="i-lucide-repeat"
                color="neutral" variant="outline" @click="transferOpen = true" />
@@ -260,6 +263,7 @@ watch(createOpen, (value) => { if (!value) copy.value = null })
 
     <TransactionsImportModal v-model:open="importOpen" @imported="load" />
     <TransactionsStatementImportModal v-model:open="statementOpen" @imported="load" />
+    <TransactionsAsaasReconcile v-model:open="reconcileOpen" @done="load" />
 
     <UModal v-model:open="transferOpen" title="Transferência entre empresas" :ui="{ content: 'max-w-2xl' }">
       <template #body>

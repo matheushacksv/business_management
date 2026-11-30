@@ -138,3 +138,41 @@ class BlingNatureOut(Schema):
 
 class UrlOut(Schema):
     url: str
+
+
+class ReconcileParams(Schema):
+    date_from: dt.date
+    date_to: dt.date
+
+
+class ReconcileTransactionOut(Schema):
+    id: int
+    date: dt.date
+    amount: Decimal
+    reference: str
+    contact_name: str | None
+
+
+class ReconcileRowOut(Schema):
+    payment_id: str
+    customer_name: str
+    value: Decimal
+    due_date: dt.date
+    paid_on: dt.date
+    description: str
+    invoice_url: str
+    transaction: ReconcileTransactionOut | None  # the installment it settles; None = nothing found (reason says why)
+    reason: str
+
+
+class ReconcileItem(Schema):
+    payment_id: str = Field(min_length=1, max_length=40)
+    transaction_id: int
+
+
+class ReconcileApplyIn(Schema):
+    items: list[ReconcileItem] = Field(min_length=1, max_length=500)
+
+
+class ReconcileApplyOut(Schema):
+    settled: int

@@ -2317,6 +2317,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/integrations/asaas/{company_id}/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Asaas Reconcile Preview */
+        get: operations["api_endpoints_integrations_asaas_reconcile_preview"];
+        put?: never;
+        /** Asaas Reconcile Apply */
+        post: operations["api_endpoints_integrations_asaas_reconcile_apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sale/{sale_id}/asaas-charges": {
         parameters: {
             query?: never;
@@ -6006,6 +6024,78 @@ export interface components {
             iss_rate: number | string;
             /** Description Template */
             description_template: string;
+        };
+        /** ReconcileParams */
+        ReconcileParams: {
+            /**
+             * Date From
+             * Format: date
+             */
+            date_from: string;
+            /**
+             * Date To
+             * Format: date
+             */
+            date_to: string;
+        };
+        /** ReconcileRowOut */
+        ReconcileRowOut: {
+            /** Payment Id */
+            payment_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Value */
+            value: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /**
+             * Paid On
+             * Format: date
+             */
+            paid_on: string;
+            /** Description */
+            description: string;
+            /** Invoice Url */
+            invoice_url: string;
+            transaction: components["schemas"]["ReconcileTransactionOut"] | null;
+            /** Reason */
+            reason: string;
+        };
+        /** ReconcileTransactionOut */
+        ReconcileTransactionOut: {
+            /** Id */
+            id: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Amount */
+            amount: string;
+            /** Reference */
+            reference: string;
+            /** Contact Name */
+            contact_name: string | null;
+        };
+        /** ReconcileApplyOut */
+        ReconcileApplyOut: {
+            /** Settled */
+            settled: number;
+        };
+        /** ReconcileApplyIn */
+        ReconcileApplyIn: {
+            /** Items */
+            items: components["schemas"]["ReconcileItem"][];
+        };
+        /** ReconcileItem */
+        ReconcileItem: {
+            /** Payment Id */
+            payment_id: string;
+            /** Transaction Id */
+            transaction_id: number;
         };
         /** ChargesOut */
         ChargesOut: {
@@ -10799,6 +10889,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AsaasConfigOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_integrations_asaas_reconcile_preview: {
+        parameters: {
+            query: {
+                date_from: string;
+                date_to: string;
+            };
+            header?: never;
+            path: {
+                company_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconcileRowOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_integrations_asaas_reconcile_apply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReconcileApplyIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconcileApplyOut"];
                 };
             };
         };

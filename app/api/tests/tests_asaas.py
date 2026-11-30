@@ -185,3 +185,52 @@ class AsaasTests(TestCase):
         sales.delete_sale_service(user=self.admin, sale_id=self.sale.pk)
         self.assertEqual(len(self.fake.made('DELETE', f'/payments/{tx.asaas_id}')), 1)
         self.assertEqual(len([c for c in self.fake.calls if c[0] == 'DELETE']), 3)
+
+
+class AsaasReconcileTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser(email='admin@test.com', password='Str@ngPassw8rd2026')
+        self.company = Company.objects.create(name='A', cnpj='81585365000127')
+        AsaasConfig.objects.create(company=self.company, api_key='k', webhook_token='tok', sandbox=False)
+        self.subgroup = finance.create_subgroup_service(name='Assessorias', group=Group.OPERATING_REVENUE)
+        self.contact = Contact.objects.create(name='New Marketing', kind='customer', document='12345678000190')
+
+    def tx(self, day, amount, **extra):
+        return Transaction.objects.create(company=self.company, subgroup=self.subgroup, contact=self.contact, date=day,
+                                          amount=Decimal(amount), type='inflow', **extra)
+
+    def test_preview_then_settle_the_confirmed_lines(self):
+        entry, first = self.tx(date(2026, 11, 10), '1500'), self.tx(date(2026, 11, 27), '1000')
+        by_ref = self.tx(date(2026, 12, 27), '700')
+        self.tx(date(2026, 10, 1), '300', status='realized', asaas_id='pay_done')
+        pay = lambda pid, value, due, paid, customer='cus_1', ref=None: {  # noqa: E731
+            'id': pid, 'customer': customer, 'value': value, 'dueDate': due, 'paymentDate': paid,
+            'clientPaymentDate': paid, 'externalReference': ref, 'invoiceUrl': f'https://asaas.com/i/{pid}'}
+        charges = {'RECEIVED': [pay('pay_1', 1500, '2026-11-10', '2026-11-12'), pay('pay_2', 1080, '2026-11-27', '2026-11-29'),
+                                pay('pay_3', 50, '2026-11-20', '2026-11-20', customer='cus_9'),
+                                pay('pay_done', 300, '2026-10-01', '2026-11-01')],
+                   'CONFIRMED': [pay('pay_4', 700, '2026-12-27', '2026-11-28', ref=f'tx-{by_ref.pk}')]}
+        payments = {p['id']: {**p, 'status': 'RECEIVED'} for ps in charges.values() for p in ps}
+
+        def fake(config, method, path, body=None, **query):
+            if path == '/payments':
+                return {'data': charges.get(query['status'], []), 'hasMore': False}
+            if path.startswith('/customers/'):
+                return {'cus_1': {'name': 'New Marketing', 'cpfCnpj': '12.345.678/0001-90'},
+                        'cus_9': {'name': 'Fulano', 'cpfCnpj': '99999999999'}}[path.split('/')[-1]]
+            return payments[path.split('/')[-1]]
+
+        url = f'/api/integrations/asaas/{self.company.pk}/reconcile'
+        auth = {'Authorization': f'Bearer {AccessToken.for_user(self.admin)}'}  # type:ignore
+        with patch('apps.integrations.asaas_reconcile.request', fake):
+            rows = self.client.get(f'{url}?date_from=2026-11-01&date_to=2026-11-30', headers=auth).json()
+            got = {r['payment_id']: (r['transaction'] or {}).get('id') for r in rows}
+            self.assertEqual(got, {'pay_1': entry.pk, 'pay_2': first.pk, 'pay_3': None, 'pay_4': by_ref.pk})  # pay_done: settled
+            r = self.client.post(url, data={'items': [{'payment_id': 'pay_1', 'transaction_id': entry.pk},
+                                                      {'payment_id': 'pay_2', 'transaction_id': first.pk}]},
+                                 content_type='application/json', headers=auth)
+            self.assertEqual(r.json(), {'settled': 2}, r.content)
+        first.refresh_from_db()
+        self.assertEqual((first.status, first.date, first.amount, first.asaas_id),
+                         ('realized', date(2026, 11, 29), Decimal('1080'), 'pay_2'))  # paid with fine
+        self.assertEqual(Transaction.objects.get(pk=by_ref.pk).status, 'planned')  # not confirmed: untouched

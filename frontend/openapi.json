@@ -10926,6 +10926,112 @@
     ]
    }
   },
+  "/api/integrations/asaas/{company_id}/reconcile": {
+   "get": {
+    "operationId": "api_endpoints_integrations_asaas_reconcile_preview",
+    "summary": "Asaas Reconcile Preview",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "company_id",
+      "schema": {
+       "title": "Company Id",
+       "type": "integer"
+      },
+      "required": true
+     },
+     {
+      "in": "query",
+      "name": "date_from",
+      "schema": {
+       "format": "date",
+       "title": "Date From",
+       "type": "string"
+      },
+      "required": true
+     },
+     {
+      "in": "query",
+      "name": "date_to",
+      "schema": {
+       "format": "date",
+       "title": "Date To",
+       "type": "string"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ReconcileRowOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Transactions"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "post": {
+    "operationId": "api_endpoints_integrations_asaas_reconcile_apply",
+    "summary": "Asaas Reconcile Apply",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "company_id",
+      "schema": {
+       "title": "Company Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReconcileApplyOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Transactions"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReconcileApplyIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/sale/{sale_id}/asaas-charges": {
    "post": {
     "operationId": "api_endpoints_integrations_create_asaas_charges",
@@ -22274,6 +22380,179 @@
      "description_template"
     ],
     "title": "AsaasConfigIn",
+    "type": "object"
+   },
+   "ReconcileParams": {
+    "properties": {
+     "date_from": {
+      "format": "date",
+      "title": "Date From",
+      "type": "string"
+     },
+     "date_to": {
+      "format": "date",
+      "title": "Date To",
+      "type": "string"
+     }
+    },
+    "required": [
+     "date_from",
+     "date_to"
+    ],
+    "title": "ReconcileParams",
+    "type": "object"
+   },
+   "ReconcileRowOut": {
+    "properties": {
+     "payment_id": {
+      "title": "Payment Id",
+      "type": "string"
+     },
+     "customer_name": {
+      "title": "Customer Name",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value",
+      "type": "string"
+     },
+     "due_date": {
+      "format": "date",
+      "title": "Due Date",
+      "type": "string"
+     },
+     "paid_on": {
+      "format": "date",
+      "title": "Paid On",
+      "type": "string"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "invoice_url": {
+      "title": "Invoice Url",
+      "type": "string"
+     },
+     "transaction": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ReconcileTransactionOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "payment_id",
+     "customer_name",
+     "value",
+     "due_date",
+     "paid_on",
+     "description",
+     "invoice_url",
+     "transaction",
+     "reason"
+    ],
+    "title": "ReconcileRowOut",
+    "type": "object"
+   },
+   "ReconcileTransactionOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "date": {
+      "format": "date",
+      "title": "Date",
+      "type": "string"
+     },
+     "amount": {
+      "title": "Amount",
+      "type": "string"
+     },
+     "reference": {
+      "title": "Reference",
+      "type": "string"
+     },
+     "contact_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Name"
+     }
+    },
+    "required": [
+     "id",
+     "date",
+     "amount",
+     "reference",
+     "contact_name"
+    ],
+    "title": "ReconcileTransactionOut",
+    "type": "object"
+   },
+   "ReconcileApplyOut": {
+    "properties": {
+     "settled": {
+      "title": "Settled",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "settled"
+    ],
+    "title": "ReconcileApplyOut",
+    "type": "object"
+   },
+   "ReconcileApplyIn": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ReconcileItem"
+      },
+      "maxItems": 500,
+      "minItems": 1,
+      "title": "Items",
+      "type": "array"
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "title": "ReconcileApplyIn",
+    "type": "object"
+   },
+   "ReconcileItem": {
+    "properties": {
+     "payment_id": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Payment Id",
+      "type": "string"
+     },
+     "transaction_id": {
+      "title": "Transaction Id",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "payment_id",
+     "transaction_id"
+    ],
+    "title": "ReconcileItem",
     "type": "object"
    },
    "ChargesOut": {

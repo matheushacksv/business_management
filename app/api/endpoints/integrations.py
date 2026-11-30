@@ -3,17 +3,18 @@ from urllib.parse import urlencode
 
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect
-from ninja import Router
+from ninja import Query, Router
 from ninja.pagination import PageNumberPagination, paginate
 
 from api.schemas.integrations_dto import (
     AsaasConfigIn, AsaasConfigOut, BlingConfigIn, BlingConfigOut, BlingNatureOut, CallOut, ChargesOut, CredentialsOut,
-    EventOut, PhoneLineIn, PhoneLineOut, PipedriveConfigIn, PipedriveConfigOut, UrlOut, WebhookResult,
+    EventOut, PhoneLineIn, PhoneLineOut, PipedriveConfigIn, PipedriveConfigOut, ReconcileApplyIn, ReconcileApplyOut,
+    ReconcileParams, ReconcileRowOut, UrlOut, WebhookResult,
 )
 from apps.companies.models import Company
 from apps.companies.services import list_companies_service
 from apps.finance.models import Invoice, SubGroup
-from apps.integrations import api4com, asaas, bling, services
+from apps.integrations import api4com, asaas, asaas_reconcile, bling, services
 from apps.integrations.models import AsaasConfig, BlingConfig, Call, PhoneLine, PipedriveConfig, WebhookEvent
 from apps.users.permissions import CHANGE, VIEW, check_permission, require_permission
 
@@ -117,6 +118,21 @@ def list_asaas_configs(request):
 def update_asaas_config(request, company_id: int, data: AsaasConfigIn):
     config = asaas.save_config_service(company_id=company_id, **data.dict())
     return _asaas_out(config.company)
+
+
+# Reconciliation: paid on Asaas, still "Previsto" here. Preview, then settle the lines confirmed
+
+@router.get('/integrations/asaas/{company_id}/reconcile', response=list[ReconcileRowOut], tags=['Transactions'])
+@require_permission('transactions', CHANGE)
+def asaas_reconcile_preview(request, company_id: int, params: Query[ReconcileParams]):
+    return asaas_reconcile.reconcile_preview_service(user=request.user, company_id=company_id, **params.dict())
+
+
+@router.post('/integrations/asaas/{company_id}/reconcile', response=ReconcileApplyOut, tags=['Transactions'])
+@require_permission('transactions', CHANGE)
+def asaas_reconcile_apply(request, company_id: int, data: ReconcileApplyIn):
+    items = [i.dict() for i in data.items]
+    return {'settled': asaas_reconcile.reconcile_apply_service(user=request.user, company_id=company_id, items=items)}
 
 
 @router.post('/sale/{sale_id}/asaas-charges', response=ChargesOut, tags=['Sales'])
