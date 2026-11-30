@@ -79,13 +79,16 @@ const todoRows = computed(() => TODO.flatMap(r => {
 const line = (key: string) => dre.value?.lines.find(l => l.key === key)
 const chartLine = (key: string) => chartDre.value?.lines.find(l => l.key === key)
 const at = (key: string) => line(key)?.months[month]
-const costs = computed(() => Number(at('group:variable_costs') ?? 0) + Number(at('group:fixed_costs') ?? 0))
+// Costs = fixed + variable + non-operating expenses (everything the net result takes out of revenue)
+const COST_GROUPS = ['group:variable_costs', 'group:fixed_costs', 'group:non_operating_expenses']
+const costsIn = (pick: (key: string) => unknown) => COST_GROUPS.reduce((s, k) => s + Number(pick(k) ?? 0), 0)
+const costs = computed(() => costsIn(at))
 
 const chart = computed(() => ({
   labels: MONTHS,
   series: [
     { label: 'Receitas operacionais', data: (chartLine('group:operating_revenue')?.months ?? []).map(Number), color: '#2f9a53', type: 'bar' as const },
-    { label: 'Custos', data: MONTHS.map((_, i) => Number(chartLine('group:variable_costs')?.months[i] ?? 0) + Number(chartLine('group:fixed_costs')?.months[i] ?? 0)),
+    { label: 'Custos', data: MONTHS.map((_, i) => costsIn(k => chartLine(k)?.months[i])),
       color: '#f87171', type: 'bar' as const },
     { label: 'Resultado líquido', data: (chartLine('net_result')?.months ?? []).map(Number), color: '#34d399', type: 'line' as const },
   ],
