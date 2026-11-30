@@ -92,7 +92,7 @@ def e164(phone: str) -> str:
 
 
 def place_call_service(*, user: User, activity_id: int | None = None, contact_id: int | None = None) -> Call:
-    """For a dunning activity (an answered call completes it) or straight to a contact."""
+    """For a dunning activity (recorded on it; never ticks it) or straight to a contact."""
     activity = None
     if activity_id is not None:
         activity = Activity.objects.select_related('card__contact').get(
