@@ -234,3 +234,20 @@ class AsaasReconcileTests(TestCase):
         self.assertEqual((first.status, first.date, first.amount, first.asaas_id),
                          ('realized', date(2026, 11, 29), Decimal('1080'), 'pay_2'))  # paid with fine
         self.assertEqual(Transaction.objects.get(pk=by_ref.pk).status, 'planned')  # not confirmed: untouched
+
+    def test_map_asaas_customer_fills_the_blanks(self):
+        other = Contact.objects.create(name='Klaus - Xperium', kind='customer', email='kept@x.com')
+        fake = lambda config, method, path, body=None, **q: {  # noqa: E731
+            'name': 'Xperiun Servicos em Tecnologia', 'cpfCnpj': '11.222.333/0001-81', 'email': 'fin@xperiun.com',
+            'mobilePhone': '(51) 99999-0000', 'postalCode': '90000-000', 'addressNumber': '10', 'province': 'Centro'}
+        auth = {'Authorization': f'Bearer {AccessToken.for_user(self.admin)}'}  # type:ignore
+        with patch('apps.integrations.asaas_reconcile.request', fake):
+            r = self.client.post(f'/api/integrations/asaas/{self.company.pk}/map-customer', content_type='application/json',
+                                 data={'asaas_customer_id': 'cus_7', 'contact_id': other.pk}, headers=auth)
+            self.assertEqual(r.status_code, 204, r.content)
+            other.refresh_from_db()
+            self.assertEqual((other.document, other.email, other.phone, other.address_district, other.company_name),
+                             ('11222333000181', 'kept@x.com', '51999990000', 'Centro', 'Xperiun Servicos em Tecnologia'))
+            r = self.client.post(f'/api/integrations/asaas/{self.company.pk}/map-customer', content_type='application/json',
+                                 data={'asaas_customer_id': 'cus_7', 'contact_id': self.contact.pk}, headers=auth)
+            self.assertEqual(r.status_code, 400)  # the document belongs to another customer now

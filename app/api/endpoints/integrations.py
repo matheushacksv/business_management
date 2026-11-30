@@ -9,7 +9,7 @@ from ninja.pagination import PageNumberPagination, paginate
 from api.schemas.integrations_dto import (
     AsaasConfigIn, AsaasConfigOut, BlingConfigIn, BlingConfigOut, BlingNatureOut, CallOut, ChargesOut, CredentialsOut,
     EventOut, PhoneLineIn, PhoneLineOut, PipedriveConfigIn, PipedriveConfigOut, ReconcileApplyIn, ReconcileApplyOut,
-    ReconcileParams, ReconcileRowOut, UrlOut, WebhookResult,
+    MapCustomerIn, ReconcileParams, ReconcileRowOut, UrlOut, WebhookResult,
 )
 from apps.companies.models import Company
 from apps.companies.services import list_companies_service
@@ -133,6 +133,14 @@ def asaas_reconcile_preview(request, company_id: int, params: Query[ReconcilePar
 def asaas_reconcile_apply(request, company_id: int, data: ReconcileApplyIn):
     items = [i.dict() for i in data.items]
     return {'settled': asaas_reconcile.reconcile_apply_service(user=request.user, company_id=company_id, items=items)}
+
+
+@router.post('/integrations/asaas/{company_id}/map-customer', response={204: None}, tags=['Transactions'])
+@require_permission('transactions', CHANGE)
+def asaas_map_customer(request, company_id: int, data: MapCustomerIn):
+    check_permission(request.user, 'contacts', CHANGE)
+    asaas_reconcile.map_customer_service(user=request.user, company_id=company_id, **data.dict())
+    return 204, None
 
 
 @router.post('/sale/{sale_id}/asaas-charges', response=ChargesOut, tags=['Sales'])

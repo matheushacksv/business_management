@@ -29,6 +29,27 @@ async function search() {
     loading.value = false
   }
 }
+// Customer not found (or the wrong one): pick the system customer; it takes the Asaas CPF/CNPJ and data, and the
+// search runs again (this and the next charges of that customer match by document from now on)
+const mapping = reactive<Record<string, number | null>>({})
+const mappingBusy = ref<string | null>(null)
+const canMap = (r: Row) => !r.transaction && !r.reason.startsWith('Já baixada')
+async function mapCustomer(r: Row) {
+  mappingBusy.value = r.payment_id
+  try {
+    await unwrap(api.POST('/api/integrations/asaas/{company_id}/map-customer', {
+      params: { path: { company_id: form.company_id! } }, body: { asaas_customer_id: r.customer_id, contact_id: mapping[r.payment_id]! },
+    }))
+    notifySuccess('Cliente vinculado')
+    const kept = [...chosen.value]
+    await search()
+    chosen.value = [...new Set([...kept, ...chosen.value])].filter(id => rows.value?.some(x => x.payment_id === id && x.transaction))
+  } catch (e) {
+    notifyError(e)
+  } finally {
+    mappingBusy.value = null
+  }
+}
 const toggle = (id: string) => { chosen.value = chosen.value.includes(id) ? chosen.value.filter(x => x !== id) : [...chosen.value, id] }
 
 async function apply() {
@@ -83,7 +104,14 @@ async function apply() {
               <p class="text-xs tabular" :class="Number(r.transaction.amount) === Number(r.value) ? 'text-dimmed' : 'text-warning'">
                 {{ formatMoney(r.transaction.amount) }} · {{ r.reason }}</p>
             </template>
-            <p v-else class="text-xs text-warning">{{ r.reason }}</p>
+            <template v-else>
+              <p class="text-xs text-warning">{{ r.reason }}</p>
+              <div v-if="canMap(r)" class="mt-1 flex items-center gap-1">
+                <AppContactSelect v-model="mapping[r.payment_id]" class="min-w-0 flex-1" />
+                <UButton label="Vincular" size="xs" variant="soft" :loading="mappingBusy === r.payment_id"
+                         :disabled="!mapping[r.payment_id]" @click="mapCustomer(r)" />
+              </div>
+            </template>
           </div>
         </li>
         <li v-if="!rows.length" class="py-2 text-dimmed">Nenhuma cobrança paga fora do sistema nesse período.</li>

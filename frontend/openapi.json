@@ -11032,6 +11032,46 @@
     ]
    }
   },
+  "/api/integrations/asaas/{company_id}/map-customer": {
+   "post": {
+    "operationId": "api_endpoints_integrations_asaas_map_customer",
+    "summary": "Asaas Map Customer",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "company_id",
+      "schema": {
+       "title": "Company Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No Content"
+     }
+    },
+    "tags": [
+     "Transactions"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MapCustomerIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/sale/{sale_id}/asaas-charges": {
    "post": {
     "operationId": "api_endpoints_integrations_create_asaas_charges",
@@ -22447,6 +22487,10 @@
      "reason": {
       "title": "Reason",
       "type": "string"
+     },
+     "customer_id": {
+      "title": "Customer Id",
+      "type": "string"
      }
     },
     "required": [
@@ -22458,7 +22502,8 @@
      "description",
      "invoice_url",
      "transaction",
-     "reason"
+     "reason",
+     "customer_id"
     ],
     "title": "ReconcileRowOut",
     "type": "object"
@@ -22553,6 +22598,26 @@
      "transaction_id"
     ],
     "title": "ReconcileItem",
+    "type": "object"
+   },
+   "MapCustomerIn": {
+    "properties": {
+     "asaas_customer_id": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Asaas Customer Id",
+      "type": "string"
+     },
+     "contact_id": {
+      "title": "Contact Id",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "asaas_customer_id",
+     "contact_id"
+    ],
+    "title": "MapCustomerIn",
     "type": "object"
    },
    "ChargesOut": {

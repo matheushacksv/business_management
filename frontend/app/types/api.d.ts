@@ -2335,6 +2335,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/integrations/asaas/{company_id}/map-customer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asaas Map Customer */
+        post: operations["api_endpoints_integrations_asaas_map_customer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sale/{sale_id}/asaas-charges": {
         parameters: {
             query?: never;
@@ -6063,6 +6080,8 @@ export interface components {
             transaction: components["schemas"]["ReconcileTransactionOut"] | null;
             /** Reason */
             reason: string;
+            /** Customer Id */
+            customer_id: string;
         };
         /** ReconcileTransactionOut */
         ReconcileTransactionOut: {
@@ -6096,6 +6115,13 @@ export interface components {
             payment_id: string;
             /** Transaction Id */
             transaction_id: number;
+        };
+        /** MapCustomerIn */
+        MapCustomerIn: {
+            /** Asaas Customer Id */
+            asaas_customer_id: string;
+            /** Contact Id */
+            contact_id: number;
         };
         /** ChargesOut */
         ChargesOut: {
@@ -10941,6 +10967,30 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReconcileApplyOut"];
                 };
+            };
+        };
+    };
+    api_endpoints_integrations_asaas_map_customer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapCustomerIn"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

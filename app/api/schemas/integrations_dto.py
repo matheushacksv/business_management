@@ -163,6 +163,12 @@ class ReconcileRowOut(Schema):
     invoice_url: str
     transaction: ReconcileTransactionOut | None  # the installment it settles; None = nothing found (reason says why)
     reason: str
+    customer_id: str  # Asaas customer: map it to a system customer when not found
+
+
+class MapCustomerIn(Schema):
+    asaas_customer_id: str = Field(min_length=1, max_length=40)
+    contact_id: int
 
 
 class ReconcileItem(Schema):
