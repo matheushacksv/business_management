@@ -62,6 +62,19 @@ class BulkTransactionTests(TestCase):
         self.t1.refresh_from_db()
         self.assertEqual((self.t1.company_id, self.t1.account_id), (self.b.pk, None))
 
+    def test_payment_method_and_total(self):
+        card = Account.objects.create(company=self.a, name='Crédito PJ - Banco C6')
+        self.create(type=TransactionType.INFLOW, amount=Decimal('30'), account_id=card.pk)
+        other = self.create(company=self.b)
+        r = self.post('bulk-update', {'ids': self.ids(), 'account_id': card.pk})
+        self.assertEqual(r.json(), {'affected': 2})
+        total = self.client.get(f'/api/transaction/total?account_id={card.pk}', headers=auth_for(self.admin))
+        self.assertEqual(Decimal(total.json()), Decimal('-170'))  # 2 outflows of 100, 1 inflow of 30
+        r = self.post('bulk-update', {'ids': self.ids(self.t1, other), 'account_id': card.pk})
+        self.assertEqual(r.status_code, 400, r.content)  # card of company A
+        r = self.post('bulk-update', {'ids': self.ids(), 'account_id': None})
+        self.assertEqual(Transaction.objects.filter(account__isnull=True).count(), 3)
+
     def test_change_company_rejected_when_linked_to_sale(self):
         sale = Sale.objects.create(company=self.a, date=date(2026, 1, 1), amount=Decimal('200'))
         Transaction.objects.filter(pk=self.t1.pk).update(sale=sale)

@@ -49,6 +49,7 @@ class BulkUpdateTransactions(BulkIds):
     status: TransactionStatus | None = None
     subgroup_id: int | None = None
     contact_id: int | None = None  # null = unlink
+    account_id: int | None = None  # null = unlink
     company_id: int | None = None
     sale_id: int | None = None  # null = unlink
     date: dt.date | None = None

@@ -1,6 +1,8 @@
 import json
+from decimal import Decimal
 
 from django.core.exceptions import ValidationError
+from django.db.models import Case, F, Sum, When
 from django.http import HttpResponse
 from django.utils import timezone
 from ninja import File, Form, Query, Router
@@ -29,6 +31,7 @@ from api.schemas.transactions_dto import (
     TransferOut,
 )
 from apps.finance import services
+from apps.finance.models import TransactionType
 from apps.finance.exporter import XLSX_CONTENT_TYPE, transactions_xlsx
 from apps.finance.mapped_import import inspect_file, run_mapped_import
 from apps.finance.statement_import import analyze_statement_service, commit_statement_service
@@ -59,6 +62,15 @@ def export_transactions_endpoint(request, filters: Query[TransactionFilters]):
     filename = f'lancamentos-{timezone.localdate():%Y-%m-%d}.xlsx'
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     return response
+
+
+@router.get('/transaction/total', response=Decimal)
+@require_permission('transactions', VIEW)
+def total_transactions_endpoint(request, filters: Query[TransactionFilters]):
+    """Inflows minus outflows of every transaction matching the list filters (e.g. a card's invoice)."""
+    qs = services.list_transactions_service(user=request.user, **filters.dict())
+    signed = Case(When(type=TransactionType.OUTFLOW, then=-F('amount')), default=F('amount'))
+    return qs.order_by().aggregate(total=Sum(signed))['total'] or Decimal('0')
 
 
 @router.post('/transaction/bulk-update', response=SeriesChangeOut)

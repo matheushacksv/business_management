@@ -122,7 +122,7 @@ const fields = computed(() => {
     ['Data', formatDate(t.date)],
     ['Subgrupo', t.subgroup_name],
     ['Cliente/Fornecedor', t.contact_name ?? '—'],
-    ['Conta', t.account_name ?? '—'],
+    ['Forma de pagamento', t.account_name ?? '—'],
     [t.transfer_id ? 'Transferência' : 'Produto / Nº boleto', t.reference || '—'],
     ['Parcela', t.series_index ? `${t.series_index}ª da série` : '—'],
   ]

@@ -155,11 +155,11 @@ async function submit(event?: Event) {
     <UFormField v-if="mode !== 'single'" :label="mode === 'installment' ? 'Parcelas' : 'Meses'" required :hint="preview">
       <UInputNumber v-model="state.count" :min="mode === 'installment' ? 2 : 1" :max="120" class="w-full" />
     </UFormField>
-    <UFormField v-else label="Conta">
+    <UFormField v-else label="Forma de pagamento">
       <USelect v-model="state.account_id" :items="accounts" placeholder="Opcional" class="w-full" />
     </UFormField>
 
-    <UFormField v-if="mode !== 'single'" label="Conta">
+    <UFormField v-if="mode !== 'single'" label="Forma de pagamento">
       <USelect v-model="state.account_id" :items="accounts" placeholder="Opcional" class="w-full" />
     </UFormField>
     <UFormField label="Cliente/Fornecedor" :class="mode === 'single' ? 'sm:col-span-2' : ''">

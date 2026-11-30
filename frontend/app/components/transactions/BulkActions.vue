@@ -10,7 +10,7 @@ const { api, unwrap, notifyError, notifySuccess } = useApi()
 const auth = useAuth()
 const confirm = useConfirm()
 const lookups = useLookups()
-lookups.ensure('companies', 'subgroups').catch(notifyError)
+lookups.ensure('companies', 'subgroups', 'accounts').catch(notifyError)
 
 const ids = computed(() => props.rows.map(r => r.id!))
 const total = computed(() => props.rows.reduce((s, r) => s + (r.type === 'inflow' ? 1 : -1) * Number(r.amount), 0))
@@ -49,6 +49,7 @@ async function remove() {
 const FIELDS = computed(() => [
   { label: 'Subgrupo', value: 'subgroup_id' },
   { label: 'Cliente/Fornecedor', value: 'contact_id' },
+  { label: 'Forma de pagamento', value: 'account_id' },
   { label: 'Empresa', value: 'company_id' },
   { label: 'Data', value: 'date' },
   { label: 'Adiantar/adiar dias', value: 'shift_days' },
@@ -58,7 +59,10 @@ const editOpen = ref(false)
 const field = ref<keyof Omit<Change, 'ids'>>('subgroup_id')
 const value = ref<any>(null)
 watch(field, () => { value.value = field.value === 'shift_days' ? 30 : null })
-const nullable = computed(() => field.value === 'contact_id' || field.value === 'sale_id')
+const nullable = computed(() => ['contact_id', 'account_id', 'sale_id'].includes(field.value))
+// accounts belong to the company: only those of the selected rows' companies
+const accounts = computed(() => (lookups.cache.value.accounts ?? []).filter(a => props.rows.some(r => r.company === a.company))
+  .map(a => ({ label: a.name, value: a.id! })))
 const ready = computed(() => nullable.value || (value.value !== null && value.value !== '' && value.value !== 0))
 function openEdit() {
   field.value = 'subgroup_id'
@@ -107,6 +111,7 @@ watch(field, f => { if (f === 'sale_id') loadSales() })
         <UFormField label="Novo valor">
           <USelectMenu v-if="field === 'subgroup_id'" v-model="value" :items="lookups.options.subgroups.value" value-key="value" class="w-full" />
           <AppContactSelect v-else-if="field === 'contact_id'" v-model="value" />
+          <USelect v-else-if="field === 'account_id'" v-model="value" :items="accounts" placeholder="Nenhuma" class="w-full" />
           <USelect v-else-if="field === 'company_id'" v-model="value" :items="lookups.options.companies.value" class="w-full" />
           <UInput v-else-if="field === 'date'" v-model="value" type="date" class="w-full" />
           <UInputNumber v-else-if="field === 'shift_days'" v-model="value" class="w-full" />

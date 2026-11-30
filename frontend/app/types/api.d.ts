@@ -405,6 +405,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transaction/total": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Total Transactions Endpoint
+         * @description Inflows minus outflows of every transaction matching the list filters (e.g. a card's invoice).
+         */
+        get: operations["api_endpoints_transactions_total_transactions_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transaction/bulk-update": {
         parameters: {
             query?: never;
@@ -3021,6 +3041,8 @@ export interface components {
             subgroup_id?: number | null;
             /** Contact Id */
             contact_id?: number | null;
+            /** Account Id */
+            account_id?: number | null;
             /** Company Id */
             company_id?: number | null;
             /** Sale Id */
@@ -6634,6 +6656,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    api_endpoints_transactions_total_transactions_endpoint: {
+        parameters: {
+            query?: {
+                company_id?: number[] | null;
+                status?: components["schemas"]["TransactionStatus"][] | null;
+                type?: components["schemas"]["TransactionType"][] | null;
+                group?: components["schemas"]["Group"][] | null;
+                subgroup_id?: number[] | null;
+                account_id?: number[] | null;
+                contact_id?: number[] | null;
+                amount_min?: number | string | null;
+                amount_max?: number | string | null;
+                search?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                ordering?: ("date" | "-date" | "amount" | "-amount" | "created_at" | "-created_at") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
             };
         };
     };

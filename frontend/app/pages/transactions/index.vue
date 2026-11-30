@@ -9,7 +9,7 @@ definePageMeta({ permission: ['transactions', 'view'] })
 const { api, unwrap, download, notifyError, notifySuccess } = useApi()
 const auth = useAuth()
 const lookups = useLookups()
-lookups.ensure('companies', 'subgroups', 'groups').catch(notifyError)
+lookups.ensure('companies', 'subgroups', 'groups', 'accounts').catch(notifyError)
 
 const SMoney = resolveComponent('SMoney')
 const SStatusBadge = resolveComponent('SStatusBadge')
@@ -41,6 +41,7 @@ const filters = reactive({
   company_id: [] as number[],
   group: [] as string[],
   subgroup_id: [] as number[],
+  account_id: [] as number[],
   type: [] as string[],
   status: [] as string[],
   ordering: '-date',
@@ -62,14 +63,18 @@ const query = computed(() => {
 
 const items = ref<Transaction[]>([])
 const count = ref(0)
+const total = ref(0)  // all pages: e.g. a card's invoice
 const loading = ref(false)
 
 async function load() {
   loading.value = true
   try {
-    const data = await unwrap(api.GET('/api/transaction', { params: { query: query.value as any } }))
+    const { page: _, ...filtered } = query.value
+    const [data, sum] = await Promise.all([unwrap(api.GET('/api/transaction', { params: { query: query.value as any } })),
+      unwrap(api.GET('/api/transaction/total', { params: { query: filtered as any } }))])
     items.value = data.items
     count.value = data.count
+    total.value = Number(sum)
   } catch (e) {
     notifyError(e)
   } finally {
@@ -87,7 +92,7 @@ watch(page, load)
 onMounted(load)
 
 function clearFilters() {
-  Object.assign(filters, { search: '', date_from: '', date_to: '', company_id: [], group: [], subgroup_id: [], type: [], status: [] })
+  Object.assign(filters, { search: '', date_from: '', date_to: '', company_id: [], group: [], subgroup_id: [], account_id: [], type: [], status: [] })
 }
 const activeFilters = computed(() => Object.entries(filters).filter(([k, v]) => k !== 'ordering' && (Array.isArray(v) ? v.length : v)).length)
 
@@ -96,6 +101,10 @@ function exportXlsx() {
   const params = toSearchParams(filters)
   download(`/api/transaction/export?${params}`, 'lancamentos.xlsx').catch(notifyError)
 }
+
+// Same name in several companies (e.g. "Conta ASAAS"): the company tells them apart
+const accountItems = computed(() => (lookups.cache.value.accounts ?? []).map(a => ({ label: a.name, value: a.id!,
+  description: lookups.cache.value.companies?.find(c => c.id === a.company)?.name })))
 
 const columns: TableColumn<Transaction>[] = [
   { accessorKey: 'date', header: 'Data', cell: ({ row }) => isOverdue(row.original)
@@ -119,6 +128,7 @@ const columns: TableColumn<Transaction>[] = [
     ]),
   },
   { accessorKey: 'company_name', header: 'Empresa', meta: { class: { td: 'text-muted' } } },
+  { accessorKey: 'account_name', header: 'Forma de pagamento', cell: ({ row }) => row.original.account_name ?? '—', meta: { class: { td: 'text-muted' } } },
   { accessorKey: 'status', header: 'Status', cell: ({ row }) => row.original.status === 'planned' && row.original.collection_case_id && !row.original.agreement_installment
     ? h(UBadge, { label: 'Jurídico', icon: 'i-lucide-scale', color: 'warning', variant: 'subtle', size: 'sm' })  // defaulted, suspended in a legal case
     : h(SStatusBadge, { kind: 'status', value: row.original.status }) },
@@ -220,6 +230,8 @@ watch(createOpen, (value) => { if (!value) copy.value = null })
                    placeholder="Grupos" class="w-44" />
       <USelectMenu v-model="filters.subgroup_id" :items="lookups.options.subgroups.value" value-key="value" multiple
                    placeholder="Subgrupos" class="w-44" />
+      <USelectMenu v-model="filters.account_id" :items="accountItems" value-key="value" multiple
+                   placeholder="Forma de pagamento" class="w-48" />
       <USelectMenu v-model="filters.type" :items="TYPE_OPTIONS" value-key="value" multiple placeholder="Tipo" class="w-32" />
       <USelectMenu v-model="filters.status" :items="STATUS_OPTIONS" value-key="value" multiple placeholder="Status" class="w-36" />
       <USelect v-model="filters.ordering" :items="orderings" class="w-44" />
@@ -232,7 +244,8 @@ watch(createOpen, (value) => { if (!value) copy.value = null })
     </div>
 
     <div class="flex items-center justify-between text-sm text-muted">
-      <span>{{ count.toLocaleString('pt-BR') }} lançamento(s)</span>
+      <span>{{ count.toLocaleString('pt-BR') }} lançamento(s) ·
+        <span class="tabular" :class="total < 0 ? 'text-error' : 'text-success'">{{ formatMoney(total) }}</span></span>
       <UPagination v-if="count > PAGE_SIZE" v-model:page="page" :total="count" :items-per-page="PAGE_SIZE" />
     </div>
 

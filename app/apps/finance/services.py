@@ -475,6 +475,10 @@ def bulk_update_transactions_service(*, user: User, ids: list[int], shift_days: 
     """Set the same status/subgroup/contact/company/sale/date on many transactions, or shift their dates."""
     txs = _bulk_targets(user, ids)
     _check_refs(company_id=0, subgroup_id=fields.get('subgroup_id'), contact_id=fields.get('contact_id'))
+    if fields.get('account_id') is not None:  # accounts belong to the company
+        account = _accounts_for(user).get(pk=fields['account_id'])
+        if any(t.company_id != account.company_id for t in txs):  # type:ignore
+            raise ValidationError(f'A forma de pagamento {account.name} é da empresa {account.company.name}: selecione só lançamentos dela')
     extra = set()
     company_id = fields.pop('company_id', None)
     if company_id is not None:
