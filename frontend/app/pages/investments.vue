@@ -19,8 +19,8 @@ const rowFilter = (r: Investment) => (!filters.holder || r.holder === filters.ho
 const options = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ label, value }))
 const percent = (v: unknown) => v == null ? '—' : `${Number(v).toLocaleString('pt-BR')}%`
 const sum = (rows: Investment[], key: 'balance' | 'yield_amount' | 'applied' | 'redeemed') => rows.reduce((s, r) => s + Number(r[key]), 0)
-const byInstitution = (rows: Investment[]) => Object.entries(rows.reduce<Record<string, number>>((acc, r) => {
-  acc[r.institution] = (acc[r.institution] ?? 0) + Number(r.balance)
+const balanceBy = (rows: Investment[], key: (r: Investment) => string) => Object.entries(rows.reduce<Record<string, number>>((acc, r) => {
+  acc[key(r)] = (acc[key(r)] ?? 0) + Number(r.balance)
   return acc
 }, {})).sort((a, b) => b[1] - a[1])
 
@@ -38,7 +38,7 @@ const columns = [
     h('p', { class: 'text-xs text-dimmed' }, [LABELS.investmentKind[row.original.kind], row.original.description].filter(Boolean).join(' · ')),
   ]) },
   { accessorKey: 'holder', header: 'Titularidade', cell: ({ row }: any) => h('div', [
-    h(UBadge, { label: LABELS.holder[row.original.holder], color: row.original.holder === 'company' ? 'primary' : 'neutral', variant: 'subtle' }),
+    h(UBadge, { label: LABELS.holder[row.original.holder], color: ({ company: 'primary', profit: 'info' } as Record<string, 'primary' | 'info'>)[row.original.holder] ?? 'neutral', variant: 'subtle' }),
     h('p', { class: 'text-xs text-dimmed mt-0.5' }, row.original.company_name),
   ]) },
   { accessorKey: 'applied', header: right('Aplicado líquido'),
@@ -81,7 +81,7 @@ const fields = computed(() => [
                @click="download('/api/investment/export', 'investimentos.xlsx').catch(notifyError)" />
     </template>
     <template #toolbar>
-      <USelect v-model="filters.holder" :items="options(LABELS.holder)" placeholder="Titularidade" class="w-36" />
+      <USelect v-model="filters.holder" :items="options(LABELS.holder)" placeholder="Titularidade" class="w-48" />
       <USelectMenu v-model="filters.company_id" :items="lookups.options.companies.value" value-key="value" multiple
                    placeholder="Empresas" class="w-44" />
       <UButton v-if="filters.holder || filters.company_id.length" icon="i-lucide-x" color="neutral" variant="ghost" aria-label="Limpar filtros"
@@ -94,8 +94,9 @@ const fields = computed(() => [
         <SStat label="Aplicado líquido" :value="formatMoney(sum(rows, 'applied') - sum(rows, 'redeemed'))" icon="i-lucide-arrow-down-to-line" />
         <SStat label="Rendimento" :value="formatMoney(sum(rows, 'yield_amount'))" tone="success" icon="i-lucide-trending-up" />
       </div>
-      <div v-if="byInstitution(rows).length > 1" class="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
-        <span v-for="[name, total] in byInstitution(rows)" :key="name">{{ name }} <strong class="text-highlighted tabular">{{ formatMoney(total) }}</strong></span>
+      <div v-for="(groups, g) in [balanceBy(rows, r => LABELS.holder[r.holder]!), balanceBy(rows, r => r.institution)]" v-show="groups.length > 1"
+           :key="g" class="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
+        <span v-for="[name, total] in groups" :key="name">{{ name }} <strong class="text-highlighted tabular">{{ formatMoney(total) }}</strong></span>
       </div>
     </template>
   </AppCrud>

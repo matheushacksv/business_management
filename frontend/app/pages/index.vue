@@ -30,8 +30,8 @@ onMounted(async () => {
         params: { query: { start: monthStart, end: today(), granularity: 'month', status: ['realized'] } as any },
       })).then(c => (cash.value = c)),
       unwrap(api.GET('/api/home/today')).then(t => (todo.value = t)),
-      auth.can('investments') && unwrap(api.GET('/api/investment', { params: { query: { holder: 'company' } } }))
-        .then(list => (invested.value = list.reduce((s, i) => s + Number(i.balance), 0))),
+      auth.can('investments') && unwrap(api.GET('/api/investment', { params: { query: {} } }))
+        .then(list => (invested.value = list.filter(i => i.holder !== 'personal').reduce((s, i) => s + Number(i.balance), 0))),
     ])
   } catch (e) {
     notifyError(e)

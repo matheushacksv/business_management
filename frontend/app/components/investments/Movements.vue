@@ -26,7 +26,7 @@ watch(() => props.investment.id, load, { immediate: true })
 
 const KINDS = Object.entries(LABELS.movementKind).map(([value, label]) => ({ label, value }))
 const form = reactive({ date: today(), kind: 'application', amount: 0, account_id: undefined as number | undefined, notes: '', saving: false })
-const cash = computed(() => props.investment.holder === 'company' && form.kind !== 'balance')
+const cash = computed(() => props.investment.holder !== 'personal' && form.kind !== 'balance')
 const accounts = computed(() => lookups.options.accounts.value.filter(a => (a as any).company === props.investment.company_id))
 
 async function add() {

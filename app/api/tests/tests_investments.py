@@ -62,6 +62,14 @@ class InvestmentTests(TestCase):
         self.assertEqual(len(self.api('get', '/investment?as_of=2026-01-01').json()), 2)
         self.assertEqual(Decimal(self.api('get', '/investment?holder=personal&as_of=2026-01-01').json()[0]['balance']), 0)
 
+    def test_profit_distribution_moves_company_cash(self):
+        inv = self.create(holder='profit')
+        self.assertEqual(self.move(inv, 'application', '20000', '2026-11-20', account_id=self.account.pk).status_code, 201)
+        self.move(inv, 'balance', '20500', '2026-11-30')
+        got = self.api('get', f'/investment/{inv["id"]}').json()
+        self.assertEqual((Decimal(got['balance']), Decimal(got['yield_amount'])), (Decimal('20500'), Decimal('500')))
+        self.assertEqual(Transaction.objects.get().subgroup.group, Group.TRANSFER)
+
     def test_scoped_by_company_and_role(self):
         self.create()
         legal = User.objects.create_user(email='j@test.com', password='Str@ngPassw8rd2026', role=Role.LEGAL)

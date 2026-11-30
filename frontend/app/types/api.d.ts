@@ -4974,7 +4974,7 @@ export interface components {
          * Holder
          * @enum {string}
          */
-        Holder: "company" | "personal";
+        Holder: "company" | "profit" | "personal";
         /** InvestmentFilters */
         InvestmentFilters: {
             holder?: components["schemas"]["Holder"] | null;

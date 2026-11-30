@@ -77,7 +77,7 @@ export const LABELS = {
   investmentKind: {
     cdb: 'CDB', lci_lca: 'LCI/LCA', treasury: 'Tesouro Direto', fund: 'Fundo', stocks: 'Ações', savings: 'Poupança', other: 'Outro',
   } as Record<string, string>,
-  holder: { company: 'Empresa', personal: 'Pessoal' } as Record<string, string>,
+  holder: { company: 'Caixa da empresa', profit: 'Distribuição de lucros', personal: 'Pessoal' } as Record<string, string>,
   movementKind: { application: 'Aplicação', redemption: 'Resgate', balance: 'Saldo atualizado' } as Record<string, string>,
 }
 

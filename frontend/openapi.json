@@ -19076,6 +19076,7 @@
    "Holder": {
     "enum": [
      "company",
+     "profit",
      "personal"
     ],
     "title": "Holder",
