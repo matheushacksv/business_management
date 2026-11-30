@@ -337,6 +337,14 @@ class SalesReportTests(SalesBase):
         self.assertEqual(D(periods['2026-02-01']['received']), D('0'))  # Feb installment still planned
         self.assertEqual(D(data['total_sold']), D('1500'))
         self.assertEqual(D(data['total_received']), D('500'))
+        # contracts of the period with what each one collected; revenue of the companies (unlinked too)
+        self.assertEqual([(c['contact_name'], D(c['amount']), D(c['collected'])) for c in data['contracts']],
+                         [(None, D('1000'), D('500')), (None, D('500'), D('0'))])
+        self.assertEqual(D(data['total_collected']), D('500'))
+        finance.create_transaction_service(user=self.admin, company_id=self.company.pk, subgroup_id=self.revenue.pk,
+                                           date=date(2026, 3, 1), amount=D('200'), type='inflow', status='realized')
+        data = self.req('get', '/api/reports/sales?start=2026-01-01&end=2026-03-31').json()
+        self.assertEqual((D(data['revenue_realized']), D(data['revenue_planned'])), (D('700'), D('500')))
 
     def test_report_filters_by_product(self):
         self.sale(amount='1000', product_id=self.advisory.pk)

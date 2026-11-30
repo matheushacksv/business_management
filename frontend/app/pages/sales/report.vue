@@ -47,6 +47,8 @@ const rate = computed(() => {
   const sold = Number(report.value?.total_sold ?? 0)
   return sold ? Number(report.value!.total_received) / sold : null
 })
+const revenue = computed(() => Number(report.value?.revenue_realized ?? 0) + Number(report.value?.revenue_planned ?? 0))
+const contractsOpen = ref(false)
 </script>
 
 <template>
@@ -59,12 +61,38 @@ const rate = computed(() => {
       <USelectMenu v-model="salesperson_id" :items="lookups.options.salespeople.value" value-key="value" multiple placeholder="Vendedores" class="w-44" />
     </template>
 
-    <div class="grid gap-4 sm:grid-cols-4">
+    <div class="grid gap-4 sm:grid-cols-3">
+      <SStat label="Receita operacional" :value="formatMoney(revenue)" :loading="loading && !report" icon="i-lucide-wallet">
+        <p class="mt-1 text-sm text-success tabular">Realizado: {{ formatMoney(report?.revenue_realized) }}</p>
+        <p class="text-sm text-warning tabular">Previsto: {{ formatMoney(report?.revenue_planned) }}</p>
+      </SStat>
       <SStat label="Vendido" :value="formatMoney(report?.total_sold)" tone="primary" :loading="loading && !report" icon="i-lucide-handshake" />
+      <SStat label="Contratos" :value="String(report?.sales_count ?? 0)" :loading="loading && !report" icon="i-lucide-file-signature"
+             role="button" tabindex="0" class="cursor-pointer hover:ring-primary/40" @click="contractsOpen = true" @keydown.enter="contractsOpen = true" />
+      <SStat label="Recolhido dos contratos" :value="formatMoney(report?.total_collected)" tone="success" :loading="loading && !report"
+             icon="i-lucide-piggy-bank" />
       <SStat label="Recebido" :value="formatMoney(report?.total_received)" tone="success" :loading="loading && !report" icon="i-lucide-banknote" />
-      <SStat label="Vendas" :value="String(report?.sales_count ?? 0)" :loading="loading && !report" icon="i-lucide-hash" />
       <SStat label="Recebido / vendido" :value="formatPercent(rate)" :loading="loading && !report" icon="i-lucide-percent" />
     </div>
+
+    <UModal v-model:open="contractsOpen" :title="`Contratos · ${formatMoney(report?.total_sold)}`" :ui="{ content: 'sm:max-w-3xl' }">
+      <template #body>
+        <ul class="divide-y divide-muted text-sm">
+          <li v-for="c in report?.contracts" :key="c.id" class="flex items-center gap-3 py-2">
+            <span class="w-24 text-dimmed tabular">{{ formatDate(c.date) }}</span>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-highlighted">{{ c.contact_name ?? '—' }}</span>
+              <span class="text-xs text-dimmed">{{ c.company_name }}</span>
+            </span>
+            <span class="text-right tabular">
+              <span class="block">{{ formatMoney(c.amount) }}</span>
+              <span class="block text-xs text-success">recolhido {{ formatMoney(c.collected) }}</span>
+            </span>
+          </li>
+        </ul>
+        <p v-if="!report?.contracts.length" class="text-sm text-dimmed">Nenhum contrato no período.</p>
+      </template>
+    </UModal>
 
     <SPanel title="Por mês">
       <SChart type="bar" :labels="chart.labels" :series="chart.series" money :height="320" />

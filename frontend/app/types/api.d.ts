@@ -4645,6 +4645,24 @@ export interface components {
              */
             end: string;
         };
+        /** SalesReportContract */
+        SalesReportContract: {
+            /** Id */
+            id: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Amount */
+            amount: string;
+            /** Collected */
+            collected: string;
+            /** Contact Name */
+            contact_name?: string | null;
+            /** Company Name */
+            company_name: string;
+        };
         /** SalesReportOut */
         SalesReportOut: {
             /**
@@ -4661,10 +4679,18 @@ export interface components {
             total_sold: string;
             /** Total Received */
             total_received: string;
+            /** Total Collected */
+            total_collected: string;
+            /** Revenue Realized */
+            revenue_realized: string;
+            /** Revenue Planned */
+            revenue_planned: string;
             /** Sales Count */
             sales_count: number;
             /** Periods */
             periods: components["schemas"]["SalesReportPeriod"][];
+            /** Contracts */
+            contracts: components["schemas"]["SalesReportContract"][];
         };
         /** SalesReportPeriod */
         SalesReportPeriod: {

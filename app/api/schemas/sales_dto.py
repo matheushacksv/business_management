@@ -161,13 +161,26 @@ class SalesReportPeriod(Schema):
     received: Decimal
 
 
+class SalesReportContract(Schema):
+    id: int
+    date: dt.date
+    amount: Decimal
+    collected: Decimal  # realized receivables so far
+    contact_name: str | None = Field(None, alias='contact.name')
+    company_name: str = Field(alias='company.name')
+
+
 class SalesReportOut(Schema):
     start: dt.date
     end: dt.date
     total_sold: Decimal
     total_received: Decimal
+    total_collected: Decimal  # of the contracts sold in the period
+    revenue_realized: Decimal
+    revenue_planned: Decimal
     sales_count: int
     periods: list[SalesReportPeriod]
+    contracts: list[SalesReportContract]
 
 
 class CreateCommission(Schema):

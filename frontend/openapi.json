@@ -18169,6 +18169,51 @@
     "title": "SalesReportParams",
     "type": "object"
    },
+   "SalesReportContract": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "date": {
+      "format": "date",
+      "title": "Date",
+      "type": "string"
+     },
+     "amount": {
+      "title": "Amount",
+      "type": "string"
+     },
+     "collected": {
+      "title": "Collected",
+      "type": "string"
+     },
+     "contact_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Name"
+     },
+     "company_name": {
+      "title": "Company Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "date",
+     "amount",
+     "collected",
+     "company_name"
+    ],
+    "title": "SalesReportContract",
+    "type": "object"
+   },
    "SalesReportOut": {
     "properties": {
      "start": {
@@ -18189,6 +18234,18 @@
       "title": "Total Received",
       "type": "string"
      },
+     "total_collected": {
+      "title": "Total Collected",
+      "type": "string"
+     },
+     "revenue_realized": {
+      "title": "Revenue Realized",
+      "type": "string"
+     },
+     "revenue_planned": {
+      "title": "Revenue Planned",
+      "type": "string"
+     },
      "sales_count": {
       "title": "Sales Count",
       "type": "integer"
@@ -18199,6 +18256,13 @@
       },
       "title": "Periods",
       "type": "array"
+     },
+     "contracts": {
+      "items": {
+       "$ref": "#/components/schemas/SalesReportContract"
+      },
+      "title": "Contracts",
+      "type": "array"
      }
     },
     "required": [
@@ -18206,8 +18270,12 @@
      "end",
      "total_sold",
      "total_received",
+     "total_collected",
+     "revenue_realized",
+     "revenue_planned",
      "sales_count",
-     "periods"
+     "periods",
+     "contracts"
     ],
     "title": "SalesReportOut",
     "type": "object"

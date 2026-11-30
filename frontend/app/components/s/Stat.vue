@@ -30,5 +30,6 @@ const tones = {
       {{ value }}
     </p>
     <p v-if="hint" class="mt-1 text-xs text-dimmed">{{ hint }}</p>
+    <slot />
   </div>
 </template>
