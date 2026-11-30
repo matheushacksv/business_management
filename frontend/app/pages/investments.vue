@@ -11,6 +11,7 @@ await lookups.ensure('companies').catch(notifyError)
 const UButton = resolveComponent('UButton')
 const UBadge = resolveComponent('UBadge')
 
+const auth = useAuth()
 const crud = ref<{ reload: () => Promise<void> } | null>(null)
 const filters = reactive({ holder: undefined as string | undefined, company_id: [] as number[], inactive: false })
 const rowFilter = (r: Investment) => (!filters.holder || r.holder === filters.holder)
@@ -65,6 +66,7 @@ const fields = computed(() => [
   { key: 'notes', label: 'Observações', type: 'textarea' as const },
   { key: 'active', label: 'Ativo', type: 'switch' as const, default: true },
 ])
+const importOpen = ref(false)
 </script>
 
 <template>
@@ -77,6 +79,8 @@ const fields = computed(() => [
     :remove="(id) => unwrap(api.DELETE('/api/investment/{investment_id}', { params: { path: { investment_id: id } } }))"
   >
     <template #actions>
+      <UButton v-if="auth.can('investments', 'create')" label="Importar extrato" icon="i-lucide-file-up" color="neutral"
+               variant="outline" @click="importOpen = true" />
       <UButton label="Exportar" icon="i-lucide-file-down" color="neutral" variant="outline"
                @click="download('/api/investment/export', 'investimentos.xlsx').catch(notifyError)" />
     </template>
@@ -100,6 +104,7 @@ const fields = computed(() => [
       </div>
     </template>
   </AppCrud>
+  <InvestmentsImportModal v-model:open="importOpen" @imported="crud?.reload()" />
 
   <UModal :open="!!viewing" :title="viewing ? `${viewing.institution}${viewing.description ? ` · ${viewing.description}` : ''}` : ''"
           :ui="{ content: 'sm:max-w-4xl' }" @update:open="(v: boolean) => { if (!v) viewing = null }">

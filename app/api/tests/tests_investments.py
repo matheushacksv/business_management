@@ -135,3 +135,49 @@ class TodayTests(TestCase):
         legal = User.objects.create_user(email='j@test.com', password='Str@ngPassw8rd2026', role=Role.LEGAL)
         got = self.client.get('/api/home/today', headers=auth_for(legal)).json()
         self.assertIsNone(got['payables_week'])
+
+
+C6_TEXT = '''
+          Extrato de Aplicações de Cliente                         13/11/2026
+Cliente:  A LTDA
+       Data      Saldo Anterior  Aplicação Rendimento Resg/Rep.Juros  Vlr IRF  Vlr IOF Dif. Resgate  Saldo Final  IRF Saldo IOF Saldo
+Título: PJCBO 100% CDICETIP
+       01/10/2026      1.000,00      0,00      10,00      0,00      0,00   0,00   0,00      1.010,00   1,00   0,00
+       02/10/2026      1.010,00    500,00       5,00    300,00      2,00   1,00  -0,01      1.215,00   1,00   0,00
+Total no Período/Título:  1.000,00  500,00  15,00  300,00  2,00  1,00  -0,01  1.215,00  1,00  0,00
+'''
+
+
+class InvestmentStatementImportTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser(email='admin@test.com', password='Str@ngPassw8rd2026')
+        self.company = Company.objects.create(name='A LTDA', cnpj='81585365000127')
+
+    def test_parse_c6_applications(self):
+        from apps.investments.statement_import import parse_applications_text
+        client, titles = parse_applications_text(C6_TEXT)
+        self.assertEqual(client, 'A LTDA')
+        rows = titles['PJCBO 100% CDICETIP']
+        self.assertEqual([(r['date'], r['applied'], r['redeemed'], r['final']) for r in rows],
+                         [(date(2026, 10, 1), Decimal('0'), Decimal('0'), Decimal('1010')),
+                          (date(2026, 10, 2), Decimal('500'), Decimal('300'), Decimal('1215'))])
+
+    def test_import_creates_investment_with_yield_and_is_idempotent(self):
+        from unittest.mock import patch
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from apps.investments.statement_import import parse_applications_text
+        post = lambda: self.client.post(  # noqa: E731
+            '/api/investment/import', {'files': [SimpleUploadedFile('extrato.pdf', b'%PDF', 'application/pdf')]},
+            headers=auth_for(self.admin))
+        with patch('apps.investments.statement_import._read', return_value=parse_applications_text(C6_TEXT)):
+            r = post()
+            self.assertEqual(r.status_code, 200, r.content)
+            title = r.json()[0]['titles'][0]
+            self.assertEqual((r.json()[0]['company'], title['created'], title['movements']), ('A LTDA', True, 5))
+            got = self.client.get(f'/api/investment/{title["investment_id"]}', headers=auth_for(self.admin)).json()
+            # opened with 1000, +500 applied, -300 redeemed: 1215 now, 15 of yield
+            self.assertEqual((Decimal(got['balance']), Decimal(got['yield_amount'])), (Decimal('1215'), Decimal('15')))
+            self.assertEqual(post().json()[0]['titles'][0]['movements'], 0)  # same statement again: nothing new
+            self.assertFalse(Transaction.objects.exists())  # no cash legs

@@ -1790,6 +1790,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/investment/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Statements Endpoint
+         * @description C6 Bank "Extrato de Aplicações" PDFs: investments, applications, redemptions and balances.
+         */
+        post: operations["api_endpoints_investments_import_statements_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/investment/{investment_id}": {
         parameters: {
             query?: never;
@@ -5245,6 +5265,32 @@ export interface components {
          * @enum {string}
          */
         InvestmentKind: "cdb" | "lci_lca" | "treasury" | "fund" | "stocks" | "savings" | "other";
+        /** ImportedTitleOut */
+        ImportedTitleOut: {
+            /** Title */
+            title: string;
+            /** Investment Id */
+            investment_id: number;
+            /** Created */
+            created: boolean;
+            /** Movements */
+            movements: number;
+            /** Balance */
+            balance: string;
+            /** Warning */
+            warning: string | null;
+        };
+        /** StatementImportOut */
+        StatementImportOut: {
+            /** File */
+            file: string;
+            /** Company */
+            company: string | null;
+            /** Titles */
+            titles: components["schemas"]["ImportedTitleOut"][];
+            /** Error */
+            error: string | null;
+        };
         /** PatchInvestment */
         PatchInvestment: {
             /** Company Id */
@@ -9591,6 +9637,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    api_endpoints_investments_import_statements_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Files */
+                    files: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementImportOut"][];
+                };
             };
         };
     };

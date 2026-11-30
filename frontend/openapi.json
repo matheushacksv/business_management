@@ -9104,6 +9104,62 @@
     ]
    }
   },
+  "/api/investment/import": {
+   "post": {
+    "operationId": "api_endpoints_investments_import_statements_endpoint",
+    "summary": "Import Statements Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/StatementImportOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "description": "C6 Bank \"Extrato de Aplica\u00e7\u00f5es\" PDFs: investments, applications, redemptions and balances.",
+    "tags": [
+     "Investments"
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "properties": {
+         "files": {
+          "items": {
+           "format": "binary",
+           "type": "string"
+          },
+          "title": "Files",
+          "type": "array"
+         }
+        },
+        "required": [
+         "files"
+        ],
+        "title": "FileParams",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/investment/{investment_id}": {
    "get": {
     "operationId": "api_endpoints_investments_get_investment_endpoint",
@@ -19959,6 +20015,96 @@
     ],
     "title": "InvestmentKind",
     "type": "string"
+   },
+   "ImportedTitleOut": {
+    "properties": {
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "investment_id": {
+      "title": "Investment Id",
+      "type": "integer"
+     },
+     "created": {
+      "title": "Created",
+      "type": "boolean"
+     },
+     "movements": {
+      "title": "Movements",
+      "type": "integer"
+     },
+     "balance": {
+      "title": "Balance",
+      "type": "string"
+     },
+     "warning": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Warning"
+     }
+    },
+    "required": [
+     "title",
+     "investment_id",
+     "created",
+     "movements",
+     "balance",
+     "warning"
+    ],
+    "title": "ImportedTitleOut",
+    "type": "object"
+   },
+   "StatementImportOut": {
+    "properties": {
+     "file": {
+      "title": "File",
+      "type": "string"
+     },
+     "company": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company"
+     },
+     "titles": {
+      "items": {
+       "$ref": "#/components/schemas/ImportedTitleOut"
+      },
+      "title": "Titles",
+      "type": "array"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     }
+    },
+    "required": [
+     "file",
+     "company",
+     "titles",
+     "error"
+    ],
+    "title": "StatementImportOut",
+    "type": "object"
    },
    "PatchInvestment": {
     "properties": {

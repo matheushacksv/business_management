@@ -66,3 +66,19 @@ class MovementOut(ModelSchema):
     class Meta:
         model = Movement
         fields = ['id', 'date', 'kind', 'amount', 'notes', 'created_at']
+
+
+class ImportedTitleOut(Schema):
+    title: str
+    investment_id: int
+    created: bool
+    movements: int
+    balance: Decimal
+    warning: str | None
+
+
+class StatementImportOut(Schema):
+    file: str
+    company: str | None
+    titles: list[ImportedTitleOut]
+    error: str | None

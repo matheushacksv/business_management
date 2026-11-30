@@ -1,13 +1,15 @@
 from django.http import HttpResponse
 from django.utils import timezone
-from ninja import Query, Router
+from ninja import File, Query, Router
+from ninja.files import UploadedFile
 
 from api.schemas.investments_dto import (
-    CreateInvestment, CreateMovement, InvestmentFilters, InvestmentOut, MovementOut, PatchInvestment,
+    CreateInvestment, CreateMovement, InvestmentFilters, InvestmentOut, MovementOut, PatchInvestment, StatementImportOut,
 )
 from apps.finance.exporter import XLSX_CONTENT_TYPE
 from apps.investments import services
 from apps.investments.exporter import investments_xlsx
+from apps.investments.statement_import import import_statements_service
 from apps.users.permissions import CHANGE, CREATE, DELETE, VIEW, require_permission
 
 router = Router(tags=['Investments'])
@@ -32,6 +34,13 @@ def export_investments_endpoint(request, filters: Query[InvestmentFilters]):
 @require_permission('investments', CREATE)
 def create_investment_endpoint(request, data: CreateInvestment):
     return 201, services.create_investment_service(user=request.user, **data.dict())
+
+
+@router.post('/investment/import', response=list[StatementImportOut])
+@require_permission('investments', CREATE)
+def import_statements_endpoint(request, files: File[list[UploadedFile]]):
+    """C6 Bank "Extrato de Aplicações" PDFs: investments, applications, redemptions and balances."""
+    return import_statements_service(user=request.user, files=files)
 
 
 @router.get('/investment/{investment_id}', response=InvestmentOut)
