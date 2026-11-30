@@ -27,6 +27,7 @@ from apps.finance.models import Contact, Invoice, InvoiceKind, Transaction, Tran
 from apps.finance.services import check_customer
 from apps.integrations.asaas import _label, attach_files
 from apps.integrations.models import BlingConfig, EventStatus, WebhookEvent
+from apps.sales.models import InvoiceMode
 
 API = 'https://api.bling.com.br/Api/v3'
 OAUTH = 'https://bling.com.br/Api/v3/oauth'
@@ -226,7 +227,8 @@ def issue_on_payment(invoice: Invoice) -> None:
 
 def issue_on_realized(transaction_ids: list[int]) -> None:
     """Sale installment settled by hand: same product NF-e as an Asaas payment (sales whose plan has items only)."""
-    txs = (Transaction.objects.filter(pk__in=transaction_ids, status=TransactionStatus.REALIZED, sale__plan__isnull=False)
+    txs = (Transaction.objects.filter(pk__in=transaction_ids, status=TransactionStatus.REALIZED, sale__plan__isnull=False,
+                                      sale__invoice_mode=InvoiceMode.SPLIT)  # "Só serviço" contracts have no product NF-e
            .exclude(sale__plan__nfe_skus=[]))
     for tx in txs:
         invoice, _ = Invoice.objects.get_or_create(transaction=tx, kind=InvoiceKind.PRODUCT)

@@ -125,6 +125,7 @@ const fields = computed(() => {
     ['Forma de pagamento', t.account_name ?? '—'],
     [t.transfer_id ? 'Transferência' : 'Produto / Nº boleto', t.reference || '—'],
     ['Parcela', t.series_index ? `${t.series_index}ª da série` : '—'],
+    ...(t.invoice_mode ? [['Nota fiscal', LABELS.invoiceMode[t.invoice_mode]] as [string, string]] : []),
   ]
 })
 </script>

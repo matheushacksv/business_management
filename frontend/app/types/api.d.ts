@@ -2899,6 +2899,8 @@ export interface components {
             account_name?: string | null;
             /** Contact Name */
             contact_name?: string | null;
+            /** Invoice Mode */
+            invoice_mode?: string | null;
             /** ID */
             id?: number | null;
             /** Company */
@@ -4081,6 +4083,11 @@ export interface components {
             /** Installments Count */
             installments_count?: number | null;
             /**
+             * Invoice Mode
+             * @default split
+             */
+            invoice_mode: string;
+            /**
              * Status
              * @default active
              */
@@ -4133,6 +4140,8 @@ export interface components {
             payment_terms: string;
             /** Installments Count */
             installments_count?: number | null;
+            /** @default split */
+            invoice_mode: components["schemas"]["InvoiceMode"];
             /** @default active */
             status: components["schemas"]["SaleStatus"];
             /**
@@ -4141,6 +4150,11 @@ export interface components {
              */
             notes: string;
         };
+        /**
+         * InvoiceMode
+         * @enum {string}
+         */
+        InvoiceMode: "split" | "service";
         /**
          * SaleStatus
          * @enum {string}
@@ -4200,6 +4214,7 @@ export interface components {
             payment_terms?: string | null;
             /** Installments Count */
             installments_count?: number | null;
+            invoice_mode?: components["schemas"]["InvoiceMode"] | null;
             status?: components["schemas"]["SaleStatus"] | null;
             /** Notes */
             notes?: string | null;

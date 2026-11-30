@@ -377,7 +377,7 @@ def list_transactions_service(
         if ordering not in TRANSACTION_ORDERING:
             raise ValidationError(f'Invalid ordering: {ordering}')
         qs = qs.order_by(ordering, '-id')  # -id keeps pagination stable on ties
-    return qs.select_related('company', 'subgroup', 'account', 'contact')
+    return qs.select_related('company', 'subgroup', 'account', 'contact', 'sale')
 
 
 def get_transaction_service(*, user: User, transaction_id: int) -> Transaction:

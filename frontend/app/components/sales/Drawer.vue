@@ -163,6 +163,7 @@ async function saved() {
               </div>
               <div><dt class="text-xs text-dimmed">Vendedor</dt><dd>{{ sale.salesperson_name ?? '—' }}</dd></div>
               <div><dt class="text-xs text-dimmed">Forma de pagamento</dt><dd>{{ sale.payment_method || '—' }}</dd></div>
+              <div><dt class="text-xs text-dimmed">Nota fiscal</dt><dd>{{ LABELS.invoiceMode[sale.invoice_mode!] }}</dd></div>
               <div><dt class="text-xs text-dimmed">Condições</dt><dd>{{ sale.payment_terms || '—' }}</dd></div>
               <div><dt class="text-xs text-dimmed">Parcelas</dt><dd>{{ sale.installments_count ?? '—' }}</dd></div>
               <div v-if="sale.notes" class="col-span-2"><dt class="text-xs text-dimmed">Observações</dt><dd class="whitespace-pre-line">{{ sale.notes }}</dd></div>

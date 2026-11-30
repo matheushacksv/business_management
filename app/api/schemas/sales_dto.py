@@ -5,7 +5,7 @@ from typing import Literal
 from ninja import ModelSchema, Schema
 from pydantic import Field, model_validator
 
-from apps.sales.models import CommissionDue, CommissionKind, Plan, Product, Sale, Salesperson, SaleStatus
+from apps.sales.models import CommissionDue, CommissionKind, InvoiceMode, Plan, Product, Sale, Salesperson, SaleStatus
 
 
 class NamedCreate(Schema):
@@ -72,6 +72,7 @@ class CreateSale(Schema):
     payment_method: str = ''
     payment_terms: str = ''
     installments_count: int | None = Field(None, ge=1)
+    invoice_mode: InvoiceMode = InvoiceMode.SPLIT
     status: SaleStatus = SaleStatus.ACTIVE
     notes: str = ''
 
@@ -88,12 +89,13 @@ class PatchSale(Schema):
     payment_method: str | None = None
     payment_terms: str | None = None
     installments_count: int | None = Field(None, ge=1)
+    invoice_mode: InvoiceMode | None = None
     status: SaleStatus | None = None
     notes: str | None = None
 
     @model_validator(mode='after')
     def reject_null_on_required(self):
-        for field in ('date', 'amount', 'payment_method', 'payment_terms', 'status', 'notes'):
+        for field in ('date', 'amount', 'payment_method', 'payment_terms', 'invoice_mode', 'status', 'notes'):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f'{field} cannot be null')
         return self
@@ -117,7 +119,7 @@ class SaleOut(ModelSchema):
 
     class Meta:
         model = Sale
-        fields = ['id', 'date', 'amount', 'payment_method', 'payment_terms', 'installments_count',
+        fields = ['id', 'date', 'amount', 'payment_method', 'payment_terms', 'installments_count', 'invoice_mode',
                   'status', 'notes', 'created_at', 'updated_at']
 
     @staticmethod

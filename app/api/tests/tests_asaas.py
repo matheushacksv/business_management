@@ -11,7 +11,7 @@ from apps.finance import services as finance
 from apps.finance.models import Contact, Group, Invoice, Transaction, TransactionStatus
 from apps.integrations.models import AsaasConfig, WebhookEvent
 from apps.sales import services as sales
-from apps.sales.models import Product
+from apps.sales.models import Product, Sale
 from apps.users.models import User
 
 
@@ -68,6 +68,17 @@ class AsaasTests(TestCase):
     def hook(self, payload, token=None):
         return self.client.post('/api/webhooks/asaas', data=payload, content_type='application/json',
                                 headers={'asaas-access-token': token or AsaasConfig.objects.get().webhook_token})
+
+    def test_service_only_contract_invoices_the_whole_installment(self):
+        self.configure()
+        Sale.objects.filter(pk=self.sale.pk).update(invoice_mode='service')
+        self.client.post(f'/api/sale/{self.sale.pk}/asaas-charges', headers=self.auth())
+        down = Transaction.objects.get(reference='Entrada')
+        self.hook({'event': 'PAYMENT_RECEIVED', 'payment': {'id': down.asaas_id, 'value': 1000, 'paymentDate': '2026-11-24'}})
+        body = self.fake.made('POST', '/invoices')[0][2]
+        self.assertEqual(body['value'], 1000.0)
+        self.assertTrue(body['serviceDescription'].startswith('100% referente'), body)
+        self.assertEqual(list(Invoice.objects.values_list('kind', flat=True)), ['service'])  # no product NF-e
 
     def test_key_of_another_account_is_rejected(self):
         self.fake.cnpj = '11111111000111'

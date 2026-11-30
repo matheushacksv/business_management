@@ -102,6 +102,7 @@ class TransactionOut(ModelSchema):
     subgroup_name: str = Field(alias='subgroup.name')
     account_name: str | None = Field(None, alias='account.name')
     contact_name: str | None = Field(None, alias='contact.name')
+    invoice_mode: str | None = Field(None, alias='sale.invoice_mode')  # NF model of the contract
 
     class Meta:
         model = Transaction

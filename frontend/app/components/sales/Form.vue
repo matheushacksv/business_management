@@ -23,6 +23,7 @@ const state = reactive({
   payment_method: s?.payment_method ?? '',
   payment_terms: s?.payment_terms ?? '',
   installments_count: s?.installments_count ?? undefined,
+  invoice_mode: s?.invoice_mode ?? 'split',
   status: s?.status ?? 'active',
   notes: s?.notes ?? '',
 })
@@ -43,7 +44,7 @@ async function submit() {
     date: state.date, amount: state.amount.toFixed(2), contact_id: state.contact_id,
     product_id: state.product_id ?? null, plan_id: state.plan_id ?? null, salesperson_id: state.salesperson_id ?? null,
     delivery_responsible_id: state.delivery_responsible_id ?? null, scheduler_id: state.scheduler_id ?? null, payment_method: state.payment_method,
-    payment_terms: state.payment_terms, installments_count: state.installments_count || null,
+    payment_terms: state.payment_terms, installments_count: state.installments_count || null, invoice_mode: state.invoice_mode as any,
     status: state.status as any, notes: state.notes,
   }
   try {
@@ -89,6 +90,9 @@ async function submit() {
     </UFormField>
     <UFormField label="SDR">
       <USelect v-model="state.scheduler_id" :items="lookups.options.salespeople.value" placeholder="Opcional" class="w-full" />
+    </UFormField>
+    <UFormField label="Nota fiscal">
+      <USelect v-model="state.invoice_mode" :items="Object.entries(LABELS.invoiceMode).map(([value, label]) => ({ value, label }))" class="w-full" />
     </UFormField>
     <UFormField label="Forma de pagamento">
       <UInput v-model="state.payment_method" placeholder="Ex.: Boleto - Asaas, PIX" class="w-full" />

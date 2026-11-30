@@ -12494,6 +12494,17 @@
       ],
       "title": "Contact Name"
      },
+     "invoice_mode": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Invoice Mode"
+     },
      "id": {
       "anyOf": [
        {
@@ -16345,6 +16356,12 @@
       ],
       "title": "Installments Count"
      },
+     "invoice_mode": {
+      "default": "split",
+      "maxLength": 10,
+      "title": "Invoice Mode",
+      "type": "string"
+     },
      "status": {
       "default": "active",
       "maxLength": 10,
@@ -16503,6 +16520,14 @@
       ],
       "title": "Installments Count"
      },
+     "invoice_mode": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/InvoiceMode"
+       }
+      ],
+      "default": "split"
+     },
      "status": {
       "allOf": [
        {
@@ -16524,6 +16549,14 @@
     ],
     "title": "CreateSale",
     "type": "object"
+   },
+   "InvoiceMode": {
+    "enum": [
+     "split",
+     "service"
+    ],
+    "title": "InvoiceMode",
+    "type": "string"
    },
    "SaleStatus": {
     "enum": [
@@ -16827,6 +16860,16 @@
        }
       ],
       "title": "Installments Count"
+     },
+     "invoice_mode": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/InvoiceMode"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "status": {
       "anyOf": [

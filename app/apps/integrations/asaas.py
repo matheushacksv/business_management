@@ -28,7 +28,7 @@ from apps.companies.models import Company
 from apps.finance.models import Account, Contact, ContactKind, Invoice, InvoiceKind, Transaction, TransactionStatus, TransactionType
 from apps.finance.services import check_customer
 from apps.integrations.models import AsaasConfig, EventStatus, WebhookEvent
-from apps.sales.models import Sale
+from apps.sales.models import InvoiceMode, Sale
 from apps.users.models import User
 
 BASE_URL = {True: 'https://api-sandbox.asaas.com/v3', False: 'https://api.asaas.com/v3'}
@@ -237,9 +237,10 @@ def _paid(p: dict) -> tuple[str, str]:
             from apps.dunning.services import sync_cards_service
             transaction.on_commit(sync_cards_service)  # paid: the dunning card closes now, not on the next board load
         # Asaas only issues NFS-e; the product NF-e (other half) goes to Bling when the company uses it, else stays pending
-        product, _ = Invoice.objects.get_or_create(transaction=tx, kind=InvoiceKind.PRODUCT)
-        from apps.integrations import bling
-        bling.issue_on_payment(product)
+        if not service_only(tx):
+            product, _ = Invoice.objects.get_or_create(transaction=tx, kind=InvoiceKind.PRODUCT)
+            from apps.integrations import bling
+            bling.issue_on_payment(product)
         invoice =Invoice.objects.filter(transaction=tx, kind=InvoiceKind.SERVICE).first()
         if invoice and (invoice.asaas_id or invoice.done):
             return EventStatus.PROCESSED, 'Parcela baixada; NFS-e já existia'
@@ -265,11 +266,17 @@ def _updated(p: dict) -> tuple[str, str]:
     return EventStatus.PROCESSED, f'Vencimento {date:%d/%m/%Y}, valor {amount}'
 
 
+def service_only(tx: Transaction) -> bool:
+    """Older contracts: the NFS-e covers the whole installment, no product NF-e."""
+    return tx.sale is not None and tx.sale.invoice_mode == InvoiceMode.SERVICE  # type:ignore
+
+
 def _invoice_body(config: AsaasConfig, tx: Transaction, p: dict) -> dict:
     sale = tx.sale
     if not config.service_name:  # Asaas requires the name even with the id
         raise ValidationError('Nome do serviço municipal da NFS-e não configurado (Integrações)')
-    percent = config.invoice_percent.normalize()
+    share = Decimal('100') if service_only(tx) else config.invoice_percent
+    percent = share.normalize()
     description = config.description_template.format(
         percent=f'{percent:f}'.replace('.', ','), reference=_label(tx).lower(),
         description=(sale.product.name if sale and sale.product else 'prestação de serviços'),  # type:ignore
@@ -277,7 +284,7 @@ def _invoice_body(config: AsaasConfig, tx: Transaction, p: dict) -> dict:
     )
     body = {
         'payment': p['id'], 'serviceDescription': description, 'observations': '',
-        'value': float((Decimal(str(p['value'])) * config.invoice_percent / 100).quantize(CENT)),
+        'value': float((Decimal(str(p['value'])) * share / 100).quantize(CENT)),
         'deductions': 0, 'effectiveDate': timezone.localdate().isoformat(),
         'municipalServiceName': config.service_name,
         'taxes': {'retainIss': False, 'iss': float(config.iss_rate), 'cofins': 0, 'csll': 0, 'inss': 0, 'ir': 0, 'pis': 0},

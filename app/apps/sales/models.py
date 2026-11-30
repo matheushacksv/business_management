@@ -62,6 +62,11 @@ class Salesperson(models.Model):
         return self.name
 
 
+class InvoiceMode(models.TextChoices):
+    SPLIT = 'split', 'Serviço + produto'  # NFS-e for the configured % (Asaas), product NF-e for the rest (Bling)
+    SERVICE = 'service', 'Só serviço'      # older contracts: one NFS-e for the whole installment
+
+
 class SaleStatus(models.TextChoices):
     ACTIVE = 'active', 'Ativa'
     COMPLETED = 'completed', 'Concluída'
@@ -92,6 +97,7 @@ class Sale(models.Model):
     payment_method = models.CharField(max_length=60, blank=True)
     payment_terms = models.CharField(max_length=120, blank=True)  # free text, e.g. "Entrada + 11 parcelas"
     installments_count = models.PositiveSmallIntegerField(null=True, blank=True)
+    invoice_mode = models.CharField(max_length=10, choices=InvoiceMode.choices, default=InvoiceMode.SPLIT)
     status = models.CharField(max_length=10, choices=SaleStatus.choices, default=SaleStatus.ACTIVE)
     notes = models.TextField(blank=True)
     pipedrive_id = models.PositiveBigIntegerField(null=True, blank=True, unique=True)  # deal id (import dedupe)
