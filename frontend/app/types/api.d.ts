@@ -2163,15 +2163,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/contact/{contact_id}/log": {
+    "/api/dunning/card/{card_id}/log": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Customer Log Endpoint */
-        get: operations["api_endpoints_dunning_customer_log_endpoint"];
+        /** Card Log Endpoint */
+        get: operations["api_endpoints_dunning_card_log_endpoint"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10534,12 +10534,12 @@ export interface operations {
             };
         };
     };
-    api_endpoints_dunning_customer_log_endpoint: {
+    api_endpoints_dunning_card_log_endpoint: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                contact_id: number;
+                card_id: number;
             };
             cookie?: never;
         };

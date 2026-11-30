@@ -202,7 +202,7 @@ def update_config_endpoint(request, data: ConfigIO):
     return services.update_config_service(**data.dict())
 
 
-# Customer page: collection timeline and change log
+# Customer page: collection timeline; card: its change log
 
 @router.get('/contact/{contact_id}/timeline', response=list[TimelineItemOut], tags=['Contacts'])
 @require_permission('contacts', VIEW)
@@ -210,7 +210,7 @@ def customer_timeline_endpoint(request, contact_id: int):
     return history.customer_timeline_service(user=request.user, contact_id=contact_id)
 
 
-@router.get('/contact/{contact_id}/log', response=list[LogItemOut], tags=['Contacts'])
-@require_permission('contacts', VIEW)
-def customer_log_endpoint(request, contact_id: int):
-    return history.customer_log_service(user=request.user, contact_id=contact_id)
+@router.get('/dunning/card/{card_id}/log', response=list[LogItemOut])
+@require_permission('dunning', VIEW)
+def card_log_endpoint(request, card_id: int):
+    return history.card_log_service(user=request.user, card_id=card_id)

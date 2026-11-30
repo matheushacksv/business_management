@@ -250,6 +250,8 @@ const ordered = computed(() => [
   ...activities.value.filter(a => a.done_at).sort((x, y) => y.done_at!.localeCompare(x.done_at!)),
 ])
 const isOpen = computed(() => !!card.value && !card.value.closed_at)
+const leftTab = ref<'activities' | 'log'>('activities')
+watch(() => props.cardId, () => { leftTab.value = 'activities' })
 </script>
 
 <template>
@@ -300,10 +302,15 @@ const isOpen = computed(() => !!card.value && !card.value.closed_at)
         </div>
 
         <div class="grid items-start gap-4 lg:grid-cols-[1fr_22rem]">
-          <SPanel title="Atividades">
-            <template v-if="canChange && isOpen" #actions>
-              <UButton label="Nova" icon="i-lucide-plus" size="sm" color="neutral" variant="outline" @click="form.open = !form.open" />
-            </template>
+          <SPanel>
+            <div class="mb-4 flex items-center gap-3">
+              <UTabs v-model="leftTab" :items="[{ label: 'Atividades', value: 'activities' }, { label: 'Registro de alterações', value: 'log' }]"
+                     :content="false" size="sm" class="w-fit" />
+              <UButton v-if="canChange && isOpen && leftTab === 'activities'" label="Nova" icon="i-lucide-plus" size="sm" color="neutral"
+                       variant="outline" class="ms-auto" @click="form.open = !form.open" />
+            </div>
+            <DunningLog v-if="leftTab === 'log'" :card-id="card.id" />
+            <template v-else>
             <div v-if="form.open" class="mb-4 grid gap-3 rounded-lg p-3 ring ring-default sm:grid-cols-3">
               <UFormField label="Tipo">
                 <USelect v-model="form.kind" :items="kindItems" class="w-full" />
@@ -352,6 +359,7 @@ const isOpen = computed(() => !!card.value && !card.value.closed_at)
               </li>
               <li v-if="!ordered.length" class="text-sm text-dimmed">Nenhuma atividade.</li>
             </ul>
+            </template>
           </SPanel>
 
           <div class="flex flex-col gap-4">

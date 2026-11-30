@@ -127,7 +127,7 @@ class DunningTests(TestCase):
         self.assertIn(('scheduled', 'Verificar pagamento'), kinds)
 
         self.api('patch', f'/dunning/activity/{first["id"]}', {'done': False})  # unticked: the log keeps both
-        log = [i['text'] for i in self.api('get', f'/contact/{self.client_.pk}/log').json()]
+        log = [i['text'] for i in self.api('get', f'/dunning/card/{card["id"]}/log').json()]  # this card only
         self.assertIn(f'Concluiu "{first["title"]}"', log)
         self.assertIn(f'Desmarcou "{first["title"]}"', log)
         self.assertIn('Registrou: Promessa de pagamento', log)

@@ -69,6 +69,12 @@ function openCard(id: number) {
 // /dunning?card=<id> (from the customer page) opens that card
 onMounted(() => { if (route.query.card) openCard(Number(route.query.card)) })
 const initials = (name: string | null | undefined) => (name ?? '').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(p => p[0]!.toUpperCase()).join('')
+const ACTIVITY_TONES = {
+  late: { text: 'text-error', dot: 'bg-error' },
+  today: { text: 'text-success', dot: 'bg-success' },
+  future: { text: 'text-dimmed', dot: 'bg-(--ui-text-dimmed)' },
+}
+const activityTone = (d: string) => ACTIVITY_TONES[d < today() ? 'late' : d === today() ? 'today' : 'future']
 </script>
 
 <template>
@@ -127,11 +133,17 @@ const initials = (name: string | null | undefined) => (name ?? '').split(/[\s@.]
                    @dragend="dragging = null" @click="openCard(card.id)">
             <div class="flex items-start justify-between gap-2">
               <p class="font-medium text-highlighted line-clamp-2">{{ card.contact_name }}</p>
-              <UTooltip v-if="card.assignee_name" :text="card.assignee_name">
-                <span class="grid size-6 shrink-0 place-items-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary">
-                  {{ initials(card.assignee_name) }}
-                </span>
-              </UTooltip>
+              <div class="flex shrink-0 items-center gap-1.5">
+                <span v-if="!card.closed_at && card.next_activity" role="img" class="size-2.5 shrink-0 rounded-full"
+                      :class="activityTone(card.next_activity).dot"
+                      :title="`${formatDate(card.next_activity)} · ${card.next_activity_title}`"
+                      :aria-label="`${formatDate(card.next_activity)} · ${card.next_activity_title}`" />
+                <UTooltip v-if="card.assignee_name" :text="card.assignee_name">
+                  <span class="grid size-6 shrink-0 place-items-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary">
+                    {{ initials(card.assignee_name) }}
+                  </span>
+                </UTooltip>
+              </div>
             </div>
             <p class="truncate text-xs text-dimmed">
               {{ card.company_name }} · {{ card.overdue_count }} parcela(s)<template v-if="!card.closed_at && card.oldest_overdue">
@@ -140,7 +152,7 @@ const initials = (name: string | null | undefined) => (name ?? '').split(/[\s@.]
             <div class="mt-2 flex flex-wrap items-end justify-between gap-x-2 text-xs">
               <span v-if="card.closed_at" class="text-dimmed">{{ formatDate(card.closed_at) }}</span>
               <span v-else-if="card.next_activity" class="flex min-w-0 items-center gap-1 tabular" :title="card.next_activity_title ?? undefined"
-                    :class="card.next_activity < today() ? 'text-error' : card.next_activity === today() ? 'text-success' : 'text-dimmed'">
+                    :class="activityTone(card.next_activity).text">
                 <UIcon name="i-lucide-calendar-clock" class="shrink-0" />
                 <span class="truncate">{{ formatDate(card.next_activity) }} · {{ card.next_activity_title }}</span>
               </span>

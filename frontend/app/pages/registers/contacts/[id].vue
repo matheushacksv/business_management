@@ -57,7 +57,7 @@ const tabs = computed(() => [
   { label: 'Anexos', value: 'attachments', icon: 'i-lucide-paperclip' },
   { label: 'Observações', value: 'notes', icon: 'i-lucide-notebook-pen' },
   { label: 'Histórico', value: 'history', icon: 'i-lucide-history' },
-  { label: 'Registro de alterações', value: 'log', icon: 'i-lucide-list-checks' },
+  { label: 'Alterações do cadastro', value: 'log', icon: 'i-lucide-list-checks' },
 ].filter(Boolean) as { label: string; value: string; icon: string }[])
 const tab = ref('')
 // Call anytime, with or without a dunning activity: the "Ligações" tab shows it
@@ -402,7 +402,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
       <ContactsTimeline :contact-id="id" />
     </SPanel>
     <SPanel v-else-if="tab === 'log'">
-      <ContactsLog :contact-id="id" />
+      <AppHistory target="contact" :target-id="id" />
     </SPanel>
 
     <SalesDrawer v-model:open="saleOpen" :sale-id="saleId" @changed="refreshAll" />

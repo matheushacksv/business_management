@@ -10501,16 +10501,16 @@
     ]
    }
   },
-  "/api/contact/{contact_id}/log": {
+  "/api/dunning/card/{card_id}/log": {
    "get": {
-    "operationId": "api_endpoints_dunning_customer_log_endpoint",
-    "summary": "Customer Log Endpoint",
+    "operationId": "api_endpoints_dunning_card_log_endpoint",
+    "summary": "Card Log Endpoint",
     "parameters": [
      {
       "in": "path",
-      "name": "contact_id",
+      "name": "card_id",
       "schema": {
-       "title": "Contact Id",
+       "title": "Card Id",
        "type": "integer"
       },
       "required": true
@@ -10533,7 +10533,7 @@
      }
     },
     "tags": [
-     "Contacts"
+     "Dunning"
     ],
     "security": [
      {

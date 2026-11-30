@@ -1,21 +1,23 @@
 <script setup lang="ts">
 import type { components } from '~/types/api'
 
-// Every change about the customer: data, collection stage/outcome, activities ticked/unticked, interactions, calls
-const props = defineProps<{ contactId: number }>()
+// Change log of one card: stage/outcome/assignee, activities ticked/unticked (when, who), interactions, calls
+const props = defineProps<{ cardId: number }>()
 const { api, unwrap, notifyError } = useApi()
 const items = ref<components['schemas']['LogItemOut'][]>([])
 const loading = ref(false)
-watch(() => props.contactId, async (id) => {
+async function load() {
   loading.value = true
   try {
-    items.value = await unwrap(api.GET('/api/contact/{contact_id}/log', { params: { path: { contact_id: id } } }))
+    items.value = await unwrap(api.GET('/api/dunning/card/{card_id}/log', { params: { path: { card_id: props.cardId } } }))
   } catch (e) {
     notifyError(e)
   } finally {
     loading.value = false
   }
-}, { immediate: true })
+}
+watch(() => props.cardId, load, { immediate: true })
+defineExpose({ load })
 </script>
 
 <template>

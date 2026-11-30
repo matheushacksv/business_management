@@ -5,6 +5,7 @@ import datetime as dt
 
 import pghistory.models
 from django.apps import apps as django_apps
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.companies.services import list_companies_service
@@ -68,14 +69,7 @@ def customer_timeline_service(*, user: User, contact_id: int) -> list[dict]:
     return sorted(items, key=lambda i: i['at'], reverse=True)
 
 
-# Change log
-
-CONTACT_FIELDS = {
-    'name': 'nome', 'company_name': 'razão social', 'document': 'CPF/CNPJ', 'email': 'e-mail', 'phone': 'telefone',
-    'kind': 'tipo', 'notes': 'observações', 'postal_code': 'CEP', 'address_number': 'número',
-    'address_complement': 'complemento', 'address_district': 'bairro',
-}
-
+# Change log of one card
 
 def _events(model, ids) -> list:
     event_model = django_apps.get_model(model._meta.app_label, f'{model.__name__}Event')
@@ -110,31 +104,25 @@ def _activity_lines(e) -> list[str]:
     return []
 
 
-def customer_log_service(*, user: User, contact_id: int) -> list[dict]:
-    """Newest first: customer data changes, collection stage/outcome/assignee, activities created, ticked and
-    unticked (when and by whom), interactions registered and calls."""
-    Contact.objects.get(pk=contact_id)
-    raw = []  # (at, user id, text)
-    for e in _events(Contact, [contact_id]):
-        if e.pgh_label == 'insert':
-            raw.append((e.pgh_created_at, e.pgh_context, 'Cliente cadastrado'))
-        elif fields := [CONTACT_FIELDS[f] for f in (e.pgh_diff or {}) if f in CONTACT_FIELDS]:
-            raw.append((e.pgh_created_at, e.pgh_context, f'Cadastro: {", ".join(fields)}'))
-    if has_permission(user, 'dunning', VIEW):
-        cards = list(Card.objects.filter(contact_id=contact_id, company__in=list_companies_service(user=user))
-                     .values_list('pk', flat=True))
-        stages = {s.pk: s.name for s in Stage.objects.all()}
-        users = {u.pk: _name(u) for u in User.objects.all()}
-        for e in _events(Card, cards):
-            raw += [(e.pgh_created_at, e.pgh_context, line) for line in _card_lines(e, stages, users)]
-        activity_ids = Activity.objects.filter(card_id__in=cards).values_list('pk', flat=True)
-        for e in _events(Activity, activity_ids):
-            raw += [(e.pgh_created_at, e.pgh_context, line) for line in _activity_lines(e)]
-        for n in CardNote.objects.filter(card_id__in=cards):
-            raw.append((n.created_at, {'user': n.author_id}, f'Registrou: {InteractionKind(n.kind).label}'))
-        for c in Call.objects.filter(contact_id=contact_id):
-            raw.append((c.created_at, {'user': c.user_id}, f'Ligou para {c.called}: {_call_text(c).lower()}'))
-    names = {u.pk: _name(u) for u in User.objects.filter(pk__in={(ctx or {}).get('user') for _, ctx, _ in raw})}
-    return [{'at': at, 'user_name': names.get((ctx or {}).get('user')), 'source': (ctx or {}).get('source'), 'text': text}
+def card_log_service(*, user: User, card_id: int) -> list[dict]:
+    """Newest first, this card only: stage/outcome/assignee changes, activities created, ticked and unticked
+    (when and by whom), interactions registered and the calls made while it was open."""
+    from apps.dunning.services import get_card_service
+    card = get_card_service(user=user, card_id=card_id)
+    stages = {s.pk: s.name for s in Stage.objects.all()}
+    users = {u.pk: _name(u) for u in User.objects.all()}
+    raw = []  # (at, pghistory context, text)
+    for e in _events(Card, [card.pk]):
+        raw += [(e.pgh_created_at, e.pgh_context, line) for line in _card_lines(e, stages, users)]
+    for e in _events(Activity, Activity.objects.filter(card=card).values_list('pk', flat=True)):
+        raw += [(e.pgh_created_at, e.pgh_context, line) for line in _activity_lines(e)]
+    for n in card.notes.all():  # type:ignore
+        raw.append((n.created_at, {'user': n.author_id}, f'Registrou: {InteractionKind(n.kind).label}'))
+    # calls from its activities, or to the customer while the card was open
+    end = timezone.make_aware(dt.datetime.combine(card.closed_at, dt.time.max)) if card.closed_at else None
+    calls = Call.objects.filter(Q(activity__card=card) | Q(activity__isnull=True, contact_id=card.contact_id,
+                                                         created_at__gte=card.created_at, **({'created_at__lte': end} if end else {})))
+    for c in calls:
+        raw.append((c.created_at, {'user': c.user_id}, f'Ligou para {c.called}: {_call_text(c).lower()}'))
+    return [{'at': at, 'user_name': users.get((ctx or {}).get('user')), 'source': (ctx or {}).get('source'), 'text': text}
             for at, ctx, text in sorted(raw, key=lambda r: r[0], reverse=True)]
-
