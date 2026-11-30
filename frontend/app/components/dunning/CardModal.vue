@@ -70,7 +70,8 @@ async function addNote() {
 }
 
 const stageItems = computed(() => props.stages.map(s => ({ label: s.name, value: s.id })))
-async function patchCard(body: { stage_id?: number; assignee_id?: number | null; outcome?: 'resolved' | 'legal'; legal_case_id?: number; paid_on?: string }) {
+async function patchCard(body: { stage_id?: number; assignee_id?: number | null; outcome?: 'resolved' | 'legal'; legal_case_id?: number; paid_on?: string;
+  paid_amounts?: Record<string, string> }) {
   try {
     card.value = await unwrap(api.PATCH('/api/dunning/card/{card_id}', { params: { path: { card_id: props.cardId! } }, body }))
     emit('changed')
@@ -155,14 +156,19 @@ async function confirmSplit() {
 }
 
 // Resolved = paid: late installments are settled on the payment date (shows them first)
-const resolving = reactive({ open: false, date: '', saving: false })
+// Amount really paid per installment (fine/interest): starts with the installment amount, changes it when different
+const resolving = reactive({ open: false, date: '', saving: false, amounts: {} as Record<number, number | undefined> })
 function resolve() {
   if (!installments.value.length) return patchCard({ outcome: 'resolved' })
-  Object.assign(resolving, { open: true, date: new Date().toLocaleDateString('sv-SE') })
+  Object.assign(resolving, { open: true, date: new Date().toLocaleDateString('sv-SE'),
+    amounts: Object.fromEntries(installments.value.map(i => [i.id, Number(i.amount)])) })
 }
 async function confirmResolve() {
   resolving.saving = true
-  await patchCard({ outcome: 'resolved', paid_on: resolving.date })
+  const paid_amounts = Object.fromEntries(installments.value
+    .filter(i => resolving.amounts[i.id] && resolving.amounts[i.id] !== Number(i.amount))
+    .map(i => [i.id, resolving.amounts[i.id]!.toFixed(2)]))
+  await patchCard({ outcome: 'resolved', paid_on: resolving.date, ...(Object.keys(paid_amounts).length ? { paid_amounts } : {}) })
   resolving.saving = false
   if (card.value?.closed_at) resolving.open = false
 }
@@ -439,9 +445,12 @@ watch(() => props.cardId, () => { leftTab.value = 'activities' })
   <UModal v-model:open="resolving.open" title="Resolvido: dar baixa nas parcelas">
     <template #body>
       <ul class="mb-4 divide-y divide-muted rounded-lg ring ring-default text-sm">
-        <li v-for="i in installments" :key="i.id" class="flex justify-between gap-2 px-3 py-1.5">
-          <span>{{ formatDate(i.date) }} <span class="text-dimmed">{{ i.reference }}</span></span>
-          <SMoney :value="i.amount" />
+        <li v-for="i in installments" :key="i.id" class="flex items-center justify-between gap-2 px-3 py-1.5">
+          <span class="min-w-0 flex-1">{{ formatDate(i.date) }} <span class="text-dimmed">{{ i.reference }}</span></span>
+          <span v-if="resolving.amounts[i.id] !== Number(i.amount)" class="text-xs text-dimmed line-through tabular">{{ formatMoney(i.amount) }}</span>
+          <UInputNumber v-model="resolving.amounts[i.id]" :min="0" :step="0.01" :increment="false" :decrement="false" size="sm"
+                        :format-options="{ style: 'currency', currency: 'BRL' }" locale="pt-BR" class="w-36"
+                        :aria-label="`Valor pago da parcela de ${formatDate(i.date)}`" />
         </li>
       </ul>
       <UFormField label="Data do pagamento" required>
@@ -451,7 +460,7 @@ watch(() => props.cardId, () => { leftTab.value = 'activities' })
     <template #footer>
       <div class="flex w-full justify-end gap-2">
         <UButton label="Cancelar" color="neutral" variant="ghost" @click="resolving.open = false" />
-        <UButton label="Dar baixa e resolver" color="success" :loading="resolving.saving" :disabled="!resolving.date" @click="confirmResolve" />
+        <UButton label="Dar baixa e resolver" color="success" :loading="resolving.saving" :disabled="!resolving.date || installments.some(i => !resolving.amounts[i.id])" @click="confirmResolve" />
       </div>
     </template>
   </UModal>

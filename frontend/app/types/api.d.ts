@@ -5471,6 +5471,10 @@ export interface components {
             legal_case_id?: number | null;
             /** Paid On */
             paid_on?: string | null;
+            /** Paid Amounts */
+            paid_amounts?: {
+                [key: string]: number | string;
+            } | null;
         };
         /** RenegotiateIn */
         RenegotiateIn: {

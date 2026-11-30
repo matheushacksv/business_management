@@ -195,6 +195,16 @@ class DunningTests(TestCase):
         self.assertEqual((tx.status, tx.date), (TransactionStatus.REALIZED, dt.date(2026, 11, 20)))
         self.assertEqual(Card.objects.get().notes.get().text, 'Baixa ao resolver: parcela de R$ 2.000,00 paga em 20/11/2026')
 
+    def test_resolve_with_amount_paid_including_fine(self):
+        tx = self.installment(dt.date(2026, 11, 19), '582.21')
+        card = self.cards()[0]
+        r = self.api('patch', f'/dunning/card/{card["id"]}', {'outcome': 'resolved', 'paid_on': '2026-11-20',
+                                                               'paid_amounts': {str(tx.pk): '640.43'}})
+        self.assertEqual(r.status_code, 200, r.content)
+        tx.refresh_from_db()
+        self.assertEqual((tx.status, tx.amount), (TransactionStatus.REALIZED, Decimal('640.43')))
+        self.assertIn('R$ 640,43', Card.objects.get().notes.get().text)
+
     def test_legal_stage_opens_case_and_closes_card(self):
         self.installment(dt.date(2026, 11, 19))
         future = self.installment(dt.date(2026, 12, 19))

@@ -89,6 +89,7 @@ class PatchCard(Schema):
     outcome: Literal[Outcome.RESOLVED, Outcome.LEGAL] | None = None  # renegotiated: its own endpoint
     legal_case_id: int | None = None  # outcome legal: the case opened with the legal form
     paid_on: dt.date | None = None  # outcome resolved: settles the late installments on this date
+    paid_amounts: dict[int, Decimal] | None = None  # {installment id: amount paid} when it differs (fine, interest)
 
 
 class InstallmentOut(Schema):

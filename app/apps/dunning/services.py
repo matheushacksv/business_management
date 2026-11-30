@@ -261,9 +261,9 @@ def update_card_service(*, user: User, card_id: int, **fields) -> Card:
                 raise ValidationError('Este card já está fechado')
             new_stage = Stage.objects.get(pk=fields.pop('stage_id'))
             moved, card.stage = new_stage != card.stage, new_stage
-        paid_on = fields.pop('paid_on', None)
+        paid_on, paid_amounts = fields.pop('paid_on', None), fields.pop('paid_amounts', None)
         if 'outcome' in fields:
-            _close(user, card, fields.pop('outcome'), fields.pop('legal_case_id', None), paid_on)
+            _close(user, card, fields.pop('outcome'), fields.pop('legal_case_id', None), paid_on, paid_amounts)
         for field, value in fields.items():
             setattr(card, field, value)
         card.save()
@@ -272,7 +272,8 @@ def update_card_service(*, user: User, card_id: int, **fields) -> Card:
     return get_card_service(user=user, card_id=card_id)
 
 
-def _close(user: User, card: Card, outcome: str, legal_case_id: int | None = None, paid_on=None) -> None:
+def _close(user: User, card: Card, outcome: str, legal_case_id: int | None = None, paid_on=None,
+           paid_amounts: dict[int, Decimal] | None = None) -> None:
     if card.closed_at:
         raise ValidationError('Este card já está fechado')
     today = timezone.localdate()
@@ -283,6 +284,12 @@ def _close(user: User, card: Card, outcome: str, legal_case_id: int | None = Non
         if overdue:  # resolved = paid: settles the late installments (same path as the transactions screen)
             from apps.finance.services import bulk_update_transactions_service
             check_permission(user, 'transactions', CHANGE)
+            changed = [t for t in overdue if (paid_amounts or {}).get(t.pk) not in (None, t.amount)]
+            if any(paid_amounts[t.pk] <= 0 for t in changed):  # type:ignore
+                raise ValidationError('Valor pago deve ser maior que zero')
+            for t in changed:  # paid with fine/interest: the installment takes the amount really paid (Asaas too)
+                t.amount, t.updated_at = paid_amounts[t.pk], timezone.now()  # type:ignore
+            Transaction.objects.bulk_update(changed, ['amount', 'updated_at'])
             bulk_update_transactions_service(user=user, ids=[t.pk for t in overdue], status=TransactionStatus.REALIZED, date=paid_on)
             CardNote.objects.create(card=card, author=user, text='Baixa ao resolver: ' + '; '.join(
                 f"{t.reference or 'parcela'} de {_brl(t.amount)} paga em {paid_on:%d/%m/%Y}" for t in overdue))
