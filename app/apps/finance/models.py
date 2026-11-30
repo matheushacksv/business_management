@@ -244,6 +244,19 @@ class Invoice(models.Model):
         return 'receive' if self.transaction.type == TransactionType.OUTFLOW else 'issue'
 
 
+class InvoiceShare(models.Model):
+    """Public link to a set of NFs (e.g. for the accountant), opened with a password shown once.
+    Like the commission statement link: not history-tracked, scoped by its creator's access."""
+
+    invoices = models.ManyToManyField(Invoice, related_name='+')
+    token = models.CharField(max_length=64, unique=True)
+    password = models.CharField(max_length=128)  # Django hash
+    failed_attempts = models.PositiveSmallIntegerField(default=0)
+    expires_at = models.DateTimeField()
+    created_by = models.ForeignKey('users.User', on_delete=models.CASCADE, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class StatementRule(models.Model):
     """Learned on bank statement imports: a line with this description (normalized) and type gets this subgroup."""
 

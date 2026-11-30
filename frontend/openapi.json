@@ -5086,6 +5086,7 @@
          "enum": [
           "pending",
           "all",
+          "issued",
           "missing_invoice",
           "missing_attachment",
           "done"
@@ -5165,6 +5166,124 @@
       "CookieJWTAuth": []
      }
     ]
+   }
+  },
+  "/api/invoice/share": {
+   "post": {
+    "operationId": "api_endpoints_invoices_share_invoices_endpoint",
+    "summary": "Share Invoices Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InvoiceShareOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Invoices"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShareInvoices"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/public/invoices/{token}": {
+   "post": {
+    "operationId": "api_endpoints_invoices_public_invoices_endpoint",
+    "summary": "Public Invoices Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "schema": {
+       "title": "Token",
+       "type": "string"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PublicInvoiceOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Invoices"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SharePassword"
+       }
+      }
+     },
+     "required": true
+    }
+   }
+  },
+  "/api/public/invoices/{token}/zip": {
+   "post": {
+    "operationId": "api_endpoints_invoices_public_invoices_zip_endpoint",
+    "summary": "Public Invoices Zip Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "schema": {
+       "title": "Token",
+       "type": "string"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    },
+    "tags": [
+     "Invoices"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SharePassword"
+       }
+      }
+     },
+     "required": true
+    }
    }
   },
   "/api/invoice/{invoice_id}": {
@@ -15550,6 +15669,7 @@
         "enum": [
          "pending",
          "all",
+         "issued",
          "missing_invoice",
          "missing_attachment",
          "done"
@@ -15729,6 +15849,235 @@
      "company_name"
     ],
     "title": "PendingInvoiceOut",
+    "type": "object"
+   },
+   "InvoiceShareOut": {
+    "properties": {
+     "token": {
+      "title": "Token",
+      "type": "string"
+     },
+     "password": {
+      "title": "Password",
+      "type": "string"
+     },
+     "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "password",
+     "expires_at"
+    ],
+    "title": "InvoiceShareOut",
+    "type": "object"
+   },
+   "ShareInvoices": {
+    "properties": {
+     "company_id": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     },
+     "date_from": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date From"
+     },
+     "date_to": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date To"
+     },
+     "direction": {
+      "anyOf": [
+       {
+        "enum": [
+         "receive",
+         "issue"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Direction"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/InvoiceKind"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "enum": [
+         "pending",
+         "all",
+         "issued",
+         "missing_invoice",
+         "missing_attachment",
+         "done"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "contact_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Id"
+     },
+     "ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "maxItems": 1000,
+        "minItems": 1,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ids"
+     }
+    },
+    "title": "ShareInvoices",
+    "type": "object"
+   },
+   "PublicInvoiceOut": {
+    "description": "What the accountant sees: no notes, ids of other records or integration data.",
+    "properties": {
+     "kind": {
+      "$ref": "#/components/schemas/InvoiceKind"
+     },
+     "direction": {
+      "enum": [
+       "receive",
+       "issue"
+      ],
+      "title": "Direction",
+      "type": "string"
+     },
+     "number": {
+      "title": "Number",
+      "type": "string"
+     },
+     "issue_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Issue Date"
+     },
+     "transaction_date": {
+      "format": "date",
+      "title": "Transaction Date",
+      "type": "string"
+     },
+     "transaction_amount": {
+      "title": "Transaction Amount",
+      "type": "string"
+     },
+     "company_name": {
+      "title": "Company Name",
+      "type": "string"
+     },
+     "contact_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Name"
+     },
+     "files": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Files",
+      "type": "array"
+     }
+    },
+    "required": [
+     "kind",
+     "direction",
+     "number",
+     "issue_date",
+     "transaction_date",
+     "transaction_amount",
+     "company_name",
+     "files"
+    ],
+    "title": "PublicInvoiceOut",
+    "type": "object"
+   },
+   "SharePassword": {
+    "properties": {
+     "password": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "password"
+    ],
+    "title": "SharePassword",
     "type": "object"
    },
    "PatchInvoice": {

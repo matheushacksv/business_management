@@ -931,6 +931,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invoice/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Share Invoices Endpoint */
+        post: operations["api_endpoints_invoices_share_invoices_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/invoices/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Public Invoices Endpoint */
+        post: operations["api_endpoints_invoices_public_invoices_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/invoices/{token}/zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Public Invoices Zip Endpoint */
+        post: operations["api_endpoints_invoices_public_invoices_zip_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoice/{invoice_id}": {
         parameters: {
             query?: never;
@@ -3841,7 +3892,7 @@ export interface components {
             direction?: ("receive" | "issue") | null;
             kind?: components["schemas"]["InvoiceKind"] | null;
             /** Reason */
-            reason?: ("pending" | "all" | "missing_invoice" | "missing_attachment" | "done") | null;
+            reason?: ("pending" | "all" | "issued" | "missing_invoice" | "missing_attachment" | "done") | null;
             /** Contact Id */
             contact_id?: number | null;
         };
@@ -3907,6 +3958,70 @@ export interface components {
             company_name: string;
             /** Contact Name */
             contact_name?: string | null;
+        };
+        /** InvoiceShareOut */
+        InvoiceShareOut: {
+            /** Token */
+            token: string;
+            /** Password */
+            password: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
+        /** ShareInvoices */
+        ShareInvoices: {
+            /** Company Id */
+            company_id?: number[] | null;
+            /** Date From */
+            date_from?: string | null;
+            /** Date To */
+            date_to?: string | null;
+            /** Direction */
+            direction?: ("receive" | "issue") | null;
+            kind?: components["schemas"]["InvoiceKind"] | null;
+            /** Reason */
+            reason?: ("pending" | "all" | "issued" | "missing_invoice" | "missing_attachment" | "done") | null;
+            /** Contact Id */
+            contact_id?: number | null;
+            /** Ids */
+            ids?: number[] | null;
+        };
+        /**
+         * PublicInvoiceOut
+         * @description What the accountant sees: no notes, ids of other records or integration data.
+         */
+        PublicInvoiceOut: {
+            kind: components["schemas"]["InvoiceKind"];
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "receive" | "issue";
+            /** Number */
+            number: string;
+            /** Issue Date */
+            issue_date: string | null;
+            /**
+             * Transaction Date
+             * Format: date
+             */
+            transaction_date: string;
+            /** Transaction Amount */
+            transaction_amount: string;
+            /** Company Name */
+            company_name: string;
+            /** Contact Name */
+            contact_name?: string | null;
+            /** Files */
+            files: string[];
+        };
+        /** SharePassword */
+        SharePassword: {
+            /** Password */
+            password: string;
         };
         /** PatchInvoice */
         PatchInvoice: {
@@ -7681,7 +7796,7 @@ export interface operations {
                 date_to?: string | null;
                 direction?: ("receive" | "issue") | null;
                 kind?: components["schemas"]["InvoiceKind"] | null;
-                reason?: ("pending" | "all" | "missing_invoice" | "missing_attachment" | "done") | null;
+                reason?: ("pending" | "all" | "issued" | "missing_invoice" | "missing_attachment" | "done") | null;
                 contact_id?: number | null;
                 page?: number;
                 page_size?: number | null;
@@ -7700,6 +7815,80 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PagedPendingInvoiceOut"];
                 };
+            };
+        };
+    };
+    api_endpoints_invoices_share_invoices_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareInvoices"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceShareOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_invoices_public_invoices_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharePassword"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicInvoiceOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_invoices_public_invoices_zip_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharePassword"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -54,7 +54,6 @@ async function createShare() {
     share.loading = false
   }
 }
-const copy = (text: string) => navigator.clipboard.writeText(text).then(() => notifySuccess('Copiado'))
 
 // Pay what is still open: fixed pay (one outflow) + pending commissions (one outflow per company)
 const pendingCommissions = computed(() => (data.value?.commissions ?? []).filter(c => !c.payment_id))
@@ -217,31 +216,6 @@ async function removeAdjustment(a: { id: number; description: string }) {
         </div>
       </template>
     </UModal>
-    <UModal v-model:open="share.open" title="Link público">
-      <template #body>
-        <div class="flex flex-col gap-3">
-          <UFormField label="Link">
-            <UInput :model-value="share.url" readonly class="w-full">
-              <template #trailing>
-                <UButton icon="i-lucide-copy" color="neutral" variant="link" size="sm" aria-label="Copiar link" @click="copy(share.url)" />
-              </template>
-            </UInput>
-          </UFormField>
-          <UFormField label="Senha">
-            <UInput :model-value="share.password" readonly class="w-full font-mono">
-              <template #trailing>
-                <UButton icon="i-lucide-copy" color="neutral" variant="link" size="sm" aria-label="Copiar senha" @click="copy(share.password)" />
-              </template>
-            </UInput>
-          </UFormField>
-          <p class="text-xs text-muted">Expira em {{ formatDate(share.expires) }}</p>
-        </div>
-      </template>
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton label="Copiar link e senha" icon="i-lucide-copy" @click="copy(`${share.url}\nSenha: ${share.password}`)" />
-        </div>
-      </template>
-    </UModal>
+    <AppShareModal v-model:open="share.open" :url="share.url" :password="share.password" :expires="share.expires" />
   </AppPage>
 </template>

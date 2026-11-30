@@ -175,6 +175,33 @@ class InvoiceEndpointTests(TestCase):
 
     # Delete
 
+    def test_issued_filter_by_issue_date_and_share_with_accountant(self):
+        done = self.invoice(done=True, number='77', issue_date=date(2026, 3, 2))  # tx of January, issued in March
+        self.attach(done)
+        pending = self.invoice(self.revenue)
+        r = self.client.get('/api/invoice/pending?reason=issued&date_from=2026-03-01&date_to=2026-03-31', headers=auth_for(self.finance))
+        self.assertEqual([i['id'] for i in r.json()['items']], [done.pk])
+        r = self.client.post('/api/invoice/share', data={'ids': [done.pk, pending.pk]}, content_type='application/json',
+                             headers=auth_for(self.finance))
+        self.assertEqual(r.status_code, 200, r.content)
+        token, password = r.json()['token'], r.json()['password']
+        url = f'/api/public/invoices/{token}'
+        self.assertEqual(self.client.post(url, data={'password': 'WRONG'}, content_type='application/json').status_code, 400)
+        got = self.client.post(url, data={'password': password.lower()}, content_type='application/json').json()
+        self.assertEqual([(i['number'], i['files']) for i in got], [('', []), ('77', ['nf.pdf'])])  # by issue date, else the transaction's
+        z = self.client.post(f'{url}/zip', data={'password': password}, content_type='application/json')
+        import io
+        import zipfile
+        names = zipfile.ZipFile(io.BytesIO(z.content)).namelist()
+        self.assertEqual(names, ['2026-03-02 Landlord NF de Serviço 77 - nf.pdf', 'notas.csv'])
+        r = self.client.post('/api/invoice/share', data={'reason': 'issued'}, content_type='application/json',
+                             headers=auth_for(self.finance))  # no selection: what the filters show
+        self.assertEqual(r.status_code, 200, r.content)
+        other = self.invoice(self.other_expense)  # company the user can't see
+        r = self.client.post('/api/invoice/share', data={'ids': [other.pk]}, content_type='application/json',
+                             headers=auth_for(self.finance))
+        self.assertEqual(r.status_code, 404)
+
     def test_delete_invoice_and_its_attachments(self):
         inv = self.invoice()
         self.attach(inv)

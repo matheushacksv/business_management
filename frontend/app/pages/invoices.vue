@@ -47,7 +47,7 @@ const columns: TableColumn<Pending>[] = [
   { accessorKey: 'company_name', header: 'Empresa', meta: { class: { td: 'text-muted' } } },
   { accessorKey: 'kind', header: 'Nota', cell: ({ row }) => h('div', [
     h('p', LABELS.invoiceKind[row.original.kind]),
-    h('p', { class: 'text-xs text-dimmed' }, row.original.direction === 'receive' ? 'Receber do fornecedor' : 'Emitir ao cliente'),
+    h('p', { class: 'text-xs text-dimmed' }, row.original.direction === 'receive' ? 'Entrada · do fornecedor' : 'Saída · ao cliente'),
   ]) },
   { accessorKey: 'number', header: 'Número', cell: ({ row }) => row.original.done ? h('div', [
     h('p', row.original.number || '—'),
@@ -97,21 +97,43 @@ async function issueBling() {
 }
 
 const REASONS = [
-  { label: 'Todas', value: 'all' }, { label: 'Pendentes', value: 'pending' }, { label: 'Sem nota', value: 'missing_invoice' },
-  { label: 'Sem arquivo', value: 'missing_attachment' }, { label: 'Completas', value: 'done' },
+  { label: 'Todas', value: 'all' }, { label: 'Emitidas', value: 'issued' }, { label: 'Pendentes de emissão', value: 'missing_invoice' },
+  { label: 'Emitidas sem arquivo', value: 'missing_attachment' }, { label: 'Emitidas com arquivo', value: 'done' },
+  { label: 'Sem nota ou sem arquivo', value: 'pending' },
 ]
+
+// Link for the accountant: the selected NFs, or all the filters show
+const share = reactive({ open: false, loading: false, url: '', password: '', expires: '' })
+async function createShare() {
+  share.loading = true
+  const query: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(filters)) if (Array.isArray(v) ? v.length : v) query[k] = v
+  try {
+    const r = await unwrap(api.POST('/api/invoice/share', {
+      body: selection.rows.value.length ? { ids: selection.rows.value.map(n => n.id!) } : query as any }))
+    Object.assign(share, { open: true, url: `${location.origin}/nf/${r.token}`, password: r.password, expires: r.expires_at })
+  } catch (e) {
+    notifyError(e)
+  } finally {
+    share.loading = false
+  }
+}
 const selected = ref<number | null>(null)
 const drawerOpen = ref(false)
 </script>
 
 <template>
   <AppPage title="Notas fiscais">
+    <template #actions>
+      <UButton v-if="auth.can('transactions', 'change')" :label="`Enviar ao contador (${selection.rows.value.length || count})`"
+               icon="i-lucide-share-2" color="neutral" variant="outline" :loading="share.loading" :disabled="!count" @click="createShare" />
+    </template>
     <template #toolbar>
-      <USelect v-model="filters.direction" :items="[{ label: 'A receber', value: 'receive' }, { label: 'A emitir', value: 'issue' }]"
-               placeholder="Receber e emitir" class="w-44" />
+      <USelect v-model="filters.direction" :items="[{ label: 'Entrada (fornecedores)', value: 'receive' }, { label: 'Saída (clientes)', value: 'issue' }]"
+               placeholder="Entrada e saída" class="w-48" />
       <USelect v-model="filters.kind" :items="[{ label: 'Serviço', value: 'service' }, { label: 'Produto', value: 'product' }]"
                placeholder="Serviço e produto" class="w-44" />
-      <USelect v-model="filters.reason" :items="REASONS" class="w-44" />
+      <USelect v-model="filters.reason" :items="REASONS" class="w-56" />
       <USelectMenu v-model="filters.company_id" :items="lookups.options.companies.value" value-key="value" multiple placeholder="Empresas" class="w-44" />
       <UInput v-model="filters.date_from" type="date" class="w-40" aria-label="De" />
       <UInput v-model="filters.date_to" type="date" class="w-40" aria-label="Até" />
@@ -136,6 +158,7 @@ const drawerOpen = ref(false)
       <UButton label="Serviço" size="sm" color="neutral" variant="soft" :loading="bulk.busy" @click="bulkPatch(() => ({ kind: 'service' }))" />
       <UButton label="Produto" size="sm" color="neutral" variant="soft" :loading="bulk.busy" @click="bulkPatch(() => ({ kind: 'product' }))" />
     </AppBulkBar>
+    <AppShareModal v-model:open="share.open" :url="share.url" :password="share.password" :expires="share.expires" />
     <TransactionsDrawer v-model:open="drawerOpen" :transaction-id="selected" @changed="load" />
   </AppPage>
 </template>

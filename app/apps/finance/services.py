@@ -1,6 +1,7 @@
 import calendar
 import datetime as dt
 import re
+import secrets
 import unicodedata
 from decimal import ROUND_DOWN, Decimal, InvalidOperation
 
@@ -9,12 +10,13 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Case, CharField, Exists, OuterRef, ProtectedError, Q, Value, When
+from django.db.models import Case, CharField, Exists, F, OuterRef, ProtectedError, Q, Value, When
+from django.db.models.functions import Coalesce
 
 from apps.companies.services import list_companies_service, normalize_cnpj
 from apps.attachments.models import Attachment
 from apps.finance.models import (
-    CUSTOMER_REQUIRED, TRANSFER_SUBGROUP_NAME, Account, Contact, ContactKind, Group, Invoice, InvoiceKind, SeriesKind, SubGroup, Transaction,
+    CUSTOMER_REQUIRED, TRANSFER_SUBGROUP_NAME, Account, Contact, ContactKind, Group, Invoice, InvoiceKind, InvoiceShare, SeriesKind, SubGroup, Transaction,
     TransactionSeries, TransactionStatus, TransactionType, Transfer,
 )
 from apps.users.models import User
@@ -695,7 +697,8 @@ def pending_invoices_service(
     contact_id: int | None = None,
 ):
     """NFs by situation. reason: None/'pending' = not received/issued yet or done without the file;
-    'all'; or one situation (missing_invoice, missing_attachment, done)."""
+    'all'; 'issued' = done, with or without the file; or one situation (missing_invoice, missing_attachment, done).
+    The period is the issue date of done NFs, else the transaction's."""
     has_attachment = Attachment.objects.filter(
         content_type=ContentType.objects.get_for_model(Invoice), object_id=OuterRef('pk')
     )
@@ -709,13 +712,14 @@ def pending_invoices_service(
                 default=Value('done'),
                 output_field=CharField(),
             ),
+            ref_date=Coalesce('issue_date', 'transaction__date'),
         )
         .select_related('transaction__company', 'transaction__contact')
     )
     filters = {
-        'transaction__company_id__in': company_id, 'transaction__date__gte': date_from,
-        'transaction__date__lte': date_to, 'kind': kind,
-        'pending_reason': None if reason in (None, 'pending', 'all') else reason,
+        'transaction__company_id__in': company_id, 'ref_date__gte': date_from, 'ref_date__lte': date_to, 'kind': kind,
+        'pending_reason': None if reason in (None, 'pending', 'all', 'issued') else reason,
+        'done': True if reason == 'issued' else None,
         'transaction__contact_id': contact_id,
         'transaction__type': {'receive': TransactionType.OUTFLOW, 'issue': TransactionType.INFLOW}.get(direction or ''),
     }
@@ -724,6 +728,68 @@ def pending_invoices_service(
     else:
         qs = qs.order_by('-transaction__date', '-id')
     return qs.filter(**{k: v for k, v in filters.items() if v not in (None, [])})
+
+
+def share_invoices_service(*, user: User, ids: list[int]) -> tuple[InvoiceShare, str]:
+    """Link + password (shown once) to the chosen NFs and their files, e.g. for the accountant."""
+    from django.contrib.auth.hashers import make_password
+
+    from apps.sales.services import _PASSWORD_ALPHABET, SHARE_DAYS
+    if not ids:
+        raise ValidationError('Nenhuma nota para compartilhar')
+    invoices = list(_invoices_for(user).filter(pk__in=ids))
+    if len(invoices) != len(set(ids)):
+        raise Invoice.DoesNotExist('One or more invoices do not exist')
+    password = ''.join(secrets.choice(_PASSWORD_ALPHABET) for _ in range(8))
+    with transaction.atomic():
+        share = InvoiceShare.objects.create(token=secrets.token_urlsafe(32), password=make_password(password), created_by=user,
+                                            expires_at=timezone.now() + dt.timedelta(days=SHARE_DAYS))
+        share.invoices.set(invoices)
+    return share, password
+
+
+def public_invoices_service(*, token: str, password: str):
+    """The shared NFs the creator can still see (with their files), oldest first."""
+    from django.contrib.auth.hashers import check_password
+
+    from apps.sales.services import SHARE_MAX_ATTEMPTS
+    share = InvoiceShare.objects.select_related('created_by').filter(
+        token=token, expires_at__gt=timezone.now(), failed_attempts__lt=SHARE_MAX_ATTEMPTS, created_by__is_active=True,
+    ).first()
+    if share is None:  # unknown, expired or locked: same answer
+        raise InvoiceShare.DoesNotExist('Link not found')
+    if not check_password(password.strip().upper(), share.password):
+        InvoiceShare.objects.filter(pk=share.pk).update(failed_attempts=F('failed_attempts') + 1)
+        raise ValidationError('Senha incorreta')
+    return (_invoices_for(share.created_by).filter(pk__in=share.invoices.values('pk'))
+            .select_related('transaction__company', 'transaction__contact').prefetch_related('attachments')
+            .order_by(Coalesce('issue_date', 'transaction__date'), 'id'))
+
+
+def invoices_zip(invoices) -> bytes:
+    """Files of the NFs plus notas.csv listing them all (those without a file too).
+    ponytail: built in memory; fine for a month of NFs (PDF/XML of a few hundred KB each)."""
+    import csv
+    import io
+    import zipfile
+    out, table = io.BytesIO(), io.StringIO()
+    writer = csv.writer(table, delimiter=';')
+    writer.writerow(['Emissão', 'Nota', 'Entrada/Saída', 'Número', 'Cliente/Fornecedor', 'Empresa', 'Valor do lançamento', 'Arquivos'])
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for inv in invoices:
+            tx = inv.transaction
+            contact = tx.contact.name if tx.contact else ''
+            prefix = re.sub(r'[^\w\-. ]+', '', f'{inv.issue_date or tx.date:%Y-%m-%d} {contact} {inv.get_kind_display()} {inv.number}').strip()
+            names = []
+            for a in inv.attachments.all():
+                names.append(f'{prefix} - {a.name}')
+                with a.file.open('rb') as f:
+                    zf.writestr(names[-1], f.read())
+            writer.writerow([f'{inv.issue_date:%d/%m/%Y}' if inv.issue_date else 'Pendente', inv.get_kind_display(),
+                             'Entrada' if tx.type == TransactionType.OUTFLOW else 'Saída', inv.number, contact,
+                             tx.company.name, f'{tx.amount}'.replace('.', ','), ', '.join(names)])
+        zf.writestr('notas.csv', '\ufeff' + table.getvalue())  # BOM: Excel opens the accents right
+    return out.getvalue()
 
 
 # Series services (installments / recurring)

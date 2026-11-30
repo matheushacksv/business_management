@@ -1,12 +1,17 @@
+from django.http import HttpResponse
 from ninja import Query, Router
 from ninja.pagination import PageNumberPagination, paginate
 
 from api.schemas.invoices_dto import (
     CreateInvoice,
     InvoiceOut,
+    InvoiceShareOut,
     PatchInvoice,
     PendingInvoiceFilters,
     PendingInvoiceOut,
+    PublicInvoiceOut,
+    ShareInvoices,
+    SharePassword,
 )
 from apps.finance import services
 from apps.users.permissions import CHANGE, VIEW, require_permission
@@ -32,6 +37,28 @@ def list_invoices_endpoint(request, transaction_id: int):
 @require_permission('transactions', VIEW)
 def pending_invoices_endpoint(request, filters: Query[PendingInvoiceFilters]):
     return services.pending_invoices_service(user=request.user, **filters.dict())
+
+
+@router.post('/invoice/share', response=InvoiceShareOut)
+@require_permission('transactions', CHANGE)
+def share_invoices_endpoint(request, data: ShareInvoices):
+    filters = data.dict(exclude={'ids'})
+    ids = data.ids or list(services.pending_invoices_service(user=request.user, **filters).values_list('pk', flat=True))
+    share, password = services.share_invoices_service(user=request.user, ids=ids)
+    return {'token': share.token, 'password': password, 'expires_at': share.expires_at}
+
+
+@router.post('/public/invoices/{token}', auth=None, response=list[PublicInvoiceOut])
+def public_invoices_endpoint(request, token: str, data: SharePassword):
+    return services.public_invoices_service(token=token, password=data.password)
+
+
+@router.post('/public/invoices/{token}/zip', auth=None)
+def public_invoices_zip_endpoint(request, token: str, data: SharePassword):
+    content = services.invoices_zip(services.public_invoices_service(token=token, password=data.password))
+    response = HttpResponse(content, content_type='application/zip')
+    response['Content-Disposition'] = 'attachment; filename="notas-fiscais.zip"'
+    return response
 
 
 @router.get('/invoice/{invoice_id}', response=InvoiceOut)

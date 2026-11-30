@@ -61,5 +61,40 @@ class PendingInvoiceFilters(Schema):
     date_to: dt.date | None = None
     direction: Literal['receive', 'issue'] | None = None
     kind: InvoiceKind | None = None
-    reason: Literal['pending', 'all', 'missing_invoice', 'missing_attachment', 'done'] | None = None
+    reason: Literal['pending', 'all', 'issued', 'missing_invoice', 'missing_attachment', 'done'] | None = None
     contact_id: int | None = None
+
+
+class ShareInvoices(PendingInvoiceFilters):
+    ids: list[int] | None = Field(None, min_length=1, max_length=1000)  # else every NF matching the filters
+
+
+class InvoiceShareOut(Schema):
+    token: str
+    password: str
+    expires_at: dt.datetime
+
+
+class SharePassword(Schema):
+    password: str = Field(min_length=1, max_length=64)
+
+
+class PublicInvoiceOut(Schema):
+    """What the accountant sees: no notes, ids of other records or integration data."""
+    kind: InvoiceKind
+    direction: Literal['receive', 'issue']
+    number: str
+    issue_date: dt.date | None
+    transaction_date: dt.date = Field(alias='transaction.date')
+    transaction_amount: Decimal = Field(alias='transaction.amount')
+    company_name: str = Field(alias='transaction.company.name')
+    contact_name: str | None = None
+    files: list[str]
+
+    @staticmethod
+    def resolve_contact_name(obj: Invoice) -> str | None:
+        return obj.transaction.contact.name if obj.transaction.contact else None
+
+    @staticmethod
+    def resolve_files(obj: Invoice) -> list[str]:
+        return [a.name for a in obj.attachments.all()]
