@@ -2597,6 +2597,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Endpoint
+         * @description Admin only. Read-only answers, links and lookups (phase 1).
+         */
+        post: operations["api_endpoints_assistant_ask_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6233,6 +6253,25 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+        };
+        /** AskOut */
+        AskOut: {
+            /** Conversation Id */
+            conversation_id: number;
+            /** Reply */
+            reply: string;
+        };
+        /** AskIn */
+        AskIn: {
+            /** Message */
+            message: string;
+            /** Conversation Id */
+            conversation_id?: number | null;
+            /**
+             * Page
+             * @default
+             */
+            page: string;
         };
     };
     responses: never;
@@ -11371,6 +11410,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookResult"];
+                };
+            };
+        };
+    };
+    api_endpoints_assistant_ask_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskOut"];
                 };
             };
         };

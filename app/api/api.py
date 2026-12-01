@@ -2,6 +2,7 @@ from django.db import connection
 from django.db.utils import OperationalError
 from ninja_extra import NinjaExtraAPI
 
+from api.endpoints.assistant import router as assistant_router
 from api.endpoints.accounts import router as account_router
 from api.authentication import CookieJWTAuth
 from api.endpoints.attachments import router as attachment_router
@@ -54,3 +55,4 @@ api.add_router('/', legal_router)
 api.add_router('/', investment_router)
 api.add_router('/', dunning_router)
 api.add_router('/', integrations_router)
+api.add_router('/', assistant_router)

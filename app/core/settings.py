@@ -13,6 +13,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = config('SECRET_KEY')
+ANTHROPIC_API_KEY = config('ANTHROPIC_API_KEY', default='')  # admin assistant; empty = off
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config('DEBUG', cast=bool)
@@ -59,6 +60,7 @@ INSTALLED_APPS = [
     'apps.dunning',
     'apps.integrations',
     'apps.investments',
+    'apps.assistant',
 ]
 
 AUTH_USER_MODEL = 'users.User'

@@ -11673,6 +11673,44 @@
      }
     ]
    }
+  },
+  "/api/assistant": {
+   "post": {
+    "operationId": "api_endpoints_assistant_ask_endpoint",
+    "summary": "Ask Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AskOut"
+        }
+       }
+      }
+     }
+    },
+    "description": "Admin only. Read-only answers, links and lookups (phase 1).",
+    "tags": [
+     "Assistant"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AskIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
   }
  },
  "components": {
@@ -22941,6 +22979,56 @@
      "name"
     ],
     "title": "BlingNatureOut",
+    "type": "object"
+   },
+   "AskOut": {
+    "properties": {
+     "conversation_id": {
+      "title": "Conversation Id",
+      "type": "integer"
+     },
+     "reply": {
+      "title": "Reply",
+      "type": "string"
+     }
+    },
+    "required": [
+     "conversation_id",
+     "reply"
+    ],
+    "title": "AskOut",
+    "type": "object"
+   },
+   "AskIn": {
+    "properties": {
+     "message": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Message",
+      "type": "string"
+     },
+     "conversation_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conversation Id"
+     },
+     "page": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Page",
+      "type": "string"
+     }
+    },
+    "required": [
+     "message"
+    ],
+    "title": "AskIn",
     "type": "object"
    }
   },
