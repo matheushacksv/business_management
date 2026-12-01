@@ -133,6 +133,34 @@ watch(open, async (v) => {
 })
 defineShortcuts({ ctrl_j: { usingInput: true, handler: () => { open.value = !open.value } } })
 
+// Voice prompt: the browser's own speech recognition (Chrome, Edge, Safari; not Firefox), pt-BR. It only fills the
+// text box: the user reviews and sends. ponytail: browser API, no audio upload; a server transcription if Firefox matters
+type Recognition = { lang: string, continuous: boolean, interimResults: boolean, start: () => void, stop: () => void,
+  onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void, onerror: (e: { error: string }) => void, onend: () => void }
+const SpeechRecognition = ref<(new () => Recognition) | null>(null)
+onMounted(() => {
+  const w = window as unknown as Record<string, new () => Recognition>
+  SpeechRecognition.value = w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
+})
+const listening = ref(false)
+let recognition: Recognition | null = null
+function dictate() {
+  if (listening.value) return recognition?.stop()
+  recognition = new SpeechRecognition.value!()
+  Object.assign(recognition, { lang: 'pt-BR', continuous: true, interimResults: true })
+  const before = input.value.trim() ? `${input.value.trimEnd()} ` : ''
+  recognition.onresult = (e) => { input.value = before + Array.from(e.results, r => r[0]!.transcript).join('') }
+  recognition.onerror = (e) => {
+    if (e.error === 'aborted' || e.error === 'no-speech') return
+    toast.add({ title: e.error === 'not-allowed' ? 'Microfone bloqueado no navegador' : `Erro no reconhecimento de voz (${e.error})`, color: 'error' })
+  }
+  recognition.onend = () => { listening.value = false }
+  recognition.start()
+  listening.value = true
+}
+watch([open, sending], ([o, s]) => { if (!o || s) recognition?.stop() })
+onBeforeUnmount(() => recognition?.stop())
+
 function onClick(e: MouseEvent) {  // app links navigate inside the app (and the chat stays open)
   const href = (e.target as HTMLElement).closest('a')?.getAttribute('href')
   if (href?.startsWith('/') && !href.startsWith('//')) {
@@ -209,7 +237,12 @@ function onClick(e: MouseEvent) {  // app links navigate inside the app (and the
       </div>
       <UChatPrompt v-model="input" :rows="1" autoresize :maxrows="6" variant="subtle" :ui="{ base: 'px-0 text-sm' }" :class="{ 'mx-auto max-w-3xl': expanded }"
                    @submit="send">
-        <UChatPromptSubmit status="ready" :loading="sending" :disabled="!input.trim()" />
+        <div class="flex items-center gap-1">
+          <UButton v-if="SpeechRecognition" :icon="listening ? 'i-lucide-square' : 'i-lucide-mic'" :color="listening ? 'error' : 'neutral'"
+                   variant="ghost" :class="{ 'animate-pulse': listening }" :aria-label="listening ? 'Parar gravação' : 'Falar'"
+                   :title="listening ? 'Parar gravação' : 'Falar'" @click="dictate" />
+          <UChatPromptSubmit status="ready" :loading="sending" :disabled="!input.trim()" />
+        </div>
       </UChatPrompt>
     </footer>
   </aside>
