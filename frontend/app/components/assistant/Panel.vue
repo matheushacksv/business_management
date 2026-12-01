@@ -87,8 +87,8 @@ function onClick(e: MouseEvent) {  // app links navigate inside the app (and the
     </header>
 
     <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4" @click="onClick">
-      <div :class="{ 'mx-auto max-w-3xl': expanded }">
-        <UChatMessages :messages="messages as any" :status="sending ? 'submitted' : 'ready'" :should-auto-scroll="true"
+      <div class="text-sm" :class="{ 'mx-auto max-w-3xl': expanded }">
+        <UChatMessages :messages="messages as any" :status="sending ? 'submitted' : 'ready'" :should-auto-scroll="true" compact
                        :user="{ side: 'right', variant: 'soft' }"
                        :assistant="{ side: 'left', variant: 'outline', icon: 'i-lucide-sparkles' }">
           <template #content="{ message }">
@@ -101,7 +101,7 @@ function onClick(e: MouseEvent) {  // app links navigate inside the app (and the
     </div>
 
     <footer class="shrink-0 border-t border-default p-3">
-      <UChatPrompt v-model="input" :rows="1" autoresize :maxrows="6" variant="subtle" :class="{ 'mx-auto max-w-3xl': expanded }"
+      <UChatPrompt v-model="input" :rows="1" autoresize :maxrows="6" variant="subtle" :ui="{ base: 'px-0 text-sm' }" :class="{ 'mx-auto max-w-3xl': expanded }"
                    @submit="send">
         <UChatPromptSubmit status="ready" :loading="sending" :disabled="!input.trim()" />
       </UChatPrompt>
