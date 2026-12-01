@@ -11674,24 +11674,17 @@
     ]
    }
   },
-  "/api/assistant": {
+  "/api/assistant/stream": {
    "post": {
-    "operationId": "api_endpoints_assistant_ask_endpoint",
-    "summary": "Ask Endpoint",
+    "operationId": "api_endpoints_assistant_stream_endpoint",
+    "summary": "Stream Endpoint",
     "parameters": [],
     "responses": {
      "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/AskOut"
-        }
-       }
-      }
+      "description": "OK"
      }
     },
-    "description": "Admin only. Read-only answers, links and lookups (phase 1).",
+    "description": "Admin only. Server-sent events, each `data: {json}`: status {text} while a tool runs, delta {text}, reset {text}\n(the answer so far, replaced), action {action}, then done {conversation_id} or error {message, conversation_id}.",
     "tags": [
      "Assistant"
     ],
@@ -11705,6 +11698,208 @@
      },
      "required": true
     },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/assistant/conversations": {
+   "get": {
+    "operationId": "api_endpoints_assistant_conversations_endpoint",
+    "summary": "Conversations Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ConversationOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Assistant"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/assistant/conversations/{conversation_id}": {
+   "get": {
+    "operationId": "api_endpoints_assistant_conversation_endpoint",
+    "summary": "Conversation Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "conversation_id",
+      "schema": {
+       "title": "Conversation Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConversationDetailOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Assistant"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "delete": {
+    "operationId": "api_endpoints_assistant_delete_conversation_endpoint",
+    "summary": "Delete Conversation Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "conversation_id",
+      "schema": {
+       "title": "Conversation Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No Content"
+     }
+    },
+    "tags": [
+     "Assistant"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/assistant/usage": {
+   "get": {
+    "operationId": "api_endpoints_assistant_usage_endpoint",
+    "summary": "Usage Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/UsageOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Assistant"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/assistant/actions/{action_id}/confirm": {
+   "post": {
+    "operationId": "api_endpoints_assistant_actions_confirm_action_endpoint",
+    "summary": "Confirm Action Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "action_id",
+      "schema": {
+       "title": "Action Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ActionOut"
+        }
+       }
+      }
+     }
+    },
+    "description": "Admin only, own conversation. Runs the proposed change; a refused one comes back as status 'failed'.",
+    "tags": [
+     "Assistant"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/assistant/actions/{action_id}/cancel": {
+   "post": {
+    "operationId": "api_endpoints_assistant_actions_cancel_action_endpoint",
+    "summary": "Cancel Action Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "action_id",
+      "schema": {
+       "title": "Action Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ActionOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Assistant"
+    ],
     "security": [
      {
       "CookieJWTAuth": []
@@ -22981,24 +23176,6 @@
     "title": "BlingNatureOut",
     "type": "object"
    },
-   "AskOut": {
-    "properties": {
-     "conversation_id": {
-      "title": "Conversation Id",
-      "type": "integer"
-     },
-     "reply": {
-      "title": "Reply",
-      "type": "string"
-     }
-    },
-    "required": [
-     "conversation_id",
-     "reply"
-    ],
-    "title": "AskOut",
-    "type": "object"
-   },
    "AskIn": {
     "properties": {
      "message": {
@@ -23023,12 +23200,204 @@
       "maxLength": 300,
       "title": "Page",
       "type": "string"
+     },
+     "selection": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SelectionIn"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "required": [
      "message"
     ],
     "title": "AskIn",
+    "type": "object"
+   },
+   "SelectionIn": {
+    "properties": {
+     "kind": {
+      "const": "transactions",
+      "title": "Kind",
+      "type": "string"
+     },
+     "ids": {
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 200,
+      "title": "Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "kind",
+     "ids"
+    ],
+    "title": "SelectionIn",
+    "type": "object"
+   },
+   "ConversationOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "updated_at"
+    ],
+    "title": "ConversationOut",
+    "type": "object"
+   },
+   "ActionOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "lines": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Lines",
+      "type": "array"
+     },
+     "link": {
+      "title": "Link",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "result": {
+      "title": "Result",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "title",
+     "lines",
+     "link",
+     "status",
+     "result"
+    ],
+    "title": "ActionOut",
+    "type": "object"
+   },
+   "ConversationDetailOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "messages": {
+      "items": {
+       "$ref": "#/components/schemas/MessageOut"
+      },
+      "title": "Messages",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "messages"
+    ],
+    "title": "ConversationDetailOut",
+    "type": "object"
+   },
+   "MessageOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "role": {
+      "enum": [
+       "user",
+       "assistant"
+      ],
+      "title": "Role",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "actions": {
+      "items": {
+       "$ref": "#/components/schemas/ActionOut"
+      },
+      "title": "Actions",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "role",
+     "text",
+     "actions"
+    ],
+    "title": "MessageOut",
+    "type": "object"
+   },
+   "UsageOut": {
+    "properties": {
+     "month": {
+      "title": "Month",
+      "type": "string"
+     },
+     "conversations": {
+      "title": "Conversations",
+      "type": "integer"
+     },
+     "input_tokens": {
+      "title": "Input Tokens",
+      "type": "integer"
+     },
+     "output_tokens": {
+      "title": "Output Tokens",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "month",
+     "conversations",
+     "input_tokens",
+     "output_tokens"
+    ],
+    "title": "UsageOut",
     "type": "object"
    }
   },

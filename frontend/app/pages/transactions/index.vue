@@ -161,6 +161,10 @@ function afterBulk() {
   selection.clear()
   load()
 }
+// The assistant sees the selected rows ("dá baixa nestes")
+const assistantSelection = useState<{ kind: 'transactions'; ids: number[] } | null>('assistant-selection', () => null)
+watch(selection.ids, ids => { assistantSelection.value = ids.length ? { kind: 'transactions', ids: ids.slice(0, 200) } : null })
+onUnmounted(() => { assistantSelection.value = null })
 
 const orderings = [
   { label: 'Mais recentes', value: '-date' },

@@ -2597,7 +2597,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/assistant": {
+    "/api/assistant/stream": {
         parameters: {
             query?: never;
             header?: never;
@@ -2607,10 +2607,100 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Ask Endpoint
-         * @description Admin only. Read-only answers, links and lookups (phase 1).
+         * Stream Endpoint
+         * @description Admin only. Server-sent events, each `data: {json}`: status {text} while a tool runs, delta {text}, reset {text}
+         *     (the answer so far, replaced), action {action}, then done {conversation_id} or error {message, conversation_id}.
          */
-        post: operations["api_endpoints_assistant_ask_endpoint"];
+        post: operations["api_endpoints_assistant_stream_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Conversations Endpoint */
+        get: operations["api_endpoints_assistant_conversations_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Conversation Endpoint */
+        get: operations["api_endpoints_assistant_conversation_endpoint"];
+        put?: never;
+        post?: never;
+        /** Delete Conversation Endpoint */
+        delete: operations["api_endpoints_assistant_delete_conversation_endpoint"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Usage Endpoint */
+        get: operations["api_endpoints_assistant_usage_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/actions/{action_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Action Endpoint
+         * @description Admin only, own conversation. Runs the proposed change; a refused one comes back as status 'failed'.
+         */
+        post: operations["api_endpoints_assistant_actions_confirm_action_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/actions/{action_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Action Endpoint */
+        post: operations["api_endpoints_assistant_actions_cancel_action_endpoint"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6254,13 +6344,6 @@ export interface components {
             /** Name */
             name: string;
         };
-        /** AskOut */
-        AskOut: {
-            /** Conversation Id */
-            conversation_id: number;
-            /** Reply */
-            reply: string;
-        };
         /** AskIn */
         AskIn: {
             /** Message */
@@ -6272,6 +6355,80 @@ export interface components {
              * @default
              */
             page: string;
+            selection?: components["schemas"]["SelectionIn"] | null;
+        };
+        /** SelectionIn */
+        SelectionIn: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "transactions";
+            /** Ids */
+            ids: number[];
+        };
+        /** ConversationOut */
+        ConversationOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ActionOut */
+        ActionOut: {
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Lines */
+            lines: string[];
+            /** Link */
+            link: string;
+            /** Status */
+            status: string;
+            /** Result */
+            result: string;
+        };
+        /** ConversationDetailOut */
+        ConversationDetailOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Messages */
+            messages: components["schemas"]["MessageOut"][];
+        };
+        /** MessageOut */
+        MessageOut: {
+            /** Id */
+            id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Text */
+            text: string;
+            /** Actions */
+            actions: components["schemas"]["ActionOut"][];
+        };
+        /** UsageOut */
+        UsageOut: {
+            /** Month */
+            month: string;
+            /** Conversations */
+            conversations: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
         };
     };
     responses: never;
@@ -11414,7 +11571,7 @@ export interface operations {
             };
         };
     };
-    api_endpoints_assistant_ask_endpoint: {
+    api_endpoints_assistant_stream_endpoint: {
         parameters: {
             query?: never;
             header?: never;
@@ -11432,8 +11589,132 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
+                content?: never;
+            };
+        };
+    };
+    api_endpoints_assistant_conversations_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
                 content: {
-                    "application/json": components["schemas"]["AskOut"];
+                    "application/json": components["schemas"]["ConversationOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_assistant_conversation_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationDetailOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_assistant_delete_conversation_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_endpoints_assistant_usage_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_assistant_actions_confirm_action_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_assistant_actions_cancel_action_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionOut"];
                 };
             };
         };

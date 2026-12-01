@@ -15,7 +15,7 @@ const props = defineProps<{ text: string }>()
 
 const escape = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' })[c]!)
 const inline = (s: string) => s
-  .replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '<a href="$2" class="font-medium text-primary hover:underline">$1</a>')
+  .replace(/\[([^\]]+)\]\((\/(?!\/)[^)\s]*)\)/g, '<a href="$2" class="font-medium text-primary hover:underline">$1</a>')
   .replace(/\*\*([^*]+)\*\*/g, '<strong class="text-highlighted">$1</strong>')
   .replace(/`([^`]+)`/g, '<code class="rounded bg-muted px-1 text-xs">$1</code>')
 const cellHtml = (s: string) => inline(escape(s))
@@ -47,10 +47,11 @@ function textSegments(text: string): Segment[] {
   }
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!
-    if (line.trim().startsWith('|') && isSeparator(lines[i + 1])) {
+    const next = lines[i + 1]
+    if (line.includes('|') && next?.includes('|') && isSeparator(next)) {
       flush()
       const rows: string[][] = []
-      for (i += 2; i < lines.length && lines[i]!.trim().startsWith('|'); i++) rows.push(cells(lines[i]!))
+      for (i += 2; i < lines.length && lines[i]!.trim() !== '' && lines[i]!.includes('|'); i++) rows.push(cells(lines[i]!))
       i--
       out.push({ kind: 'table', head: cells(line), rows })
     }
@@ -64,12 +65,21 @@ function parseBlock(lang: string, body: string): Segment | null {
   try {
     const data = JSON.parse(body)
     if (lang === 'cards' && Array.isArray(data)) {
-      const cards = data.filter(c => typeof c?.title === 'string')
+      const cards = data.filter((c): c is Card => typeof c?.title === 'string')
       return cards.length ? { kind: 'cards', cards } : null
     }
     if (lang === 'chart' && Array.isArray(data?.series)) {
-      const series = data.series.filter((s: any) => typeof s?.label === 'string' && typeof s?.value === 'number')
-      return series.length ? { kind: 'chart', chart: { ...data, series } } : null
+      const series = data.series
+        .filter((s: any) => typeof s?.label === 'string' && typeof s?.value === 'number' && Number.isFinite(s.value))
+        .map((s: any) => ({
+          label: s.label as string,
+          value: s.value as number,
+          compare: typeof s.compare === 'number' && Number.isFinite(s.compare) ? s.compare : undefined,
+        }))
+      if (!series.length) return null
+      const unit = data.unit === 'money' || data.unit === 'number' || data.unit === 'percent' ? data.unit : undefined
+      const title = typeof data.title === 'string' ? data.title : undefined
+      return { kind: 'chart', chart: { title, unit, series } }
     }
   }
   catch { /* invalid JSON: block ignored */ }
@@ -78,32 +88,37 @@ function parseBlock(lang: string, body: string): Segment | null {
 
 const segments = computed(() => {
   const out: Segment[] = []
-  const fence = /```(\w*)[^\n]*\n?([\s\S]*?)(```|$)/g
+  const normalized = props.text.replace(/\r\n/g, '\n')
+  const fence = /^[ \t]*```([^\s`\n]*)[^`\n]*(?:\n([\s\S]*?)(^[ \t]*```[ \t]*(?=\n|$)|(?![\s\S]))|(?![\s\S]))/gm
   let last = 0
-  for (const m of props.text.matchAll(fence)) {
-    out.push(...textSegments(props.text.slice(last, m.index)))
+  for (const m of normalized.matchAll(fence)) {
+    out.push(...textSegments(normalized.slice(last, m.index)))
     last = m.index + m[0].length
-    const [, lang = '', body = '', closed] = m
+    const [, lang = '', body = '', closed = ''] = m
     const special = lang === 'cards' || lang === 'chart'
     if (!closed) { if (special) out.push({ kind: 'pending' }); else if (body.trim()) out.push({ kind: 'code', code: body }) }
     else if (special) { const seg = parseBlock(lang, body); if (seg) out.push(seg) }
     else if (body.trim()) out.push({ kind: 'code', code: body.replace(/\n$/, '') })
   }
-  out.push(...textSegments(props.text.slice(last)))
+  out.push(...textSegments(normalized.slice(last)))
   return out
 })
 
-const isNumeric = (s: string) => /^[-+]?\s*(R\$\s*)?[-+]?\d[\d.,]*\s*%?$/.test(s)
+const isNumeric = (s: string) => /^[-+]?\s*(?:R\$\s*)?[-+]?\d[\d.,]*\s*%?$/.test(s.replace(/[*`]/g, '').trim())
+const isNumericCol = (rows: string[][], col: number) =>
+  rows.some(r => r[col] && isNumeric(r[col]!)) && rows.every(r => !r[col]?.trim() || r[col]!.trim() === '—' || isNumeric(r[col]!))
 
 const STATUS: Record<string, { label: string; color: 'error' | 'info' | 'success' | 'warning' | 'neutral' }> = {
   late: { label: 'Atrasado', color: 'error' },
   planned: { label: 'Previsto', color: 'info' },
   realized: { label: 'Realizado', color: 'success' },
   legal: { label: 'Jurídico', color: 'warning' },
-  ok: { label: 'Em dia', color: 'success' },
+  ok: { label: 'Ok', color: 'success' },
   warning: { label: 'Atenção', color: 'warning' },
 }
 const appLink = (link?: string) => (link?.startsWith('/') && !link.startsWith('//') ? link : undefined)
+const hasAmount = (v?: string | number) => v !== undefined && v !== null && v !== ''
+const cardAmount = (v: string | number) => (Number.isFinite(Number(v)) ? formatMoney(v) : String(v))
 
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
 function chartValue(chart: Chart, v: number) {
@@ -126,7 +141,8 @@ const width = (v: number, max: number) => `${Math.max((Math.abs(v) / max) * 100,
           <thead class="bg-elevated">
             <tr>
               <!-- eslint-disable-next-line vue/no-v-html -->
-              <th v-for="(h, j) in seg.head" :key="j" class="px-2 py-1 text-left font-medium whitespace-nowrap text-highlighted" v-html="cellHtml(h)" />
+              <th v-for="(h, j) in seg.head" :key="j" class="px-2 py-1 font-medium whitespace-nowrap text-highlighted"
+                  :class="isNumericCol(seg.rows, j) ? 'text-right' : 'text-left'" v-html="cellHtml(h)" />
             </tr>
           </thead>
           <tbody class="divide-y divide-default">
@@ -146,8 +162,8 @@ const width = (v: number, max: number) => `${Math.max((Math.abs(v) / max) * 100,
             <p class="truncate font-medium text-highlighted">{{ card.title }}</p>
             <p v-if="card.subtitle" class="truncate text-xs text-muted">{{ card.subtitle }}</p>
           </div>
-          <div class="flex shrink-0 flex-col items-end gap-0.5">
-            <span v-if="card.amount !== undefined && card.amount !== null" class="tabular-nums font-medium">{{ formatMoney(card.amount) }}</span>
+          <div v-if="hasAmount(card.amount) || (card.status && STATUS[card.status])" class="flex shrink-0 flex-col items-end gap-0.5">
+            <span v-if="hasAmount(card.amount)" class="tabular-nums font-medium">{{ cardAmount(card.amount!) }}</span>
             <UBadge v-if="card.status && STATUS[card.status]" :color="STATUS[card.status]!.color" variant="subtle" size="sm"
                     :label="STATUS[card.status]!.label" />
           </div>
@@ -168,8 +184,8 @@ const width = (v: number, max: number) => `${Math.max((Math.abs(v) / max) * 100,
             <div class="h-full rounded-full" :class="s.value < 0 ? 'bg-error' : 'bg-primary'"
                  :style="{ width: width(s.value, chartMax(seg.chart)) }" />
           </div>
-          <div v-if="s.compare !== undefined" class="mt-0.5 h-1 overflow-hidden rounded-full">
-            <div class="h-full rounded-full bg-accented" :style="{ width: width(s.compare, chartMax(seg.chart)) }" />
+          <div v-if="s.compare !== undefined" class="mt-0.5 h-1 overflow-hidden rounded-full bg-elevated">
+            <div class="h-full rounded-full bg-inverted/30" :style="{ width: width(s.compare, chartMax(seg.chart)) }" />
           </div>
         </div>
       </div>
