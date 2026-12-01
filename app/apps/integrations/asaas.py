@@ -245,8 +245,12 @@ def process_event_service(*, event: WebhookEvent) -> WebhookEvent:
 
 def _paid(p: dict) -> tuple[str, str]:
     tx = Transaction.objects.select_related('company', 'contact', 'series', 'sale__product').filter(asaas_id=p['id']).first()
-    if tx is None:
-        return EventStatus.IGNORED, 'Cobrança fora do sistema'
+    if tx is None:  # charge made on Asaas: settled here only when its installment is certain
+        from apps.integrations.asaas_reconcile import auto_settle
+        settled = auto_settle(p)
+        if settled is None:
+            return EventStatus.IGNORED, 'Cobrança fora do sistema (fica para a conciliação)'
+        return EventStatus.PROCESSED, f'Cobrança fora do sistema: parcela #{settled.pk} baixada pela conciliação automática'
     config = _config(tx.company_id)  # type:ignore
     with pghistory.context(source='asaas'):
         if tx.status == TransactionStatus.PLANNED:  # settled even if the NFS-e below fails (reprocess retries it)

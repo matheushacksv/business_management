@@ -23,8 +23,9 @@ from django.db import transaction
 from django.db.models import Q
 
 from apps.companies.services import list_companies_service
-from apps.finance.models import Contact, Transaction, TransactionStatus, TransactionType
+from apps.finance.models import LEGAL_SUSPENDED, Contact, Transaction, TransactionStatus, TransactionType
 from apps.integrations.asaas import _config, request
+from apps.integrations.models import AsaasConfig
 from apps.users.models import User
 
 PAID = ('RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH')
@@ -133,6 +134,14 @@ def reconcile_preview_service(*, user: User, company_id: int, date_from: dt.date
     return rows
 
 
+def _settle(tx: Transaction, p: dict, config) -> None:
+    """Linked to the charge and settled on the payment date with the amount paid (fine/interest included)."""
+    tx.asaas_id, tx.asaas_url = p['id'], p.get('invoiceUrl') or tx.asaas_url
+    tx.status, tx.date, tx.amount = TransactionStatus.REALIZED, _paid_on(p), Decimal(str(p['value']))
+    tx.account_id = tx.account_id or config.account_id  # type:ignore
+    tx.save(update_fields=['asaas_id', 'asaas_url', 'status', 'date', 'amount', 'account', 'updated_at'])
+
+
 def reconcile_apply_service(*, user: User, company_id: int, items: list[dict]) -> int:
     """items: [{payment_id, transaction_id}] the person confirmed. Each charge is read again from Asaas."""
     company = list_companies_service(user=user).get(pk=company_id)
@@ -147,10 +156,7 @@ def reconcile_apply_service(*, user: User, company_id: int, items: list[dict]) -
                 pk=item['transaction_id'], company=company, type=TransactionType.INFLOW, status=TransactionStatus.PLANNED)
             if tx.asaas_id not in ('', p['id']) or Transaction.objects.filter(asaas_id=p['id']).exclude(pk=tx.pk).exists():
                 raise ValidationError(f'Cobrança {p["id"]} já está ligada a outra parcela')
-            tx.asaas_id, tx.asaas_url = p['id'], p.get('invoiceUrl') or tx.asaas_url
-            tx.status, tx.date, tx.amount = TransactionStatus.REALIZED, _paid_on(p), Decimal(str(p['value']))
-            tx.account_id = tx.account_id or config.account_id  # type:ignore
-            tx.save(update_fields=['asaas_id', 'asaas_url', 'status', 'date', 'amount', 'account', 'updated_at'])
+            _settle(tx, p, config)
             contact = tx.contact
             if contact and not contact.document:  # found by name: keep the CPF/CNPJ for next time
                 document = re.sub(r'\D', '', request(config, 'GET', f'/customers/{p["customer"]}').get('cpfCnpj') or '')
@@ -192,3 +198,40 @@ def map_customer_service(*, user: User, company_id: int, asaas_customer_id: str,
         with transaction.atomic(), pghistory.context(user=user.pk, source='asaas_reconcile'):
             contact.save(update_fields=[*changed, 'updated_at'])
     return contact
+
+
+# Automatic: the Asaas webhook of a charge made outside the system
+
+AUTO_DAYS = 15  # the installment must be due this close to the charge's due date
+
+
+def auto_settle(p: dict) -> Transaction | None:
+    """Settles the installment of a paid charge unknown to the system only when it can't be wrong: the customer
+    found by CPF/CNPJ (in the Asaas account the charge belongs to), exactly one planned installment of theirs with
+    the same amount due within AUTO_DAYS of the charge, and no installment settled by hand for this payment already.
+    Anything else stays for the manual reconciliation. No NF is issued (like the manual one)."""
+    for config in AsaasConfig.objects.exclude(api_key='').select_related('company'):
+        try:  # the customer exists in one account only: that one is the company
+            customer = request(config, 'GET', f'/customers/{p["customer"]}')
+        except ValidationError:
+            continue
+        document = re.sub(r'\D', '', customer.get('cpfCnpj') or '')
+        contact = Contact.objects.filter(document=document).first() if document else None
+        if contact is None:
+            return None
+        value, due, paid_on = Decimal(str(p['value'])), dt.date.fromisoformat(p['dueDate']), _paid_on(p)
+        mine = Transaction.objects.filter(company=config.company, contact=contact, type=TransactionType.INFLOW)
+        if mine.filter(status=TransactionStatus.REALIZED, asaas_id='', amount=value,
+                       date__range=(paid_on - dt.timedelta(days=10), paid_on + dt.timedelta(days=10))).exists():
+            return None  # settled by hand already
+        options = list(mine.filter(status=TransactionStatus.PLANNED, asaas_id='', amount=value,
+                                   date__range=(due - dt.timedelta(days=AUTO_DAYS), due + dt.timedelta(days=AUTO_DAYS)))
+                       .exclude(LEGAL_SUSPENDED))
+        if len(options) != 1:
+            return None
+        with transaction.atomic(), pghistory.context(source='asaas_auto_reconcile'):
+            _settle(options[0], p, config)
+            from apps.dunning.services import sync_cards_service
+            transaction.on_commit(sync_cards_service)
+        return options[0]
+    return None

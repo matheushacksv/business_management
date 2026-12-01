@@ -251,3 +251,20 @@ class AsaasReconcileTests(TestCase):
             r = self.client.post(f'/api/integrations/asaas/{self.company.pk}/map-customer', content_type='application/json',
                                  data={'asaas_customer_id': 'cus_7', 'contact_id': self.contact.pk}, headers=auth)
             self.assertEqual(r.status_code, 400)  # the document belongs to another customer now
+
+    def test_webhook_of_outside_charge_settles_only_a_certain_match(self):
+        self.contact.document = '12345678000190'
+        self.contact.save()
+        inst = self.tx(date(2026, 11, 27), '1454.78')
+        self.tx(date(2026, 12, 27), '1454.78')  # next month, same amount: too far from the due date
+        fake = lambda config, method, path, body=None, **q: {'name': 'New Marketing', 'cpfCnpj': '12345678000190'}  # noqa: E731
+        hook = lambda pid, value: self.client.post(  # noqa: E731
+            '/api/webhooks/asaas', content_type='application/json', headers={'asaas-access-token': 'tok'},
+            data={'event': 'PAYMENT_RECEIVED', 'payment': {'id': pid, 'customer': 'cus_1', 'value': value,
+                                                           'dueDate': '2026-11-27', 'paymentDate': '2026-11-30'}}).json()
+        with patch('apps.integrations.asaas_reconcile.request', fake):
+            self.assertEqual(hook('pay_x', 999)['status'], 'ignored')  # no installment with that amount
+            self.assertEqual(hook('pay_n', 1454.78)['status'], 'processed')
+        inst.refresh_from_db()
+        self.assertEqual((inst.status, inst.date, inst.asaas_id), ('realized', date(2026, 11, 30), 'pay_n'))
+        self.assertEqual(Transaction.objects.filter(status='planned').count(), 1)  # December untouched
