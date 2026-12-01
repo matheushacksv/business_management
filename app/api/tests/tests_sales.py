@@ -137,6 +137,15 @@ class SaleCrudTests(SalesBase):
         self.req('patch', f'/api/sale/{sale_id}', {'scheduler_id': luciana.pk, 'salesperson_id': None})
         self.assertEqual(got(), [('Luciana', 'scheduling', None, D('300.00'))])
 
+        # owner added by hand at 0%: allowed, and owes nothing so it stays out of the commissions to pay
+        r = self.req('post', f'/api/sale/{sale_id}/commissions', {'salesperson_id': owner.pk, 'kind': 'seller', 'percent': '0'})
+        self.assertEqual(r.status_code, 201, r.content)
+        zero = r.json()['id']
+        self.assertEqual(self.req('patch', f'/api/commission/{zero}', {'percent': '0'}).status_code, 200)
+        listed = [c.pk for c in services.list_commissions_service(user=self.admin, status='planned')]
+        self.assertNotIn(zero, listed)
+        self.assertTrue(listed)
+
     def test_create_validation(self):
         cases = {
             'zero amount': (self.body(amount='0'), 422),

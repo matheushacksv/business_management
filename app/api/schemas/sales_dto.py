@@ -186,16 +186,16 @@ class SalesReportOut(Schema):
 class CreateCommission(Schema):
     salesperson_id: int
     kind: CommissionKind
-    percent: Decimal | None = Field(None, gt=0, le=100, max_digits=5, decimal_places=2)
-    fixed_amount: Decimal | None = Field(None, gt=0, max_digits=14, decimal_places=2)
+    percent: Decimal | None = Field(None, ge=0, le=100, max_digits=5, decimal_places=2)
+    fixed_amount: Decimal | None = Field(None, ge=0, max_digits=14, decimal_places=2)
     description: str = ''
 
 
 class PatchCommission(Schema):
     salesperson_id: int | None = None
     kind: CommissionKind | None = None
-    percent: Decimal | None = Field(None, gt=0, le=100, max_digits=5, decimal_places=2)
-    fixed_amount: Decimal | None = Field(None, gt=0, max_digits=14, decimal_places=2)
+    percent: Decimal | None = Field(None, ge=0, le=100, max_digits=5, decimal_places=2)
+    fixed_amount: Decimal | None = Field(None, ge=0, max_digits=14, decimal_places=2)
     description: str | None = None
 
     @model_validator(mode='after')

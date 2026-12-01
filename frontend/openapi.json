@@ -18456,8 +18456,8 @@
      "percent": {
       "anyOf": [
        {
-        "exclusiveMinimum": 0.0,
         "maximum": 100.0,
+        "minimum": 0.0,
         "type": "number"
        },
        {
@@ -18472,7 +18472,7 @@
      "fixed_amount": {
       "anyOf": [
        {
-        "exclusiveMinimum": 0.0,
+        "minimum": 0.0,
         "type": "number"
        },
        {
@@ -19093,8 +19093,8 @@
      "percent": {
       "anyOf": [
        {
-        "exclusiveMinimum": 0.0,
         "maximum": 100.0,
+        "minimum": 0.0,
         "type": "number"
        },
        {
@@ -19109,7 +19109,7 @@
      "fixed_amount": {
       "anyOf": [
        {
-        "exclusiveMinimum": 0.0,
+        "minimum": 0.0,
         "type": "number"
        },
        {

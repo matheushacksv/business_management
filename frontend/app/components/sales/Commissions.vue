@@ -32,7 +32,7 @@ const form = reactive({ kind: 'seller' as Kind, salesperson_id: undefined as num
 watch(() => form.kind, k => { form.value = isPercent(k) ? 10 : 0 })
 const saving = ref(false)
 async function add() {
-  if (!form.salesperson_id || !form.value) return
+  if (!form.salesperson_id || form.value == null) return
   saving.value = true
   try {
     await unwrap(api.POST('/api/sale/{sale_id}/commissions', {
@@ -63,7 +63,7 @@ async function remove(c: Commission) {
 }
 
 async function setValue(c: Commission, value: number | null) {
-  if (!value) return
+  if (value == null) return  // 0 is valid: an owner (Henrique) on the sale earns nothing
   try {
     await unwrap(api.PATCH('/api/commission/{commission_id}', {
       params: { path: { commission_id: c.id } },
@@ -77,12 +77,13 @@ async function setValue(c: Commission, value: number | null) {
 
 // Split one total equally among the unpaid lines of the same kind (cents go to the last one)
 const split = reactive({ open: false, kind: '' as string, total: 10 })
-const splitLines = computed(() => items.value.filter(c => c.kind === split.kind && !c.payment_id))
+const value = (c: Commission) => Number(isPercent(c.kind) ? c.percent : c.fixed_amount)
+const splitLines = computed(() => items.value.filter(c => c.kind === split.kind && !c.payment_id && value(c) > 0))  // zeroed (owner) stays at 0
 // ponytail: only % kinds split equally; fixed kinds (CRM 500 + 250) are typed per person
 const kindsToSplit = computed(() => PERCENT_COMMISSION_KINDS
-  .filter(k => items.value.filter(c => c.kind === k && !c.payment_id).length > 1))
+  .filter(k => items.value.filter(c => c.kind === k && !c.payment_id && value(c) > 0).length > 1))
 function openSplit(kind: string) {
-  const lines = items.value.filter(c => c.kind === kind && !c.payment_id)
+  const lines = items.value.filter(c => c.kind === kind && !c.payment_id && value(c) > 0)
   split.kind = kind
   split.total = lines.reduce((s, c) => s + Number(isPercent(kind) ? c.percent : c.fixed_amount), 0)
   split.open = true
@@ -162,7 +163,7 @@ async function applySplit() {
         </UFormField>
       </div>
       <UButton label="Adicionar" icon="i-lucide-plus" class="mt-4" :loading="saving"
-               :disabled="!form.salesperson_id || !form.value" @click="add" />
+               :disabled="!form.salesperson_id || form.value == null" @click="add" />
     </SPanel>
 
     <UModal v-model:open="split.open" :title="`Dividir ${LABELS.commissionKind[split.kind] ?? ''} entre ${splitLines.length}`">

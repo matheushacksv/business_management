@@ -412,8 +412,10 @@ def sales_month_for(due_month: dt.date) -> tuple[dt.date, dt.date]:
 
 
 def list_commissions_service(*, user: User, month: dt.date | None = None, salesperson_id=None, company_id=None, status=None):
-    # Canceled sale: its unpaid commissions disappear; paid ones stay on record
-    qs = _commissions_for(user).exclude(sale__status=SaleStatus.CANCELED, payment__isnull=True)
+    # Canceled sale: its unpaid commissions disappear; paid ones stay on record. Zeroed ones (an owner on the sale,
+    # e.g. Henrique) owe nothing: out of the list, so a batch payment never hits "Nothing to pay"
+    qs = (_commissions_for(user).exclude(sale__status=SaleStatus.CANCELED, payment__isnull=True)
+          .exclude(payment__isnull=True, percent=0).exclude(payment__isnull=True, fixed_amount=0))
     if status == 'planned':  # waiting for the customer's first payment: no due month yet
         qs, month, status = qs.filter(first_payment__isnull=True, payment__isnull=True), None, None
     else:
