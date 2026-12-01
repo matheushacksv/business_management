@@ -100,6 +100,33 @@ class AsaasTests(TestCase):
         self.assertEqual(rows[0]['asaas_url'], '')
         self.assertIn('Cliente sem', rows[0]['asaas_error'])
 
+    @patch('django.utils.timezone.localdate', lambda *a: date(2026, 12, 15))
+    def test_dunning_links_charge_made_on_asaas_and_moves_its_due_date(self):
+        from apps.dunning.models import Config
+        Config.objects.update(start_date=None)
+        self.configure()
+        outside = [{'id': 'pay_out1', 'status': 'OVERDUE', 'dueDate': '2026-11-25', 'value': 1000.0, 'externalReference': None,
+                    'invoiceUrl': 'https://www.asaas.com/i/out1'},
+                   {'id': 'pay_out2', 'status': 'OVERDUE', 'dueDate': '2026-12-10', 'value': 1000.0, 'externalReference': None,
+                    'invoiceUrl': 'https://www.asaas.com/i/out2'}]
+        fake = self.fake
+
+        def request(config, method, path, body=None, **query):
+            if method == 'GET' and query.get('customer'):
+                return {'data': outside}
+            if method == 'POST' and path.startswith('/payments/pay_out'):
+                fake.calls.append((method, path, body, query))
+                return next(p for p in outside if path.endswith(p['id']))
+            return fake(config, method, path, body, **query)
+        with patch('apps.integrations.asaas.request', request):
+            card = self.client.get('/api/dunning/card?outcome=open', headers=self.auth()).json()[0]['id']
+            rows = self.client.get(f'/api/dunning/card/{card}/installments', headers=self.auth()).json()
+        self.assertEqual([r['asaas_url'] for r in rows], ['https://www.asaas.com/i/out1', 'https://www.asaas.com/i/out2'])
+        self.assertEqual(self.fake.made('POST', '/payments'), [])  # no second charge
+        moved = [c for c in self.fake.calls if c[1].startswith('/payments/pay_out')]
+        self.assertEqual([c[2]['dueDate'] for c in moved], ['2026-12-15'] * 2)
+        self.assertTrue(all(c[2]['externalReference'].startswith('tx-') for c in moved))
+
     def test_key_of_another_account_is_rejected(self):
         self.fake.cnpj = '11111111000111'
         self.assertEqual(self.configure().status_code, 400)

@@ -109,6 +109,7 @@ DATABASES = {
         'HOST': config('POSTGRES_HOST'),
         'PORT': config('POSTGRES_PORT'),
         'CONN_MAX_AGE': 60,
+        'TEST': {'NAME': config('TEST_DB_NAME', default=None)},  # separate test DBs for parallel runs
     }
 }
 

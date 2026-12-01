@@ -143,7 +143,7 @@ def _charge(config: AsaasConfig, customer: str, tx: Transaction, sale: Sale | No
     ref = f'tx-{tx.pk}'
     product = sale.product.name if sale and sale.product else 'Prestação de serviços'  # type:ignore
     found = request(config, 'GET', '/payments', externalReference=ref)['data']
-    payment = found[0] if found else request(config, 'POST', '/payments', {
+    payment = found[0] if found else _outside_charge(config, customer, tx, ref, due) or request(config, 'POST', '/payments', {
         'customer': customer, 'billingType': 'BOLETO', 'value': float(tx.amount),
         'dueDate': due.isoformat(), 'description': f'{product} – {_label(tx)}'[:500],
         'externalReference': ref,
@@ -153,6 +153,25 @@ def _charge(config: AsaasConfig, customer: str, tx: Transaction, sale: Sale | No
     tx.asaas_id, tx.asaas_url = payment['id'], payment.get('invoiceUrl') or ''
     Transaction.objects.filter(pk=tx.pk).update(asaas_id=tx.asaas_id, asaas_url=tx.asaas_url)
     return tx.asaas_url
+
+
+def _outside_charge(config: AsaasConfig, customer: str, tx: Transaction, ref: str, due: dt.date) -> dict | None:
+    """Open charge of this installment made straight on Asaas (an installment plan there, no externalReference):
+    same customer and value, due within 10 days of the installment, not linked to another one, the nearest single
+    match. It gets linked (externalReference) and, when overdue, moved to `due`, instead of a second charge."""
+    linked = set(Transaction.objects.exclude(asaas_id='').values_list('asaas_id', flat=True))
+    near = sorted((abs((dt.date.fromisoformat(p['dueDate']) - tx.date).days), p['id'], p)
+                  for p in request(config, 'GET', '/payments', customer=customer, limit=100)['data']
+                  if p.get('status') in {'PENDING', 'OVERDUE'} and not p.get('externalReference') and p['id'] not in linked
+                  and Decimal(str(p['value'])) == tx.amount)
+    near = [n for n in near if n[0] <= 10]
+    if not near or (len(near) > 1 and near[0][0] == near[1][0]):  # none, or two equally close: create a new one
+        return None
+    payment = near[0][2]
+    body = {'externalReference': ref}
+    if payment['status'] == 'OVERDUE':
+        body['dueDate'] = max(due, timezone.localdate()).isoformat()
+    return {**payment, **request(config, 'POST', f'/payments/{payment["id"]}', body)}
 
 
 def ensure_charge(tx: Transaction, due: dt.date) -> str:
