@@ -9701,6 +9701,53 @@
     ]
    }
   },
+  "/api/dunning/card/{card_id}/flex": {
+   "post": {
+    "operationId": "api_endpoints_dunning_flex_card_endpoint",
+    "summary": "Flex Card Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "card_id",
+      "schema": {
+       "title": "Card Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CardOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Dunning"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FlexIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/dunning/card/{card_id}/installments": {
    "get": {
     "operationId": "api_endpoints_dunning_card_installments_endpoint",
@@ -21187,6 +21234,34 @@
      "first_due"
     ],
     "title": "RenegotiateIn",
+    "type": "object"
+   },
+   "FlexIn": {
+    "properties": {
+     "due": {
+      "format": "date",
+      "title": "Due",
+      "type": "string"
+     },
+     "transaction_ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Transaction Ids"
+     }
+    },
+    "required": [
+     "due"
+    ],
+    "title": "FlexIn",
     "type": "object"
    },
    "InstallmentOut": {

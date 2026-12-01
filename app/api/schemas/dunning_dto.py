@@ -227,6 +227,11 @@ class RenegotiateIn(Schema):
     close_contract: bool = False  # cancellation settled by agreement: the sale becomes canceled
 
 
+class FlexIn(Schema):
+    due: dt.date  # new deadline of the charges (the installments keep their due dates)
+    transaction_ids: list[int] | None = None  # default: every late installment of the card
+
+
 class TimelineItemOut(Schema):
     at: dt.datetime
     kind: Literal['activity', 'scheduled', 'interaction', 'call', 'legal']
