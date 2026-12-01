@@ -324,7 +324,7 @@ watch(() => props.cardId, () => { leftTab.value = 'activities' })
                       :color="card.outcome === 'legal' ? 'warning' : card.outcome === 'renegotiated' ? 'info' : 'success'" variant="subtle" />
               <UButton v-if="isOpen && canChange && installments.length" label="Flexibilizar" icon="i-lucide-calendar-clock" size="sm"
                        color="neutral" variant="soft" @click="openFlex" />
-              <UDropdownMenu v-else-if="canChange" :items="resolveItems" :content="{ align: 'end' }">
+              <UDropdownMenu v-if="isOpen && canChange" :items="resolveItems" :content="{ align: 'end' }">
                 <UButton label="Resolver" icon="i-lucide-circle-check" trailing-icon="i-lucide-chevron-down" size="sm" color="success" variant="soft" />
               </UDropdownMenu>
               <UButton v-if="isOpen && auth.can('dunning', 'delete')" icon="i-lucide-trash-2" size="sm" color="error"
