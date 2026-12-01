@@ -131,7 +131,7 @@ const width = (v: number, max: number) => `${Math.max((Math.abs(v) / max) * 100,
 </script>
 
 <template>
-  <div class="space-y-2 leading-relaxed">
+  <div class="min-w-0 space-y-2 leading-relaxed">
     <template v-for="(seg, i) in segments" :key="i">
       <!-- eslint-disable-next-line vue/no-v-html -- escaped before formatting: only app links, bold, code and lists -->
       <div v-if="seg.kind === 'text'" class="space-y-2" v-html="seg.html" />
@@ -154,9 +154,9 @@ const width = (v: number, max: number) => `${Math.max((Math.abs(v) / max) * 100,
         </table>
       </div>
 
-      <div v-else-if="seg.kind === 'cards'" class="grid gap-1.5">
+      <div v-else-if="seg.kind === 'cards'" class="grid grid-cols-1 gap-1.5">
         <component :is="appLink(card.link) ? 'a' : 'div'" v-for="(card, j) in seg.cards" :key="j" :href="appLink(card.link)"
-                   class="flex items-center gap-2 rounded-md px-2.5 py-1.5 ring ring-default"
+                   class="flex min-w-0 items-center gap-2 rounded-md px-2.5 py-1.5 ring ring-default"
                    :class="{ 'hover:bg-elevated': appLink(card.link) }">
           <div class="min-w-0 flex-1">
             <p class="truncate font-medium text-highlighted">{{ card.title }}</p>
@@ -170,7 +170,7 @@ const width = (v: number, max: number) => `${Math.max((Math.abs(v) / max) * 100,
         </component>
       </div>
 
-      <div v-else-if="seg.kind === 'chart'" class="space-y-1.5 rounded-md p-2.5 ring ring-default">
+      <div v-else-if="seg.kind === 'chart'" class="min-w-0 space-y-1.5 rounded-md p-2.5 ring ring-default">
         <p v-if="seg.chart.title" class="text-xs font-medium text-highlighted">{{ seg.chart.title }}</p>
         <div v-for="(s, j) in seg.chart.series" :key="j">
           <div class="flex justify-between gap-2 text-xs">
