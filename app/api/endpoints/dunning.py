@@ -10,6 +10,7 @@ from api.schemas.dunning_dto import (
     CardFilters,
     CardOut,
     ConfigIO,
+    FlexIn,
     InstallmentOut,
     LogItemOut,
     NoteIn,
@@ -64,6 +65,12 @@ def update_card_endpoint(request, card_id: int, data: PatchCard):
 @require_permission('dunning', CHANGE)
 def renegotiate_card_endpoint(request, card_id: int, data: RenegotiateIn):
     return services.renegotiate_card_service(user=request.user, card_id=card_id, **data.dict())
+
+
+@router.post('/dunning/card/{card_id}/flex', response=CardOut)
+@require_permission('dunning', CHANGE)
+def flex_card_endpoint(request, card_id: int, data: FlexIn):
+    return services.flex_card_service(user=request.user, card_id=card_id, **data.dict())
 
 
 @router.delete('/dunning/card/{card_id}', response={204: None})

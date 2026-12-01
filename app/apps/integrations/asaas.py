@@ -223,6 +223,15 @@ def sync_charge(tx: Transaction, deleted: bool = False) -> None:
         request(config, 'POST', f'/payments/{tx.asaas_id}', {'dueDate': due.isoformat(), 'value': float(tx.amount)})
 
 
+def move_charge(tx: Transaction, due: dt.date) -> str:
+    """Late installment given more time: only its charge (created when missing) moves to `due`; the installment
+    keeps its real due date. Company without Asaas: ''."""
+    url = ensure_charge(tx, due)
+    if tx.asaas_id:
+        request(_config(tx.company_id), 'POST', f'/payments/{tx.asaas_id}', {'dueDate': due.isoformat()})  # type:ignore
+    return url
+
+
 # Webhook
 
 def authenticate(token: str | None) -> bool:

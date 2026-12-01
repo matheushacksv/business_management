@@ -84,11 +84,12 @@ async function submit(event?: Event) {
   const amount = state.amount.toFixed(2)
   try {
     if (isEdit.value) {
-      await unwrap(api.PATCH('/api/transaction/{transaction_id}', {
+      const saved = await unwrap(api.PATCH('/api/transaction/{transaction_id}', {
         params: { path: { transaction_id: t!.id! } },
         body: { ...common, date: state.date, amount },
       }))
-      notifySuccess('Lançamento atualizado')
+      // late installment of an open dunning card: it keeps its due date, the new date goes to the Asaas charge
+      notifySuccess(saved.date !== state.date ? 'Vencimento flexibilizado: card mantido na cobrança' : 'Lançamento atualizado')
       emit('saved', t!.id!)
     } else if (mode.value === 'single') {
       const created = await unwrap(api.POST('/api/transaction', {

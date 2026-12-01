@@ -1934,6 +1934,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dunning/card/{card_id}/flex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Flex Card Endpoint */
+        post: operations["api_endpoints_dunning_flex_card_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dunning/card/{card_id}/installments": {
         parameters: {
             query?: never;
@@ -5646,6 +5663,16 @@ export interface components {
              * @default false
              */
             close_contract: boolean;
+        };
+        /** FlexIn */
+        FlexIn: {
+            /**
+             * Due
+             * Format: date
+             */
+            due: string;
+            /** Transaction Ids */
+            transaction_ids?: number[] | null;
         };
         /** InstallmentOut */
         InstallmentOut: {
@@ -10368,6 +10395,32 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RenegotiateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_dunning_flex_card_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FlexIn"];
             };
         };
         responses: {

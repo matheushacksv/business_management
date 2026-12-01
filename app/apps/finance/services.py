@@ -411,11 +411,16 @@ def update_transaction_service(*, user: User, transaction_id: int, **fields) -> 
         if field in fields:
             fields[field] = fields[field].strip()
     was_planned = tx.status == TransactionStatus.PLANNED
+    card = _flex_card(tx, fields.get('date'), fields)
+    flex_due = fields.pop('date') if card else None
     for field, value in fields.items():
         setattr(tx, field, value)
     if was_planned and tx.asaas_id and {'date', 'amount'} & set(fields):
         from apps.integrations.asaas import sync_charge
         sync_charge(tx)
+    if card:  # after sync_charge: the charge ends up due on the flexed date
+        from apps.dunning.services import flex
+        flex(user, card, [tx], flex_due)  # type:ignore
     if was_planned and tx.status == TransactionStatus.REALIZED:
         from apps.integrations.asaas import receive_in_cash
         receive_in_cash(tx)  # before saving: an Asaas failure keeps both sides as they were
@@ -430,6 +435,16 @@ def update_transaction_service(*, user: User, transaction_id: int, **fields) -> 
         bling.issue_on_realized([tx.pk])
         transaction.on_commit(sync_cards_service)  # paid: the dunning card closes now, not on the next board load
     return tx
+
+
+def _flex_card(tx: Transaction, due: dt.date | None, fields: dict):
+    """Late installment of an open dunning card pushed to today or later: it keeps its due date (the card stays
+    open, cadence and all) and the date goes to its Asaas charge instead (dunning flex). Returns that card."""
+    if (tx.status != TransactionStatus.PLANNED or due is None or due == tx.date or due < timezone.localdate()
+            or fields.get('status', tx.status) != TransactionStatus.PLANNED or fields.get('contact_id', tx.contact_id) != tx.contact_id):  # type:ignore
+        return None
+    from apps.dunning.services import flex_card_of
+    return flex_card_of(tx)
 
 
 def split_transaction_service(*, user: User, transaction_id: int, amount: Decimal, date: dt.date, paid: bool,
@@ -509,12 +524,25 @@ def bulk_update_transactions_service(*, user: User, ids: list[int], shift_days: 
             raise ValidationError('Only inflows of the sale company can be linked to it')
     now = timezone.now()
     realized = [t.pk for t in txs if t.status == TransactionStatus.PLANNED] if fields.get('status') == TransactionStatus.REALIZED else []
+    flexes: dict[tuple, list[Transaction]] = {}  # (card, due): late installments of open dunning cards keep their date
+    if fields.get('date') or shift_days:
+        for t in txs:
+            due = fields.get('date') or t.date + dt.timedelta(days=shift_days or 0)
+            card = _flex_card(t, due, fields)
+            if card:
+                flexes.setdefault((card, due), []).append(t)
+    kept = {t.pk: t.date for group in flexes.values() for t in group}
     for t in txs:
         for field, value in fields.items():
             setattr(t, field, value)
         if shift_days:
             t.date += dt.timedelta(days=shift_days)
+        t.date = kept.get(t.pk, t.date)
         t.updated_at = now
+    if flexes:
+        from apps.dunning.services import flex
+        for (card, due), group in flexes.items():
+            flex(user, card, group, due)
     update_fields = [*fields, *extra, 'updated_at', *(['date'] if shift_days else [])]
     if realized:
         from apps.integrations.asaas import receive_in_cash

@@ -552,6 +552,40 @@ def add_note_service(*, user: User, card_id: int, text: str, kind: str = Interac
     return note
 
 
+def flex_card_service(*, user: User, card_id: int, due: dt.date, transaction_ids: list[int] | None = None) -> Card:
+    """More time for a late customer: the installments keep their due dates (still late: the card stays as it is),
+    only the Asaas charges move to `due`; a "Verificar pagamento" activity is set for that day. Default: every late
+    installment of the card."""
+    card = get_card_service(user=user, card_id=card_id)
+    if card.closed_at:
+        raise ValidationError('Este card já está fechado')
+    late = _overdue_of(card, timezone.localdate()).select_related('contact', 'sale__product', 'series').order_by('date', 'id')
+    txs = list(late.filter(pk__in=transaction_ids) if transaction_ids else late)
+    if not txs or (transaction_ids and len(txs) != len(set(transaction_ids))):
+        raise ValidationError('Selecione parcelas em atraso deste card')
+    flex(user, card, txs, due)
+    return get_card_service(user=user, card_id=card_id)
+
+
+def flex(user: User, card: Card, txs: list[Transaction], due: dt.date) -> None:
+    from apps.integrations.asaas import move_charge
+
+    if due < timezone.localdate():
+        raise ValidationError('A nova data não pode ser anterior a hoje')
+    for tx in txs:  # ponytail: one Asaas call per installment, saved one by one like create_charges_service
+        move_charge(tx, due)
+    with transaction.atomic(), pghistory.context(user=user.pk):
+        Activity.objects.create(card=card, kind=ActivityKind.TASK, title='Verificar pagamento', due_date=due)
+        CardNote.objects.create(card=card, author=user, text=f'Vencimento flexibilizado para {due:%d/%m/%Y}: ' + '; '.join(
+            f"{t.reference or 'parcela'} de {_brl(t.amount)} (venc. {t.date:%d/%m/%Y})" for t in txs))
+
+
+def flex_card_of(tx: Transaction) -> Card | None:
+    """Open card collecting this late installment: pushing its due date to today or later is a flex there."""
+    card = Card.objects.filter(company_id=tx.company_id, contact_id=tx.contact_id, closed_at__isnull=True).first()  # type:ignore
+    return card if card and _overdue_of(card, timezone.localdate()).filter(pk=tx.pk).exists() else None
+
+
 def renegotiate_card_service(*, user: User, card_id: int, total: Decimal, count: int, first_due: dt.date,
                              down_payment: Decimal | None = None, down_payment_date: dt.date | None = None,
                              close_contract: bool = False) -> Card:

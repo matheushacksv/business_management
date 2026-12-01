@@ -155,6 +155,29 @@ async function confirmSplit() {
   }
 }
 
+// Flex: more time for the customer; only the Asaas charges move (the installments stay late, the card stays)
+const flex = reactive({ open: false, saving: false, due: '', ids: [] as number[] })
+function openFlex() {
+  Object.assign(flex, { open: true, due: new Date().toLocaleDateString('sv-SE'), ids: installments.value.map(i => i.id) })
+}
+const toggleFlex = (id: number, on: boolean | 'indeterminate') => { flex.ids = on === true ? [...flex.ids, id] : flex.ids.filter(x => x !== id) }
+async function confirmFlex() {
+  flex.saving = true
+  try {
+    card.value = await unwrap(api.POST('/api/dunning/card/{card_id}/flex', {
+      params: { path: { card_id: props.cardId! } }, body: { due: flex.due, transaction_ids: flex.ids },
+    }))
+    flex.open = false
+    notifySuccess(`Vencimento flexibilizado para ${formatDate(flex.due)}`)
+    emit('changed')
+    await load()
+  } catch (e) {
+    notifyError(e)
+  } finally {
+    flex.saving = false
+  }
+}
+
 // Resolved = paid: late installments are settled on the payment date (shows them first)
 // Amount really paid per installment (fine/interest): starts with the installment amount, changes it when different
 const resolving = reactive({ open: false, date: '', saving: false, amounts: {} as Record<number, number | undefined> })
@@ -299,6 +322,8 @@ watch(() => props.cardId, () => { leftTab.value = 'activities' })
             <div class="ms-auto flex flex-wrap items-center gap-2">
               <UBadge v-if="!isOpen" :label="`${DUNNING_LABELS.outcome[card.outcome]} · ${formatDate(card.closed_at)}`"
                       :color="card.outcome === 'legal' ? 'warning' : card.outcome === 'renegotiated' ? 'info' : 'success'" variant="subtle" />
+              <UButton v-if="isOpen && canChange && installments.length" label="Flexibilizar" icon="i-lucide-calendar-clock" size="sm"
+                       color="neutral" variant="soft" @click="openFlex" />
               <UDropdownMenu v-else-if="canChange" :items="resolveItems" :content="{ align: 'end' }">
                 <UButton label="Resolver" icon="i-lucide-circle-check" trailing-icon="i-lucide-chevron-down" size="sm" color="success" variant="soft" />
               </UDropdownMenu>
@@ -463,6 +488,27 @@ watch(() => props.cardId, () => { leftTab.value = 'activities' })
       <div class="flex w-full justify-end gap-2">
         <UButton label="Cancelar" color="neutral" variant="ghost" @click="resolving.open = false" />
         <UButton label="Dar baixa e resolver" color="success" :loading="resolving.saving" :disabled="!resolving.date || installments.some(i => !resolving.amounts[i.id])" @click="confirmResolve" />
+      </div>
+    </template>
+  </UModal>
+  <UModal v-model:open="flex.open" title="Flexibilizar vencimento">
+    <template #body>
+      <ul class="mb-4 divide-y divide-muted rounded-lg ring ring-default text-sm">
+        <li v-for="i in installments" :key="i.id" class="flex items-center gap-2 px-3 py-1.5">
+          <UCheckbox :model-value="flex.ids.includes(i.id)" :aria-label="`Parcela de ${formatDate(i.date)}`"
+                     @update:model-value="v => toggleFlex(i.id, v)" />
+          <span class="min-w-0 flex-1">{{ formatDate(i.date) }} <span class="text-dimmed">{{ i.reference }}</span></span>
+          <span class="tabular">{{ formatMoney(i.amount) }}</span>
+        </li>
+      </ul>
+      <UFormField label="Nova data" required>
+        <UInput v-model="flex.due" type="date" :min="new Date().toLocaleDateString('sv-SE')" class="w-full" />
+      </UFormField>
+    </template>
+    <template #footer>
+      <div class="flex w-full justify-end gap-2">
+        <UButton label="Cancelar" color="neutral" variant="ghost" @click="flex.open = false" />
+        <UButton label="Flexibilizar" :loading="flex.saving" :disabled="!flex.due || !flex.ids.length" @click="confirmFlex" />
       </div>
     </template>
   </UModal>
