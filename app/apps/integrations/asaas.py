@@ -296,11 +296,18 @@ def _paid(p: dict) -> tuple[str, str]:
 
 
 def _updated(p: dict) -> tuple[str, str]:
-    """Due date / value changed on Asaas: same on the open receivable."""
+    """Due date / value changed on Asaas: same on the open receivable. A late installment keeps its real due date:
+    there Asaas's due date is only the payment link's deadline (moved to today by sync_charge / _outside_charge),
+    and copying it would take the installment out of the dunning."""
     tx = Transaction.objects.filter(asaas_id=p['id'], status=TransactionStatus.PLANNED).first()
     if tx is None:
         return EventStatus.IGNORED, 'Cobrança fora do sistema ou já baixada'
     date, amount = dt.date.fromisoformat(p['dueDate']), Decimal(str(p['value']))
+    today = timezone.localdate()
+    if tx.date < today <= date:
+        date = tx.date
+        if tx.amount == amount:
+            return EventStatus.IGNORED, 'Prazo da cobrança adiado; vencimento original mantido'
     if (tx.date, tx.amount) == (date, amount):
         return EventStatus.IGNORED, 'Sem mudança'
     tx.date, tx.amount = date, amount
