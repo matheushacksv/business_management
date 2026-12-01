@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Admin assistant (phase 1: answers, links and lookups; changes nothing). A column beside the page, so the user keeps
-// working with it open (and it survives navigation: it lives in the layout); "expand" turns it into full screen.
+// Admin assistant (phase 1: answers, links and lookups; changes nothing). A floating window over the page corner: the
+// page keeps its width and stays usable, the chat survives navigation (it lives in the layout) and closing (v-show);
+// "expand" turns it into full screen.
 const { api, unwrap, notifyError } = useApi()
 const route = useRoute()
 
@@ -67,8 +68,9 @@ function onClick(e: MouseEvent) {  // app links navigate inside the app (and the
 </script>
 
 <template>
-  <aside v-if="open" class="flex h-full flex-col bg-default"
-         :class="expanded ? 'fixed inset-0 z-50' : 'w-[26rem] shrink-0 border-l border-default max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:w-full'">
+  <aside v-show="open" class="fixed z-50 flex flex-col overflow-hidden bg-default shadow-2xl ring ring-default"
+         :class="expanded ? 'inset-0 sm:inset-4 sm:rounded-xl'
+           : 'inset-0 sm:inset-auto sm:right-4 sm:bottom-4 sm:h-[min(42rem,calc(100dvh-2rem))] sm:w-[26rem] sm:rounded-xl'">
     <header class="flex h-(--ui-header-height) shrink-0 items-center gap-2 border-b border-default px-4">
       <span class="grid size-7 place-items-center rounded-full bg-primary/10 text-primary">
         <UIcon name="i-lucide-sparkles" class="size-4" />
@@ -78,7 +80,7 @@ function onClick(e: MouseEvent) {  // app links navigate inside the app (and the
         <UButton v-if="messages.length" icon="i-lucide-square-pen" color="neutral" variant="ghost" size="sm" aria-label="Nova conversa"
                  title="Nova conversa" @click="reset" />
         <UButton :icon="expanded ? 'i-lucide-minimize-2' : 'i-lucide-maximize-2'" color="neutral" variant="ghost" size="sm"
-                 class="max-lg:hidden" :aria-label="expanded ? 'Recolher' : 'Tela cheia'" :title="expanded ? 'Recolher' : 'Tela cheia'"
+                 class="max-sm:hidden" :aria-label="expanded ? 'Recolher' : 'Tela cheia'" :title="expanded ? 'Recolher' : 'Tela cheia'"
                  @click="expanded = !expanded" />
         <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="sm" aria-label="Fechar" @click="open = false" />
       </div>
