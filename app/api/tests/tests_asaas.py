@@ -127,6 +127,29 @@ class AsaasTests(TestCase):
         self.assertEqual([c[2]['dueDate'] for c in moved], ['2026-12-15'] * 2)
         self.assertTrue(all(c[2]['externalReference'].startswith('tx-') for c in moved))
 
+    @patch('django.utils.timezone.localdate', lambda *a: date(2026, 12, 15))
+    def test_late_installment_keeps_its_due_date_when_asaas_moves_the_charge(self):
+        from apps.dunning.models import Config
+        Config.objects.update(start_date=None)
+        self.configure()
+        self.client.post(f'/api/sale/{self.sale.pk}/asaas-charges', headers=self.auth())
+        down, late, future = Transaction.objects.filter(sale=self.sale).order_by('date')
+        card = self.client.get('/api/dunning/card?outcome=open', headers=self.auth()).json()[0]['id']
+        # echo of the link deadline moved to today: the real due date stays, so does the dunning
+        r = self.hook({'event': 'PAYMENT_UPDATED', 'payment': {'id': down.asaas_id, 'dueDate': '2026-12-15', 'value': 1000}})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(WebhookEvent.objects.latest('id').status, 'ignored')
+        self.hook({'event': 'PAYMENT_UPDATED', 'payment': {'id': late.asaas_id, 'dueDate': '2026-12-18', 'value': 1100}})
+        down.refresh_from_db(), late.refresh_from_db()
+        self.assertEqual((down.date, late.date, late.amount), (date(2026, 11, 25), date(2026, 12, 10), Decimal('1100')))
+        rows = self.client.get(f'/api/dunning/card/{card}/installments', headers=self.auth()).json()
+        self.assertEqual([r['date'] for r in rows], ['2026-11-25', '2026-12-10'])
+        self.assertEqual(self.client.get('/api/dunning/card?outcome=open', headers=self.auth()).json()[0]['id'], card)
+        # not late: rescheduled on Asaas, rescheduled here
+        self.hook({'event': 'PAYMENT_UPDATED', 'payment': {'id': future.asaas_id, 'dueDate': '2027-01-20', 'value': 1000}})
+        future.refresh_from_db()
+        self.assertEqual(future.date, date(2027, 1, 20))
+
     def test_key_of_another_account_is_rejected(self):
         self.fake.cnpj = '11111111000111'
         self.assertEqual(self.configure().status_code, 400)
