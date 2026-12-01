@@ -127,6 +127,7 @@ class TransactionSeries(models.Model):
     total_amount = models.DecimalField(max_digits=14, decimal_places=2)  # sum at creation time
     # Recurring has no end: occurrences keep reaching 12 months ahead until cancelled (ended)
     ended = models.BooleanField(default=False)
+    invoice_kinds = models.JSONField(default=list, blank=True)  # NFs (InvoiceKind) each occurrence requires
     created_by = models.ForeignKey('users.User', on_delete=models.SET_NULL, null=True, related_name='+')
     created_at = models.DateTimeField(auto_now_add=True)
 

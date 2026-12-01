@@ -306,7 +306,7 @@ def _check_refs(*, company_id: int, subgroup_id=None, account_id=None, contact_i
 def create_transaction_service(
     *, user: User, company_id: int, subgroup_id: int, date, amount, type: str,
     status: str = TransactionStatus.PLANNED, account_id: int | None = None,
-    contact_id: int | None = None, reference: str = '', notes: str = '',
+    contact_id: int | None = None, reference: str = '', notes: str = '', invoice_kinds: list[str] | None = None,
 ) -> Transaction:
     from apps.legal.services import agreement_case_for
 
@@ -315,14 +315,21 @@ def create_transaction_service(
     case_id = agreement_case_for(company.pk, contact_id, type)
     try:
         with transaction.atomic(), pghistory.context(user=user.pk):
-            return Transaction.objects.create(
+            tx = Transaction.objects.create(
                 company=company, subgroup_id=subgroup_id, account_id=account_id,
                 contact_id=contact_id, date=date, amount=amount, type=type, status=status,
                 reference=reference.strip(), notes=notes.strip(),
                 collection_case_id=case_id, agreement_installment=case_id is not None,
             )
+            _require_invoices([tx], invoice_kinds)
+            return tx
     except IntegrityError:
         raise ValidationError('Invalid transaction')
+
+
+def _require_invoices(transactions, kinds) -> None:
+    """One pending NF per kind on each new transaction (e.g. every installment of a plan)."""
+    Invoice.objects.bulk_create(Invoice(transaction=t, kind=k) for t in transactions for k in dict.fromkeys(kinds or ()))
 
 
 def parse_amount(text: str) -> Decimal | None:
@@ -350,11 +357,22 @@ STATUS_FILTERS = {
     'legal': LEGAL_SUSPENDED,
 }
 
+# NF situation of the transaction (multi-select, any match): a pending NF, a done one, a done one
+# without its file (same as the /invoices "missing_attachment"), or none required
+_INVOICES = Invoice.objects.filter(transaction=OuterRef('pk'))
+_INVOICE_FILE = Attachment.objects.filter(content_type__app_label='finance', content_type__model='invoice', object_id=OuterRef('pk'))
+INVOICE_FILTERS = {
+    'pending': Exists(_INVOICES.filter(done=False)),
+    'done': Exists(_INVOICES.filter(done=True)),
+    'missing_attachment': Exists(_INVOICES.filter(done=True).exclude(Exists(_INVOICE_FILE))),
+    'none': ~Exists(_INVOICES),
+}
+
 
 def list_transactions_service(
     *, user: User, company_id=None, date_from=None, date_to=None, status=None, type=None,
     group=None, subgroup_id=None, account_id=None, contact_id=None,
-    amount_min=None, amount_max=None, search: str | None = None, ordering: str | None = None,
+    amount_min=None, amount_max=None, search: str | None = None, ordering: str | None = None, invoice=None,
 ):
     _extend_recurring_daily()
     # Every filter is optional; list values become `__in` lookups (multi-select)
@@ -377,6 +395,9 @@ def list_transactions_service(
     if status:
         chosen = status if isinstance(status, (list, tuple, set)) else [status]
         qs = qs.filter(reduce(or_, (STATUS_FILTERS[s] for s in chosen)))
+    if invoice:
+        chosen = invoice if isinstance(invoice, (list, tuple, set)) else [invoice]
+        qs = qs.filter(reduce(or_, (INVOICE_FILTERS[i] for i in chosen)))
     if search:
         qs = qs.filter(
             Q(reference__icontains=search)
@@ -855,7 +876,7 @@ def create_series_service(
     *, user: User, kind: str, first_date: dt.date, count: int | None = None, company_id: int, subgroup_id: int,
     type: str, amount: Decimal | None = None, total_amount: Decimal | None = None,
     status: str = TransactionStatus.PLANNED, account_id: int | None = None,
-    contact_id: int | None = None, reference: str = '', notes: str = '',
+    contact_id: int | None = None, reference: str = '', notes: str = '', invoice_kinds: list[str] | None = None,
 ) -> TransactionSeries:
     if kind == SeriesKind.RECURRING:  # no end: the first 12 months now, the next ones as months go by
         count = RECURRING_MONTHS
@@ -884,8 +905,9 @@ def create_series_service(
     with transaction.atomic(), pghistory.context(user=user.pk):
         series = TransactionSeries.objects.create(
             company=company, kind=kind, count=count, total_amount=sum(amounts), created_by=user,
+            invoice_kinds=list(dict.fromkeys(invoice_kinds or ())),
         )
-        Transaction.objects.bulk_create(
+        transactions = Transaction.objects.bulk_create(
             Transaction(
                 company=company, subgroup_id=subgroup_id, account_id=account_id, contact_id=contact_id,
                 date=add_months(first_date, i), amount=value, type=type, status=status,
@@ -894,6 +916,7 @@ def create_series_service(
             )
             for i, value in enumerate(amounts)
         )
+        _require_invoices(transactions, series.invoice_kinds)
     return series
 
 
@@ -968,7 +991,7 @@ def extend_recurring_series(today: dt.date | None = None) -> int:
             ))
         try:
             with transaction.atomic(), pghistory.context(source='recurring'):
-                Transaction.objects.bulk_create(new)
+                _require_invoices(Transaction.objects.bulk_create(new), series.invoice_kinds)
                 TransactionSeries.objects.filter(pk=series.pk).update(count=index)
         except IntegrityError:  # another request extended it meanwhile
             continue

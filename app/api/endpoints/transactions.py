@@ -27,6 +27,7 @@ from api.schemas.transactions_dto import (
     StatementCommit,
     StatementResultOut,
     TransactionFilters,
+    TransactionListOut,
     TransactionOut,
     TransferOut,
 )
@@ -46,11 +47,11 @@ def create_transaction_endpoint(request, data: CreateTransaction):
     return 201, services.create_transaction_service(user=request.user, **data.dict())
 
 
-@router.get('/transaction', response=list[TransactionOut])
+@router.get('/transaction', response=list[TransactionListOut])
 @paginate(PageNumberPagination, page_size=50)
 @require_permission('transactions', VIEW)
 def list_transactions_endpoint(request, filters: Query[TransactionFilters]):
-    return services.list_transactions_service(user=request.user, **filters.dict())
+    return services.list_transactions_service(user=request.user, **filters.dict()).prefetch_related('invoices')
 
 
 @router.get('/transaction/export')

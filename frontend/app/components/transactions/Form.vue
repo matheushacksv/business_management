@@ -27,7 +27,9 @@ const state = reactive({
   reference: t?.reference ?? '',
   notes: t?.notes ?? '',
   count: 2,
+  invoice_kinds: [] as ('service' | 'product')[],
 })
+const INVOICE_KINDS = [{ label: 'Serviço', value: 'service' }, { label: 'Produto', value: 'product' }]
 
 const accounts = computed(() =>
   (lookups.cache.value.accounts ?? []).filter(a => a.company === state.company_id).map(a => ({ label: a.name, value: a.id! })),
@@ -93,7 +95,7 @@ async function submit(event?: Event) {
       emit('saved', t!.id!)
     } else if (mode.value === 'single') {
       const created = await unwrap(api.POST('/api/transaction', {
-        body: { ...common, company_id: state.company_id, date: state.date, amount },
+        body: { ...common, company_id: state.company_id, date: state.date, amount, invoice_kinds: state.invoice_kinds },
       }))
       notifySuccess('Lançamento criado')
       if (again.value) resetForNext()
@@ -102,7 +104,7 @@ async function submit(event?: Event) {
       await unwrap(api.POST('/api/transaction-series', {
         body: {
           ...common, kind: mode.value as any, count: mode.value === 'installment' ? state.count : null, first_date: state.date,
-          company_id: state.company_id,
+          company_id: state.company_id, invoice_kinds: state.invoice_kinds,
           amount: mode.value === 'recurring' ? amount : null,
           total_amount: mode.value === 'installment' ? amount : null,
         },
@@ -160,8 +162,12 @@ async function submit(event?: Event) {
     <UFormField v-if="mode === 'installment'" label="Forma de pagamento">
       <USelect v-model="state.account_id" :items="accounts" placeholder="Opcional" class="w-full" />
     </UFormField>
-    <UFormField label="Cliente/Fornecedor" :class="mode !== 'installment' ? 'sm:col-span-2' : ''">
+    <UFormField label="Cliente/Fornecedor" :class="isEdit ? 'sm:col-span-2' : ''">
       <AppContactSelect v-model="state.contact_id" :initial-label="t?.contact_name" />
+    </UFormField>
+    <!-- Edits keep NFs in the drawer's own section -->
+    <UFormField v-if="!isEdit" label="Nota fiscal" :class="mode === 'installment' ? 'sm:col-span-2' : ''">
+      <UCheckboxGroup v-model="state.invoice_kinds" :items="INVOICE_KINDS" orientation="horizontal" class="py-1.5" />
     </UFormField>
 
     <UFormField label="Produto / Nº boleto" class="sm:col-span-2">

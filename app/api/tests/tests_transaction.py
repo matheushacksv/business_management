@@ -197,13 +197,13 @@ class TransactionEndpointTests(TestCase):
         for _ in range(3):
             self.create(account_id=self.account.pk, contact_id=contact.pk)
 
-        with self.assertNumQueries(3):  # user lookup + count + page
+        with self.assertNumQueries(4):  # user lookup + count + page + its invoices
             self.client.get('/api/transaction', headers=self.auth_member)
 
         for _ in range(20):
             self.create(account_id=self.account.pk, contact_id=contact.pk)
 
-        with self.assertNumQueries(3):
+        with self.assertNumQueries(4):
             self.client.get('/api/transaction?ordering=-amount', headers=self.auth_member)
 
     # Get

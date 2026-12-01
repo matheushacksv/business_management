@@ -1521,6 +1521,31 @@
      },
      {
       "in": "query",
+      "name": "invoice",
+      "schema": {
+       "anyOf": [
+        {
+         "items": {
+          "enum": [
+           "pending",
+           "done",
+           "missing_attachment",
+           "none"
+          ],
+          "type": "string"
+         },
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Invoice"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
       "name": "page",
       "schema": {
        "default": 1,
@@ -1554,7 +1579,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/PagedTransactionOut"
+         "$ref": "#/components/schemas/PagedTransactionListOut"
         }
        }
       }
@@ -1822,6 +1847,31 @@
         }
        ],
        "title": "Ordering"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "invoice",
+      "schema": {
+       "anyOf": [
+        {
+         "items": {
+          "enum": [
+           "pending",
+           "done",
+           "missing_attachment",
+           "none"
+          ],
+          "type": "string"
+         },
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Invoice"
       },
       "required": false
      }
@@ -2094,6 +2144,31 @@
         }
        ],
        "title": "Ordering"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "invoice",
+      "schema": {
+       "anyOf": [
+        {
+         "items": {
+          "enum": [
+           "pending",
+           "done",
+           "missing_attachment",
+           "none"
+          ],
+          "type": "string"
+         },
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Invoice"
       },
       "required": false
      }
@@ -13430,6 +13505,14 @@
       "default": "",
       "title": "Notes",
       "type": "string"
+     },
+     "invoice_kinds": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/InvoiceKind"
+      },
+      "title": "Invoice Kinds",
+      "type": "array"
      }
     },
     "required": [
@@ -13441,6 +13524,14 @@
     ],
     "title": "CreateTransaction",
     "type": "object"
+   },
+   "InvoiceKind": {
+    "enum": [
+     "service",
+     "product"
+    ],
+    "title": "InvoiceKind",
+    "type": "string"
    },
    "TransactionStatus": {
     "enum": [
@@ -13668,16 +13759,53 @@
        }
       ],
       "title": "Ordering"
+     },
+     "invoice": {
+      "anyOf": [
+       {
+        "items": {
+         "enum": [
+          "pending",
+          "done",
+          "missing_attachment",
+          "none"
+         ],
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Invoice"
      }
     },
     "title": "TransactionFilters",
     "type": "object"
    },
-   "PagedTransactionOut": {
+   "InvoiceBriefOut": {
+    "properties": {
+     "kind": {
+      "$ref": "#/components/schemas/InvoiceKind"
+     },
+     "done": {
+      "title": "Done",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "kind",
+     "done"
+    ],
+    "title": "InvoiceBriefOut",
+    "type": "object"
+   },
+   "PagedTransactionListOut": {
     "properties": {
      "items": {
       "items": {
-       "$ref": "#/components/schemas/TransactionOut"
+       "$ref": "#/components/schemas/TransactionListOut"
       },
       "title": "Items",
       "type": "array"
@@ -13691,7 +13819,241 @@
      "items",
      "count"
     ],
-    "title": "PagedTransactionOut",
+    "title": "PagedTransactionListOut",
+    "type": "object"
+   },
+   "TransactionListOut": {
+    "properties": {
+     "group": {
+      "$ref": "#/components/schemas/Group"
+     },
+     "is_reversal": {
+      "title": "Is Reversal",
+      "type": "boolean"
+     },
+     "series_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Series Id"
+     },
+     "series_index": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Series Index"
+     },
+     "transfer_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Transfer Id"
+     },
+     "collection_case_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Collection Case Id"
+     },
+     "agreement_installment": {
+      "title": "Agreement Installment",
+      "type": "boolean"
+     },
+     "company_name": {
+      "title": "Company Name",
+      "type": "string"
+     },
+     "subgroup_name": {
+      "title": "Subgroup Name",
+      "type": "string"
+     },
+     "account_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account Name"
+     },
+     "contact_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Name"
+     },
+     "invoice_mode": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Invoice Mode"
+     },
+     "id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "ID"
+     },
+     "company": {
+      "title": "Company",
+      "type": "integer"
+     },
+     "subgroup": {
+      "title": "Subgroup",
+      "type": "integer"
+     },
+     "account": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account"
+     },
+     "contact": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact"
+     },
+     "date": {
+      "format": "date",
+      "title": "Date",
+      "type": "string"
+     },
+     "amount": {
+      "title": "Amount",
+      "type": "string"
+     },
+     "type": {
+      "maxLength": 20,
+      "title": "Type",
+      "type": "string"
+     },
+     "status": {
+      "default": "planned",
+      "maxLength": 10,
+      "title": "Status",
+      "type": "string"
+     },
+     "reference": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reference"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "asaas_id": {
+      "anyOf": [
+       {
+        "maxLength": 40,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Asaas Id"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     },
+     "invoices": {
+      "items": {
+       "$ref": "#/components/schemas/InvoiceBriefOut"
+      },
+      "title": "Invoices",
+      "type": "array"
+     }
+    },
+    "required": [
+     "group",
+     "is_reversal",
+     "series_id",
+     "series_index",
+     "transfer_id",
+     "collection_case_id",
+     "agreement_installment",
+     "company_name",
+     "subgroup_name",
+     "company",
+     "subgroup",
+     "date",
+     "amount",
+     "type",
+     "created_at",
+     "updated_at",
+     "invoices"
+    ],
+    "title": "TransactionListOut",
     "type": "object"
    },
    "SeriesChangeOut": {
@@ -14154,6 +14516,14 @@
       "default": "",
       "title": "Notes",
       "type": "string"
+     },
+     "invoice_kinds": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/InvoiceKind"
+      },
+      "title": "Invoice Kinds",
+      "type": "array"
      }
     },
     "required": [
@@ -16214,14 +16584,6 @@
     ],
     "title": "CreateInvoice",
     "type": "object"
-   },
-   "InvoiceKind": {
-    "enum": [
-     "service",
-     "product"
-    ],
-    "title": "InvoiceKind",
-    "type": "string"
    },
    "PendingInvoiceFilters": {
     "properties": {

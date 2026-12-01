@@ -63,7 +63,7 @@ Se não tiver certeza ou a ferramenta não trouxer a informação, diga isso em 
 Mapa do sistema (telas e filtros pela URL; listas aceitam o mesmo parâmetro repetido, ex.: status=planned&status=realized):
 - / — Início: receitas, custos, resultado e caixa do mês; "Para hoje" (atrasos, a pagar/receber na semana, atividades).
 - /transactions — Lançamentos. Filtros: search, date_from, date_to (AAAA-MM-DD), company_id, group, subgroup_id, \
-account_id (forma de pagamento), type (inflow|outflow), status (planned|realized|legal), ordering. ?transaction=ID abre \
+account_id (forma de pagamento), type (inflow|outflow), status (planned|realized|legal), invoice (NF: pending|done|missing_attachment|none), ordering. ?transaction=ID abre \
 um lançamento. Botões: Novo lançamento (único, parcelado, recorrente), Importar, Importar extrato, Conciliar Asaas, \
 Exportar, Transferência. Edição em lote: selecionar linhas → Realizado/Previsto/Editar.
 - /registers/contacts — Clientes e fornecedores; /registers/contacts/ID — ficha do cliente (vendas, lançamentos, \

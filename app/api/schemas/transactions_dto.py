@@ -5,7 +5,7 @@ from typing import Literal
 from ninja import ModelSchema, Schema
 from pydantic import Field, model_validator
 
-from apps.finance.models import Group, SeriesKind, Transaction, TransactionStatus, TransactionType
+from apps.finance.models import Group, InvoiceKind, SeriesKind, Transaction, TransactionStatus, TransactionType
 
 
 class CreateTransaction(Schema):
@@ -19,6 +19,7 @@ class CreateTransaction(Schema):
     contact_id: int | None = None
     reference: str = ''
     notes: str = ''
+    invoice_kinds: list[InvoiceKind] = []  # one pending NF of each kind is created with it
 
 
 class PatchTransaction(Schema):
@@ -87,6 +88,7 @@ class TransactionFilters(ReportFilters):
     date_from: dt.date | None = None
     date_to: dt.date | None = None
     ordering: Literal['date', '-date', 'amount', '-amount', 'created_at', '-created_at'] | None = None
+    invoice: list[Literal['pending', 'done', 'missing_attachment', 'none']] | None = None  # NF situation
 
 
 class TransactionOut(ModelSchema):
@@ -112,6 +114,19 @@ class TransactionOut(ModelSchema):
         ]
 
 
+class InvoiceBriefOut(Schema):
+    kind: InvoiceKind
+    done: bool
+
+
+class TransactionListOut(TransactionOut):
+    invoices: list[InvoiceBriefOut]  # the list endpoint prefetch_related()s them
+
+    @staticmethod
+    def resolve_invoices(obj):
+        return obj.invoices.all()
+
+
 class CreateSeries(Schema):
     kind: SeriesKind
     count: int | None = Field(None, ge=1, le=120)  # installments only: recurring has no end
@@ -126,6 +141,7 @@ class CreateSeries(Schema):
     contact_id: int | None = None
     reference: str = ''
     notes: str = ''
+    invoice_kinds: list[InvoiceKind] = []  # each occurrence gets one pending NF of each kind
 
 
 class PatchSeries(Schema):

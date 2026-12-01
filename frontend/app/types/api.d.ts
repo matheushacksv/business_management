@@ -3239,7 +3239,17 @@ export interface components {
              * @default
              */
             notes: string;
+            /**
+             * Invoice Kinds
+             * @default []
+             */
+            invoice_kinds: components["schemas"]["InvoiceKind"][];
         };
+        /**
+         * InvoiceKind
+         * @enum {string}
+         */
+        InvoiceKind: "service" | "product";
         /**
          * TransactionStatus
          * @enum {string}
@@ -3288,13 +3298,89 @@ export interface components {
             date_to?: string | null;
             /** Ordering */
             ordering?: ("date" | "-date" | "amount" | "-amount" | "created_at" | "-created_at") | null;
+            /** Invoice */
+            invoice?: ("pending" | "done" | "missing_attachment" | "none")[] | null;
         };
-        /** PagedTransactionOut */
-        PagedTransactionOut: {
+        /** InvoiceBriefOut */
+        InvoiceBriefOut: {
+            kind: components["schemas"]["InvoiceKind"];
+            /** Done */
+            done: boolean;
+        };
+        /** PagedTransactionListOut */
+        PagedTransactionListOut: {
             /** Items */
-            items: components["schemas"]["TransactionOut"][];
+            items: components["schemas"]["TransactionListOut"][];
             /** Count */
             count: number;
+        };
+        /** TransactionListOut */
+        TransactionListOut: {
+            group: components["schemas"]["Group"];
+            /** Is Reversal */
+            is_reversal: boolean;
+            /** Series Id */
+            series_id: number | null;
+            /** Series Index */
+            series_index: number | null;
+            /** Transfer Id */
+            transfer_id: number | null;
+            /** Collection Case Id */
+            collection_case_id: number | null;
+            /** Agreement Installment */
+            agreement_installment: boolean;
+            /** Company Name */
+            company_name: string;
+            /** Subgroup Name */
+            subgroup_name: string;
+            /** Account Name */
+            account_name?: string | null;
+            /** Contact Name */
+            contact_name?: string | null;
+            /** Invoice Mode */
+            invoice_mode?: string | null;
+            /** ID */
+            id?: number | null;
+            /** Company */
+            company: number;
+            /** Subgroup */
+            subgroup: number;
+            /** Account */
+            account?: number | null;
+            /** Contact */
+            contact?: number | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Amount */
+            amount: string;
+            /** Type */
+            type: string;
+            /**
+             * Status
+             * @default planned
+             */
+            status: string;
+            /** Reference */
+            reference?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Asaas Id */
+            asaas_id?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Invoices */
+            invoices: components["schemas"]["InvoiceBriefOut"][];
         };
         /** SeriesChangeOut */
         SeriesChangeOut: {
@@ -3431,6 +3517,11 @@ export interface components {
              * @default
              */
             notes: string;
+            /**
+             * Invoice Kinds
+             * @default []
+             */
+            invoice_kinds: components["schemas"]["InvoiceKind"][];
         };
         /** PatchSeries */
         PatchSeries: {
@@ -4091,11 +4182,6 @@ export interface components {
              */
             notes: string;
         };
-        /**
-         * InvoiceKind
-         * @enum {string}
-         */
-        InvoiceKind: "service" | "product";
         /** PendingInvoiceFilters */
         PendingInvoiceFilters: {
             /** Company Id */
@@ -7273,6 +7359,7 @@ export interface operations {
                 date_from?: string | null;
                 date_to?: string | null;
                 ordering?: ("date" | "-date" | "amount" | "-amount" | "created_at" | "-created_at") | null;
+                invoice?: ("pending" | "done" | "missing_attachment" | "none")[] | null;
                 page?: number;
                 page_size?: number | null;
             };
@@ -7288,7 +7375,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PagedTransactionOut"];
+                    "application/json": components["schemas"]["PagedTransactionListOut"];
                 };
             };
         };
@@ -7333,6 +7420,7 @@ export interface operations {
                 date_from?: string | null;
                 date_to?: string | null;
                 ordering?: ("date" | "-date" | "amount" | "-amount" | "created_at" | "-created_at") | null;
+                invoice?: ("pending" | "done" | "missing_attachment" | "none")[] | null;
             };
             header?: never;
             path?: never;
@@ -7365,6 +7453,7 @@ export interface operations {
                 date_from?: string | null;
                 date_to?: string | null;
                 ordering?: ("date" | "-date" | "amount" | "-amount" | "created_at" | "-created_at") | null;
+                invoice?: ("pending" | "done" | "missing_attachment" | "none")[] | null;
             };
             header?: never;
             path?: never;

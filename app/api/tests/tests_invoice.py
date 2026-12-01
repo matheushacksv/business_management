@@ -9,8 +9,10 @@ from apps.attachments import services as attachment_services
 from apps.attachments.models import Attachment
 from apps.companies.models import Company
 from apps.finance import services
-from apps.finance.models import Group, Invoice, InvoiceEvent, InvoiceKind, TransactionType
+from apps.finance.models import Group, Invoice, InvoiceEvent, InvoiceKind, Transaction, TransactionSeries, TransactionType
 from apps.users.models import Role, User
+
+D = Decimal
 
 MEMORY_STORAGES = {
     'default': {'BACKEND': 'django.core.files.storage.InMemoryStorage'},
@@ -329,3 +331,84 @@ class InvoiceEndpointTests(TestCase):
         events = InvoiceEvent.objects.filter(pgh_obj_id=inv.pk).order_by('pgh_id')
         self.assertEqual([e.pgh_label for e in events], ['insert', 'update'])
         self.assertEqual({e.pgh_context.metadata['user'] for e in events}, {self.finance.pk})
+
+
+@override_settings(STORAGES=MEMORY_STORAGES)
+class TransactionInvoiceKindsTests(TestCase):
+    """NFs chosen when the transaction is created, and the NF filter of the transaction list."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser(email='admin@test.com', password='Str@ngPassw8rd2026')
+        self.company = Company.objects.create(name='A', cnpj='81585365000127')
+        self.sales = services.create_subgroup_service(name='Sales', group=Group.OPERATING_REVENUE)
+        self.base = {'company_id': self.company.pk, 'subgroup_id': self.sales.pk, 'type': 'inflow'}
+
+    def post(self, path, **data):
+        response = self.client.post(path, data={**self.base, **data}, content_type='application/json',
+                                    headers=auth_for(self.admin))
+        self.assertEqual(response.status_code, 201, response.content)
+        return response.json()
+
+    def kinds(self, tx_id):
+        return sorted(Invoice.objects.filter(transaction_id=tx_id, done=False).values_list('kind', flat=True))
+
+    def test_single_gets_one_pending_invoice_per_kind(self):
+        tx = self.post('/api/transaction', date='2026-01-10', amount='100', invoice_kinds=['service', 'product', 'service'])
+        self.assertEqual(self.kinds(tx['id']), ['product', 'service'])
+
+    def test_without_invoice_kinds_nothing_changes(self):
+        tx = self.post('/api/transaction', date='2026-01-10', amount='100')
+        series = self.post('/api/transaction-series', kind='installment', count=2, first_date='2026-01-10', total_amount='100')
+        self.assertFalse(Invoice.objects.exists())
+        self.assertEqual(TransactionSeries.objects.get(pk=series['id']).invoice_kinds, [])
+        self.assertEqual(self.kinds(tx['id']), [])
+
+    def test_invalid_kind_returns_422(self):
+        response = self.client.post('/api/transaction', data={**self.base, 'date': '2026-01-10', 'amount': '1',
+                                    'invoice_kinds': ['nope']}, content_type='application/json', headers=auth_for(self.admin))
+        self.assertEqual(response.status_code, 422)
+
+    def test_installments_each_get_the_invoices(self):
+        series = self.post('/api/transaction-series', kind='installment', count=3, first_date='2026-01-10',
+                           total_amount='300', invoice_kinds=['product'])
+        self.assertEqual([self.kinds(t['id']) for t in series['transactions']], [['product']] * 3)
+
+    def test_recurring_extension_carries_the_invoices(self):
+        series = self.post('/api/transaction-series', kind='recurring', first_date='2026-01-10', amount='10',
+                           invoice_kinds=['service', 'product'])
+        self.assertEqual(len(series['transactions']), 12)
+        self.assertEqual(Invoice.objects.count(), 24)
+        self.assertEqual(services.extend_recurring_series(date(2026, 3, 10)), 2)
+        new = Transaction.objects.filter(series_id=series['id'], series_index__gt=12)
+        self.assertEqual([self.kinds(t.pk) for t in new], [['product', 'service']] * 2)
+
+    def test_list_filter_by_invoice_situation(self):
+        def tx(amount, *kinds):
+            return services.create_transaction_service(user=self.admin, **self.base, date=date(2026, 1, 10),
+                                                       amount=D(amount), invoice_kinds=list(kinds))
+        none, pending, done, filed = tx('1'), tx('10', 'service'), tx('100', 'service', 'product'), tx('1000', 'product')
+        done.invoices.filter(kind='service').update(done=True, issue_date=date(2026, 1, 10))  # product still pending
+        invoice = filed.invoices.get()
+        Invoice.objects.filter(pk=invoice.pk).update(done=True, issue_date=date(2026, 1, 10))
+        with self.captureOnCommitCallbacks(execute=True):
+            attachment_services.upload_attachment_service(
+                user=self.admin, target='invoice', target_id=invoice.pk,
+                file=SimpleUploadedFile('nf.pdf', b'%PDF', content_type='application/pdf'),
+            )
+        cases = {
+            'invoice=pending': {pending, done},
+            'invoice=done': {done, filed},
+            'invoice=missing_attachment': {done},
+            'invoice=none': {none},
+            'invoice=none&invoice=missing_attachment': {none, done},
+            '': {none, pending, done, filed},
+        }
+        for query, expected in cases.items():
+            with self.subTest(query):
+                listed = self.client.get(f'/api/transaction?{query}', headers=auth_for(self.admin)).json()
+                total = self.client.get(f'/api/transaction/total?{query}', headers=auth_for(self.admin)).json()
+                self.assertEqual({t['id'] for t in listed['items']}, {t.pk for t in expected})
+                self.assertEqual(listed['count'], len(expected))
+                self.assertEqual(D(str(total)), sum(t.amount for t in expected))
+        row = next(t for t in listed['items'] if t['id'] == done.pk)
+        self.assertCountEqual(row['invoices'], [{'kind': 'service', 'done': True}, {'kind': 'product', 'done': False}])

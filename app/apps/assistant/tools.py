@@ -73,14 +73,15 @@ def search_customers(user: User, text: str) -> dict:
 
 def list_transactions(user: User, contact_id: int | None = None, status: list[str] | None = None,
                       type: str | None = None, date_from: str | None = None, date_to: str | None = None,
-                      search: str | None = None) -> dict:
+                      search: str | None = None, invoice: list[str] | None = None) -> dict:
     filters = {'contact_id': [contact_id] if contact_id else None, 'status': status or None, 'type': [type] if type else None,
-               'date_from': date_from, 'date_to': date_to, 'search': search}
+               'date_from': date_from, 'date_to': date_to, 'search': search, 'invoice': invoice or None}
     qs = list_transactions_service(user=user, ordering='date', **filters)
     rows = list(qs[:LIMIT + 1])
     legal = lambda t: t.status == 'planned' and t.collection_case_id and not t.agreement_installment  # noqa: E731
     query = '&'.join(f'{k}={v}' for k, v in (('date_from', date_from), ('date_to', date_to), ('type', type),
-                                               ('search', search)) if v) + ''.join(f'&status={s}' for s in status or [])
+                                               ('search', search)) if v) + ''.join(f'&status={s}' for s in status or []) \
+        + ''.join(f'&invoice={i}' for i in invoice or [])
     return {
         'total_count': qs.count(),
         'shown': min(len(rows), LIMIT),
@@ -531,12 +532,14 @@ DEFINITIONS = [
      'input_schema': {'type': 'object', 'properties': {'text': {'type': 'string'}}, 'required': ['text']}},
     {'name': 'list_transactions', 'description': 'Lista lançamentos (parcelas a receber, contas a pagar, recebimentos e '
      'pagamentos), em ordem de data. status: planned = previsto, realized = realizado/pago, legal = suspenso no jurídico. '
-     'type: inflow = entrada, outflow = saída. Datas no formato AAAA-MM-DD.',
+     'type: inflow = entrada, outflow = saída. invoice (NF): pending = pendente, done = emitida/recebida, '
+     'missing_attachment = emitida/recebida sem arquivo, none = sem NF. Datas no formato AAAA-MM-DD.',
      'input_schema': {'type': 'object', 'properties': {
          'contact_id': {'type': 'integer'},
          'status': {'type': 'array', 'items': {'type': 'string', 'enum': ['planned', 'realized', 'legal']}},
          'type': {'type': 'string', 'enum': ['inflow', 'outflow']},
-         'date_from': {'type': 'string'}, 'date_to': {'type': 'string'}, 'search': {'type': 'string'}}}},
+         'date_from': {'type': 'string'}, 'date_to': {'type': 'string'}, 'search': {'type': 'string'},
+         'invoice': {'type': 'array', 'items': {'type': 'string', 'enum': ['pending', 'done', 'missing_attachment', 'none']}}}}},
     {'name': 'month_summary', 'description': 'Resumo de um mês: receita operacional, custos (variáveis, fixos, despesas não '
      'operacionais), resultado líquido (realizado + previsto, como o DRE) e saldo em caixa atual.',
      'input_schema': {'type': 'object', 'properties': {'year': {'type': 'integer'}, 'month': {'type': 'integer'}},

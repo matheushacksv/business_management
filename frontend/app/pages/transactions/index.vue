@@ -3,7 +3,7 @@ import { h, resolveComponent } from 'vue'
 import type { TableColumn } from '@nuxt/ui'
 import type { components } from '~/types/api'
 
-type Transaction = components['schemas']['TransactionOut']
+type Transaction = components['schemas']['TransactionListOut']
 definePageMeta({ permission: ['transactions', 'view'] })
 
 const { api, unwrap, download, notifyError, notifySuccess } = useApi()
@@ -44,6 +44,7 @@ const filters = reactive({
   account_id: [] as number[],
   type: [] as string[],
   status: [] as string[],
+  invoice: [] as string[],
   ordering: '-date',
 })
 // also the deep links from reports, e.g. /transactions?group=fixed_costs&date_from=2026-03-01&date_to=2026-03-31
@@ -92,7 +93,7 @@ watch(page, load)
 onMounted(load)
 
 function clearFilters() {
-  Object.assign(filters, { search: '', date_from: '', date_to: '', company_id: [], group: [], subgroup_id: [], account_id: [], type: [], status: [] })
+  Object.assign(filters, { search: '', date_from: '', date_to: '', company_id: [], group: [], subgroup_id: [], account_id: [], type: [], status: [], invoice: [] })
 }
 const activeFilters = computed(() => Object.entries(filters).filter(([k, v]) => k !== 'ordering' && (Array.isArray(v) ? v.length : v)).length)
 
@@ -100,6 +101,20 @@ function exportXlsx() {
   const { page: _, ...filters } = query.value as Record<string, unknown>
   const params = toSearchParams(filters)
   download(`/api/transaction/export?${params}`, 'lancamentos.xlsx').catch(notifyError)
+}
+
+const INVOICE_FILTER_OPTIONS = [
+  { label: 'Pendente', value: 'pending' },
+  { label: 'Emitida / recebida', value: 'done' },
+  { label: 'Sem arquivo', value: 'missing_attachment' },
+  { label: 'Sem NF', value: 'none' },
+]
+function invoiceBadge(t: Transaction) {
+  if (!t.invoices.length) return null
+  const doneLabel = t.type === 'inflow' ? 'emitida' : 'recebida'
+  const title = t.invoices.map(i => `${LABELS.invoiceKind[i.kind]}: ${i.done ? doneLabel : 'pendente'}`).join(' · ')
+  const done = t.invoices.every(i => i.done)
+  return h(UBadge, { label: 'NF', color: done ? 'success' : 'neutral', variant: 'subtle', size: 'sm', title, 'aria-label': title })
 }
 
 // Same name in several companies (e.g. "Conta ASAAS"): the company tells them apart
@@ -123,7 +138,7 @@ const columns: TableColumn<Transaction>[] = [
     accessorKey: 'subgroup_name',
     header: 'Subgrupo',
     cell: ({ row }) => h('div', [
-      h('p', row.original.subgroup_name),
+      h('p', { class: 'flex items-center gap-1.5' }, [row.original.subgroup_name, invoiceBadge(row.original)]),
       h('p', { class: 'text-xs text-dimmed' }, lookups.groupLabel(row.original.group)),
     ]),
   },
@@ -203,8 +218,8 @@ function onCreated(id: number | null, again?: boolean) {
   if (id) { selected.value = id; drawerOpen.value = true }
 }
 // Duplicate = new transaction prefilled from the one in the drawer
-const copy = ref<Transaction | null>(null)
-function duplicate(tx: Transaction) {
+const copy = ref<components['schemas']['TransactionOut'] | null>(null)
+function duplicate(tx: components['schemas']['TransactionOut']) {
   copy.value = tx
   createOpen.value = true
 }
@@ -241,6 +256,7 @@ watch(createOpen, (value) => { if (!value) copy.value = null })
                    placeholder="Forma de pagamento" class="w-48" />
       <USelectMenu v-model="filters.type" :items="TYPE_OPTIONS" value-key="value" multiple placeholder="Tipo" class="w-32" />
       <USelectMenu v-model="filters.status" :items="STATUS_FILTER_OPTIONS" value-key="value" multiple placeholder="Status" class="w-36" />
+      <USelectMenu v-model="filters.invoice" :items="INVOICE_FILTER_OPTIONS" value-key="value" multiple placeholder="NF" class="w-36" />
       <USelect v-model="filters.ordering" :items="orderings" class="w-44" />
       <UButton v-if="activeFilters" :label="`Limpar (${activeFilters})`" icon="i-lucide-x" color="neutral" variant="ghost" @click="clearFilters" />
     </template>
