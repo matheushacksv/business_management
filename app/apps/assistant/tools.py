@@ -16,6 +16,7 @@ from apps.dunning.services import _cards_for
 from apps.finance.models import Contact, InvoiceKind, Transaction, TransactionStatus, TransactionType
 from apps.finance.selectors import cash_flow_selector, dre_selector
 from apps.finance.services import get_transaction_service, list_transactions_service, pending_invoices_service
+from apps.integrations.asaas import _label
 from apps.integrations.models import WebhookEvent
 from apps.investments.models import Holder
 from apps.investments.services import list_investments_service
@@ -225,15 +226,19 @@ def commissions(user: User, month: str, salesperson_id: int | None = None, statu
 
 
 def invoices_pending(user: User, company_id: int | None = None, date_from: str | None = None,
-                     date_to: str | None = None, reason: str | None = None) -> dict:
+                     date_to: str | None = None, reason: str | None = None, direction: str | None = None,
+                     kind: str | None = None) -> dict:
     if reason is not None and reason not in INVOICE_REASONS:
         raise ValidationError(f'reason inválido: use {", ".join(INVOICE_REASONS)}')
+    if direction not in (None, 'issue', 'receive') or kind not in (None, *InvoiceKind.values):
+        raise ValidationError('direction: issue|receive; kind: service|product')
     df = _parse_date(date_from, 'date_from')
     dt_ = _parse_date(date_to, 'date_to')
     qs = pending_invoices_service(
         user=user, company_id=[company_id] if company_id else None, date_from=df, date_to=dt_, reason=reason,
+        direction=direction, kind=kind,
     )
-    rows = list(qs[:LIMIT])
+    rows = list(qs.select_related('transaction__series')[:LIMIT])
     return {
         'total_count': qs.count(),
         'shown': len(rows),
@@ -242,6 +247,8 @@ def invoices_pending(user: User, company_id: int | None = None, date_from: str |
         'invoices': [{
             'id': inv.pk, 'transaction_id': inv.transaction_id, 'kind': inv.kind, 'direction': inv.direction,  # type:ignore[attr-defined]
             'pending_reason': inv.pending_reason, 'done': inv.done, 'number': inv.number or None,  # type:ignore[attr-defined]
+            'sent': bool(inv.asaas_id or inv.bling_id),  # already sent to Asaas/Bling, awaiting authorization
+            'transaction_ref': _label(inv.transaction),
             'issue_date': inv.issue_date.isoformat() if inv.issue_date else None,
             'transaction_date': inv.transaction.date.isoformat(),
             'transaction_amount': _money(inv.transaction.amount),
@@ -249,7 +256,7 @@ def invoices_pending(user: User, company_id: int | None = None, date_from: str |
             'company': inv.transaction.company.name,
             'link': f'/transactions?transaction={inv.transaction_id}',  # type:ignore[attr-defined]
         } for inv in rows],
-        'list_link': _url('/invoices', reason=reason or 'pending', company_id=company_id,
+        'list_link': _url('/invoices', reason=reason or 'pending', company_id=company_id, direction=direction, kind=kind,
                           date_from=df.isoformat() if df else None, date_to=dt_.isoformat() if dt_ else None),
     }
 
@@ -562,10 +569,13 @@ DEFINITIONS = [
          'required': ['month']}},
     {'name': 'invoices_pending', 'description': 'Notas fiscais pendentes ou emitidas: recebimentos sem NF emitida '
      '(missing_invoice), NFs sem arquivo anexado (missing_attachment), todas pendentes (pending) ou tudo (all). '
-     'Datas no formato AAAA-MM-DD.',
+     'direction: issue = a emitir para clientes, receive = a receber de fornecedores. kind: service|product. '
+     'sent = já enviada ao Asaas/Bling, aguardando autorização. Datas no formato AAAA-MM-DD.',
      'input_schema': {'type': 'object', 'properties': {
          'company_id': {'type': 'integer'}, 'date_from': {'type': 'string'}, 'date_to': {'type': 'string'},
-         'reason': {'type': 'string', 'enum': list(INVOICE_REASONS)}}}},
+         'reason': {'type': 'string', 'enum': list(INVOICE_REASONS)},
+         'direction': {'type': 'string', 'enum': ['issue', 'receive']},
+         'kind': {'type': 'string', 'enum': list(InvoiceKind.values)}}}},
     {'name': 'cash_projection', 'description': 'Projeção de entradas, saídas e saldo em caixa para os próximos N dias '
      '(30, 60 ou 90) por semana ou mês, considerando previsto e realizado.',
      'input_schema': {'type': 'object', 'properties': {

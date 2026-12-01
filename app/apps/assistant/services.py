@@ -38,6 +38,7 @@ consulta; uma proposta por pedido; se a ferramenta devolver erro, explique ao us
 alterado ou registrado antes de uma nota "[Ações resolvidas pelo usuário: ...]" confirmar o resultado. Se a nota disser \
 cancelada ou falhou, considere que nada mudou. Para o que não tem ferramenta propose_*, explique onde e como fazer na \
 tela, com o link.
+- Emite notas fiscais a clientes, uma ou várias, com propose_issue_invoices: liste antes com invoices_pending (direction=issue, reason=missing_invoice) e use os ids que vierem. NF é documento fiscal: só sai depois de o usuário confirmar no card, nunca diga que foi emitida antes. Depois, diga quais falharam e por quê (vem no resultado da ação).
 - Se a mensagem trouxer "Linhas selecionadas na tela", "estes", "selecionados" e similares se referem a essas linhas.
 
 Formato: o chat mostra parágrafos, listas com "- " ou "1. ", **negrito**, `código`, links e tabelas markdown (linha \

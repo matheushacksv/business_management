@@ -293,15 +293,29 @@ def _paid(p: dict) -> tuple[str, str]:
             product, _ = Invoice.objects.get_or_create(transaction=tx, kind=InvoiceKind.PRODUCT)
             from apps.integrations import bling
             bling.issue_on_payment(product)
-        invoice =Invoice.objects.filter(transaction=tx, kind=InvoiceKind.SERVICE).first()
+        invoice = Invoice.objects.filter(transaction=tx, kind=InvoiceKind.SERVICE).first()
         if invoice and (invoice.asaas_id or invoice.done):
             return EventStatus.PROCESSED, 'Parcela baixada; NFS-e já existia'
-        found = [i for i in request(config, 'GET', '/invoices', payment=p['id'])['data'] if i.get('status') != 'CANCELED']
-        if not found and p.get('customer'):  # customer data fixed in the system since the charge: Reprocess picks it up
-            request(config, 'POST', f'/customers/{p["customer"]}', _customer_body(tx.contact))
-        data = found[0] if found else request(config, 'POST', '/invoices', _invoice_body(config, tx, p))
-        Invoice.objects.update_or_create(transaction=tx, kind=InvoiceKind.SERVICE, defaults={'asaas_id': data['id']})
+        request_nfse(config, tx, p)
     return EventStatus.PROCESSED, 'Parcela baixada; NFS-e solicitada'
+
+
+def request_nfse(config: AsaasConfig, tx: Transaction, p: dict | None) -> None:
+    """Asks Asaas for the receivable's NFS-e, linked to its charge `p` or, paid outside Asaas (Pix, cash), standalone
+    for the customer. Deduplicated on Asaas (per payment / externalReference), so a retry never issues twice; the
+    Asaas id goes to the invoice, done/number come back by webhook (_invoice_update)."""
+    origin = {'payment': p['id']} if p else {'externalReference': f'nfse-tx-{tx.pk}'}
+    found = [i for i in request(config, 'GET', '/invoices', **origin)['data'] if i.get('status') != 'CANCELED']
+    if found:
+        data = found[0]
+    else:
+        if p is None:
+            origin['customer'] = _customer(config, tx.contact)
+        elif p.get('customer'):  # customer data fixed in the system since the charge: Reprocess picks it up
+            request(config, 'POST', f'/customers/{p["customer"]}', _customer_body(tx.contact))
+        value = Decimal(str(p['value'])) if p else tx.amount
+        data = request(config, 'POST', '/invoices', _invoice_body(config, tx, value, origin))
+    Invoice.objects.update_or_create(transaction=tx, kind=InvoiceKind.SERVICE, defaults={'asaas_id': data['id']})
 
 
 def _updated(p: dict) -> tuple[str, str]:
@@ -330,10 +344,15 @@ def service_only(tx: Transaction) -> bool:
     return tx.sale is not None and tx.sale.invoice_mode == InvoiceMode.SERVICE  # type:ignore
 
 
-def _invoice_body(config: AsaasConfig, tx: Transaction, p: dict) -> dict:
-    sale = tx.sale
+def check_service_name(config: AsaasConfig) -> None:
     if not config.service_name:  # Asaas requires the name even with the id
         raise ValidationError('Nome do serviço municipal da NFS-e não configurado (Integrações)')
+
+
+def _invoice_body(config: AsaasConfig, tx: Transaction, value: Decimal, origin: dict) -> dict:
+    """origin: {'payment': id} or, standalone, {'customer': id, 'externalReference': ref}."""
+    sale = tx.sale
+    check_service_name(config)
     share = Decimal('100') if service_only(tx) else config.invoice_percent
     percent = share.normalize()
     description = config.description_template.format(
@@ -342,8 +361,8 @@ def _invoice_body(config: AsaasConfig, tx: Transaction, p: dict) -> dict:
         contract_date=(sale.date if sale else tx.date).strftime('%d/%m/%Y'),
     )
     body = {
-        'payment': p['id'], 'serviceDescription': description, 'observations': '',
-        'value': float((Decimal(str(p['value'])) * share / 100).quantize(CENT)),
+        **origin, 'serviceDescription': description, 'observations': '',
+        'value': float((value * share / 100).quantize(CENT)),
         'deductions': 0, 'effectiveDate': timezone.localdate().isoformat(),
         'municipalServiceName': config.service_name,
         'taxes': {'retainIss': False, 'iss': float(config.iss_rate), 'cofins': 0, 'csll': 0, 'inss': 0, 'ir': 0, 'pis': 0},

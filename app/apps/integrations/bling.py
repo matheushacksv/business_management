@@ -33,6 +33,7 @@ API = 'https://api.bling.com.br/Api/v3'
 OAUTH = 'https://bling.com.br/Api/v3/oauth'
 CENT = Decimal('0.01')
 AUTHORIZED, REFUSED, CANCELED = {5, 6}, {4: 'rejeitada', 9: 'denegada'}, 2
+WAITING = 'Bling: NF-e enviada, aguardando a SEFAZ'
 
 
 # HTTP / OAuth
@@ -149,9 +150,9 @@ def split(amount: Decimal, n: int) -> list[Decimal]:
     return [each] * (n - 1) + [amount - each * (n - 1)]
 
 
-def _body(config: BlingConfig, invoice: Invoice) -> dict:
-    tx = invoice.transaction
-    sale, contact = tx.sale, tx.contact
+def check_product(config: BlingConfig, invoice: Invoice) -> list[str]:
+    """Everything the NF-e needs from the system (no API call); its Bling product codes."""
+    sale, contact = invoice.transaction.sale, invoice.transaction.contact
     if not config.nature_id:
         raise ValidationError('Natureza de operação do Bling não configurada (Integrações)')
     if sale is None or sale.plan is None:  # type:ignore
@@ -162,6 +163,12 @@ def _body(config: BlingConfig, invoice: Invoice) -> dict:
     if contact is None:
         raise ValidationError('Parcela sem cliente')
     check_customer(contact)
+    return skus
+
+
+def _body(config: BlingConfig, invoice: Invoice) -> dict:
+    tx = invoice.transaction
+    contact, skus = tx.contact, check_product(config, invoice)
     amount = (tx.amount * config.percent / 100).quantize(CENT)
     return {
         'tipo': 1, 'dataOperacao': timezone.localtime().strftime('%Y-%m-%d %H:%M:%S'),
@@ -210,7 +217,7 @@ def sync_service(*, invoice: Invoice) -> Invoice:
             invoice.done, invoice.issue_date = False, None
             invoice.notes = f'Bling: NF-e {REFUSED.get(status, "cancelada")}, veja o motivo no Bling e emita de novo'
         else:
-            invoice.notes = 'Bling: NF-e enviada, aguardando a SEFAZ'
+            invoice.notes = WAITING
         invoice.save()
     return invoice
 

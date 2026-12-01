@@ -13,12 +13,13 @@ from django.utils import timezone
 from apps.assistant.models import Action, ActionStatus, Conversation
 from apps.dunning.models import ActivityKind
 from apps.dunning.services import _brl, create_activity_service, get_card_service
-from apps.finance.models import Account, TransactionStatus, TransactionType
+from apps.finance.models import Account, Invoice, TransactionStatus, TransactionType
 from apps.finance.services import (
     check_customer, get_contact_service, get_transaction_service, split_transaction_service, update_contact_service,
     update_transaction_service,
 )
 from apps.integrations.asaas import _config, _label, ensure_charge
+from apps.integrations.invoices import MAX as MAX_INVOICES, issuable, issue_invoices_service
 from apps.users.models import User
 
 PREFIX = 'propose_'
@@ -52,7 +53,8 @@ def _tx_lines(tx) -> list[str]:
 
 
 # Each kind: check(user, args) -> (params, title, lines, link), run at propose and again at confirm with the stored
-# params; apply(user, params) -> result text, run only on confirm.
+# params; apply(user, params) -> result text (or (text, failed) when what it did must be kept even if it failed),
+# run only on confirm.
 
 def _check_settle(user, args):
     tx = _planned(user, args['transaction_id'])
@@ -157,12 +159,46 @@ def _apply_charge(user, p):
     return ensure_charge(get_transaction_service(user=user, transaction_id=p['transaction_id']), timezone.localdate())
 
 
+def _check_invoices(user, args):
+    ids = args['invoice_ids']
+    if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_INVOICES:
+        raise ValidationError(f'invoice_ids: de 1 a {MAX_INVOICES} notas por vez')
+    rows = issuable(user, [int(i) for i in ids])
+    ok = [inv for _, inv, why in rows if not why]
+    if not ok:
+        raise ValidationError('Nenhuma nota pode ser emitida: ' + '; '.join(f'NF #{pk}: {why}' for pk, _, why in rows))
+
+    def line(pk, inv, why):
+        if inv is None:
+            return f'NF #{pk} — {why}'
+        tx = inv.transaction
+        text = f'{inv.get_kind_display()} · {tx.contact.name if tx.contact else "sem cliente"} · {_brl(tx.amount)} · {_label(tx)}'
+        return f'{text} — não será emitida: {why}' if why else text
+
+    lines = [line(*r) for r in sorted(rows, key=lambda r: not r[2])]  # the ones that would fail first
+    if len(lines) > 15:
+        lines = [*lines[:15], f'e mais {len(lines) - 15}']
+    lines.append(f'Total: {_brl(sum(i.transaction.amount for i in ok))} em {len(ok)} nota(s)')
+    kinds = {i.kind for i in ok}
+    link = '/invoices?direction=issue&reason=missing_invoice' + (f'&kind={kinds.pop()}' if len(kinds) == 1 else '')
+    return {'invoice_ids': [pk for pk, _, _ in rows]}, f'Emitir {len(ok)} nota(s)', lines, link
+
+
+def _apply_invoices(user, p):
+    results = issue_invoices_service(user=user, invoice_ids=p['invoice_ids'], source='assistant')
+    names = dict(Invoice.objects.filter(pk__in=p['invoice_ids']).values_list('pk', 'transaction__contact__name'))
+    errors = [f'{names.get(r["invoice_id"]) or "NF #" + str(r["invoice_id"])}: {r["message"]}' for r in results if not r['ok']]
+    sent = len(results) - len(errors)
+    return f'{sent} enviada(s) para emissão' + (f'; {len(errors)} com erro: ' + '; '.join(errors) if errors else ''), not sent
+
+
 KINDS = {
     'settle_transaction': (_check_settle, _apply_settle),
     'change_due_date': (_check_due_date, _apply_due_date),
     'dunning_activity': (_check_activity, _apply_activity),
     'contact_note': (_check_note, _apply_note),
     'asaas_charge': (_check_charge, _apply_charge),
+    'issue_invoices': (_check_invoices, _apply_invoices),
 }
 
 _CONFIRM = ' Só PROPÕE: nada muda até o usuário clicar em Confirmar no card que aparece no chat.'
@@ -189,6 +225,12 @@ DEFINITIONS = [
     {'name': 'propose_asaas_charge', 'description': 'Propõe gerar a cobrança (boleto + Pix) no Asaas de um recebimento '
      'previsto, com vencimento hoje; ao confirmar, o resultado traz o link de pagamento.' + _CONFIRM,
      'input_schema': {'type': 'object', 'properties': {'transaction_id': {'type': 'integer'}}, 'required': ['transaction_id']}},
+    {'name': 'propose_issue_invoices', 'description': 'Propõe emitir notas fiscais a clientes, uma ou várias (até 50): '
+     'NF de produto pelo Bling; NF de serviço (NFS-e) pelo Asaas, vinculada à cobrança quando o lançamento tem uma, senão '
+     'avulsa para o cliente. invoice_ids = campo id de invoices_pending (direction=issue). O card mostra as que não '
+     'podem ser emitidas e por quê.' + _CONFIRM,
+     'input_schema': {'type': 'object', 'properties': {'invoice_ids': {
+         'type': 'array', 'items': {'type': 'integer'}, 'minItems': 1, 'maxItems': MAX_INVOICES}}, 'required': ['invoice_ids']}},
 ]
 
 
@@ -242,8 +284,9 @@ def _resolve(user: User, action_id: int, run: bool) -> Action:
             try:
                 with transaction.atomic(), pghistory.context(user=user.pk, source='assistant'):
                     params = _check(user, action.kind, action.params)[0]  # data may have changed since the proposal
-                    action.result = KINDS[action.kind][1](user, params) or ''
-                action.status = ActionStatus.CONFIRMED
+                    result = KINDS[action.kind][1](user, params) or ''
+                action.result, failed = result if isinstance(result, tuple) else (result, False)
+                action.status = ActionStatus.FAILED if failed else ActionStatus.CONFIRMED
             except ERRORS as e:
                 action.status, action.result = ActionStatus.FAILED, _message(e)
         action.resolved_at = timezone.now()

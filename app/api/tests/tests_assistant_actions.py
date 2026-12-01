@@ -8,13 +8,15 @@ from django.utils import timezone
 from ninja_jwt.tokens import AccessToken
 
 from api.tests.tests_asaas import FakeAsaas
+from api.tests.tests_bling import ADDRESS, FakeBling
 from apps.assistant import actions
 from apps.assistant.models import Action, Conversation
 from apps.companies.models import Company
 from apps.dunning.models import Activity, ActivityEvent, Card, Stage
 from apps.finance import services as finance
-from apps.finance.models import Contact, ContactEvent, Group, Transaction, TransactionEvent
-from apps.integrations.models import AsaasConfig
+from apps.finance.models import Contact, ContactEvent, Group, Invoice, InvoiceEvent, InvoiceKind, Transaction, TransactionEvent
+from apps.integrations.models import AsaasConfig, BlingConfig
+from apps.sales import services as sales
 from apps.users.models import Role, User
 
 
@@ -179,3 +181,106 @@ class AssistantActionTests(TestCase):
                                f'(Vencimento alterado para 15/01/2027); #{b["id"]} Nota no cliente — cancelada]')
         self.assertEqual(actions.resolved_note(self.conv), '')
         self.assertFalse(Action.objects.get(pk=c['id']).reported)
+
+
+class IssueInvoicesActionTests(TestCase):
+    """propose_issue_invoices: product NF-e via Bling, NFS-e via Asaas (linked to the charge or standalone)."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser(email='admin@test.com', password='Str@ngPassw8rd2026')
+        self.company = Company.objects.create(name='A', cnpj='81585365000127')
+        subgroup = finance.create_subgroup_service(name='Assessorias', group=Group.OPERATING_REVENUE)
+        self.contact = Contact.objects.create(name='Fulano', kind='customer', document='12345678000190', email='f@x.com',
+                                              postal_code='90000000', address_number='10', address_district='Centro')
+        plan = sales.create_plan_service(name='Starter', nfe_skus=['AP01', 'AP02'])
+        sale = sales.create_sale_service(user=self.admin, company_id=self.company.pk, date=dt.date(2026, 11, 1),
+                                         amount=Decimal('3000'), contact_id=self.contact.pk, plan_id=plan.pk)
+        sales.generate_receivables_service(user=self.admin, sale_id=sale.pk, subgroup_id=subgroup.pk,
+                                           first_date=dt.date(2026, 12, 10), installments=2)
+        self.charged, self.cash = Transaction.objects.filter(sale=sale).order_by('date')
+        Transaction.objects.filter(pk=self.charged.pk).update(asaas_id='pay_9')
+        self.nfse_charged = Invoice.objects.get_or_create(transaction=self.charged, kind=InvoiceKind.SERVICE)[0]
+        self.nfse_cash = Invoice.objects.get_or_create(transaction=self.cash, kind=InvoiceKind.SERVICE)[0]
+        self.nfe = Invoice.objects.get_or_create(transaction=self.charged, kind=InvoiceKind.PRODUCT)[0]
+        expense = finance.create_transaction_service(
+            user=self.admin, company_id=self.company.pk, subgroup_id=subgroup.pk, contact_id=self.contact.pk,
+            date=dt.date(2026, 12, 5), amount=Decimal('100'), type='outflow')
+        self.to_receive = Invoice.objects.get_or_create(transaction=expense, kind=InvoiceKind.SERVICE)[0]
+        AsaasConfig.objects.create(company=self.company, api_key='k', webhook_token='tok', service_name='Consultoria')
+        BlingConfig.objects.create(company=self.company, client_id='cid', client_secret='s', nature_id=7, access_token='at',
+                                   refresh_token='rt', expires_at=timezone.now() + dt.timedelta(hours=6))
+        self.conv = Conversation.objects.create(user=self.admin)
+        self.asaas, self.bling, self.refuse = FakeAsaas(self.company.cnpj), FakeBling(), set()
+
+        def asaas_request(config, method, path, body=None, **query):
+            if path == '/payments/pay_9':
+                return {'id': 'pay_9', 'value': 1500.0, 'customer': 'cus_9'}
+            if method == 'POST' and path == '/invoices' and self.refuse & set(body):
+                raise ValidationError('Asaas: Município não habilitado')
+            return self.asaas(config, method, path, body, **query)
+
+        for target, value in (('apps.integrations.asaas.request', asaas_request), ('apps.integrations.bling.request', self.bling),
+                              ('apps.integrations.bling._address', lambda c: ADDRESS),
+                              ('apps.integrations.bling.attach_files', lambda *a: [])):
+            patcher = patch(target, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def propose(self, *invoices, user=None):
+        return actions.propose(user=user or self.admin, conversation=self.conv, tool_use_id='tu_1',
+                               name='propose_issue_invoices', args={'invoice_ids': [i.pk for i in invoices]})
+
+    def test_propose_lists_and_changes_nothing(self):
+        p = self.propose(self.nfse_charged, self.nfse_cash, self.nfe, self.to_receive)
+        self.assertEqual((p['title'], p['link']), ('Emitir 3 nota(s)', '/invoices?direction=issue&reason=missing_invoice'))
+        self.assertEqual(p['lines'][0], 'NF de Serviço · Fulano · R$ 100,00 · parcela única — não será emitida: '
+                                        'NF a receber do fornecedor, não a emitir')
+        self.assertIn('NF de Produto · Fulano · R$ 1.500,00 · parcela 1/2', p['lines'])
+        self.assertEqual(p['lines'][-1], 'Total: R$ 4.500,00 em 3 nota(s)')
+        self.assertFalse(self.asaas.calls or self.bling.calls)
+        self.assertFalse(Invoice.objects.exclude(asaas_id='', bling_id='').exists())
+
+    def test_confirm_issues_product_and_service_with_and_without_charge(self):
+        p = self.propose(self.nfse_charged, self.nfse_cash, self.nfe)
+        r = actions.confirm_action_service(user=self.admin, action_id=p['id'])
+        self.assertEqual((r.status, r.result), ('confirmed', '3 enviada(s) para emissão'))
+        self.nfe.refresh_from_db()
+        self.assertEqual((self.nfe.bling_id, self.nfe.done, self.nfe.number), ('99', True, '000123'))
+        linked, standalone = (c[2] for c in self.asaas.made('POST', '/invoices'))
+        self.assertEqual((linked['payment'], linked['value']), ('pay_9', 750.0))  # 50% of the charge
+        self.assertNotIn('customer', linked)
+        self.assertNotIn('payment', standalone)
+        self.assertEqual(standalone['externalReference'], f'nfse-tx-{self.cash.pk}')
+        self.assertTrue(standalone['customer'].startswith('cus_'))
+        self.assertEqual(standalone['effectiveDate'], timezone.localdate().isoformat())
+        self.nfse_charged.refresh_from_db()
+        self.nfse_cash.refresh_from_db()
+        self.assertTrue(self.nfse_charged.asaas_id and self.nfse_cash.asaas_id)
+        self.assertFalse(self.nfse_cash.done)  # authorized only by the webhook
+        with self.assertRaisesRegex(ValidationError, 'NF já enviada para emissão'):  # nothing issued twice
+            self.propose(self.nfse_cash)
+
+    def test_one_failure_keeps_the_others_and_all_failing_fails(self):
+        self.refuse = {'customer'}  # the standalone NFS-e is refused by Asaas
+        p = self.propose(self.nfse_charged, self.nfse_cash)
+        r = actions.confirm_action_service(user=self.admin, action_id=p['id'])
+        self.assertEqual((r.status, r.result),
+                         ('confirmed', '1 enviada(s) para emissão; 1 com erro: Fulano: Asaas: Município não habilitado'))
+        self.nfse_charged.refresh_from_db()
+        self.assertTrue(self.nfse_charged.asaas_id)
+        self.assertIn('assistant', sources(InvoiceEvent))  # (with a Bling NF-e in the same run, its 'bling' context wins)
+        p = self.propose(self.nfse_cash)
+        r = actions.confirm_action_service(user=self.admin, action_id=p['id'])
+        self.assertEqual(r.status, 'failed')
+        self.assertIn(f'#{p["id"]} Emitir 1 nota(s) — falhou (0 enviada(s) para emissão; 1 com erro: Fulano: '
+                      'Asaas: Município não habilitado)', actions.resolved_note(self.conv))
+
+    def test_refuses_done_sent_and_to_receive(self):
+        Invoice.objects.filter(pk=self.nfse_charged.pk).update(done=True, issue_date=dt.date(2026, 11, 30))
+        Invoice.objects.filter(pk=self.nfe.pk).update(bling_id='77')
+        with self.assertRaisesRegex(ValidationError, 'NF já emitida.*NF já enviada para emissão.*NF a receber do fornecedor'):
+            self.propose(self.nfse_charged, self.nfe, self.to_receive)
+        member = User.objects.create_user(email='m@test.com', password='Str@ngPassw8rd2026', role=Role.FINANCE)
+        with self.assertRaises(PermissionDenied):
+            self.propose(self.nfse_cash, user=member)
+        self.assertFalse(Action.objects.exists())
