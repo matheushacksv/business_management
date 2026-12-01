@@ -181,3 +181,81 @@ class InvestmentStatementImportTests(TestCase):
             self.assertEqual((Decimal(got['balance']), Decimal(got['yield_amount'])), (Decimal('1215'), Decimal('15')))
             self.assertEqual(post().json()[0]['titles'][0]['movements'], 0)  # same statement again: nothing new
             self.assertFalse(Transaction.objects.exists())  # no cash legs
+
+
+def c6_rows(*rows):
+    """Synthetic C6 rows: (day, previous, applied, yield, redeemed, ir, iof, final)."""
+    from apps.investments.statement_import import parse_applications_text
+    money = lambda v: f'{Decimal(v):,.2f}'.replace(',', '_').replace('.', ',').replace('_', '.')  # noqa: E731
+    lines = [f'{d} {money(p)} {money(a)} {money(y)} {money(r)} {money(ir)} {money(iof)} 0,00 {money(f)} 0,00 0,00'
+             for d, p, a, y, r, ir, iof, f in rows]
+    return parse_applications_text('Cliente: A LTDA\nTítulo: CDB X\n' + '\n'.join(lines))[1]['CDB X']
+
+
+NOV = c6_rows(('30/11/2026', 990, 0, 10, 0, 0, 0, 1000))
+DEC = c6_rows(('01/12/2026', 1000, 0, 10, 0, 0, 0, 1010),
+              ('05/12/2026', 1010, 500, 5, 0, 0, 0, 1515),
+              ('15/12/2026', 1515, 0, 5, 300, 2, 1, 1220),
+              ('31/12/2026', 1220, 0, 10, 0, 0, 0, 1230))
+
+
+class StatementWithManualMovementsTests(TestCase):
+    def setUp(self):
+        from apps.investments.models import Investment
+        from apps.investments.statement_import import _import_title
+        self.admin = User.objects.create_superuser(email='admin@test.com', password='Str@ngPassw8rd2026')
+        self.company = Company.objects.create(name='A LTDA', cnpj='81585365000127')
+        self.account = finance.create_account_service(user=self.admin, company_id=self.company.pk, name='Banco')
+        self.run = lambda rows: _import_title(self.company, 'CDB X', rows)
+        self.assertEqual(self.run(NOV)['movements'], 2)  # opening 990 + balance 1000
+        self.inv = Investment.objects.get()
+
+    def manual(self, kind, amount, day, account=True):
+        from apps.investments.services import create_movement_service
+        return create_movement_service(user=self.admin, investment_id=self.inv.pk, date=day, kind=kind,
+                                       amount=Decimal(amount), account_id=self.account.pk if account else None)
+
+    def balance(self):
+        from apps.investments.services import position
+        return position(self.inv)['balance']
+
+    def test_import_and_reimport(self):
+        r = self.run(DEC)
+        self.assertEqual((r['movements'], r['matched'], r['warning']), (4, 0, None))  # app, balance, redemption, balance
+        self.assertEqual(self.balance(), Decimal('1230'))
+        r = self.run(DEC)
+        self.assertEqual((r['movements'], r['matched'], r['warning']), (0, 4, None))
+        self.assertEqual(self.inv.movements.count(), 6)
+
+    def test_manual_gross_redemption_and_application_are_matched(self):
+        app = self.manual('application', '500', date(2026, 12, 4))
+        red = self.manual('redemption', '300', date(2026, 12, 15))
+        r = self.run(DEC)
+        # only the final balance is new; no balance right before a redemption already typed by hand
+        self.assertEqual((r['movements'], r['matched'], r['warning']), (1, 2, None))
+        red.refresh_from_db()
+        self.assertEqual((red.amount, red.notes), (Decimal('300'), 'IR R$ 2.00 · IOF R$ 1.00'))
+        self.assertEqual(Transaction.objects.filter(investment_movement__in=[app, red]).count(), 2)
+        self.assertEqual(self.balance(), Decimal('1230'))
+        self.assertEqual(self.run(DEC)['movements'], 0)
+        self.assertEqual(self.inv.movements.filter(kind='balance').count(), 2)  # 30/11 and 31/12
+
+    def test_manual_net_redemption_off_by_days_and_unrelated_application(self):
+        other = self.manual('application', '200', date(2026, 12, 6))
+        red = self.manual('redemption', '297', date(2026, 12, 17))  # net: 300 - IR 2 - IOF 1
+        r = self.run(DEC)
+        self.assertEqual((r['movements'], r['matched']), (2, 1))  # statement application 500 + final balance
+        self.assertEqual(self.inv.movements.filter(kind='application', date=date(2026, 12, 5), amount=500).count(), 1)
+        self.assertEqual(self.inv.movements.filter(kind='redemption').get(), red)
+        self.assertTrue(self.inv.movements.filter(pk=other.pk).exists())
+        self.assertEqual(Transaction.objects.count(), 2)
+        self.assertEqual(self.balance(), Decimal('1230'))
+
+    def test_previous_balance_and_balance_warnings(self):
+        self.manual('application', '100', date(2026, 11, 30))  # not on the statement: system 1100, statement 1000
+        self.manual('balance', '1240', date(2026, 12, 31), account=False)
+        r = self.run(DEC)
+        self.assertIn('saldo anterior do extrato (1000.00)', r['warning'])
+        self.assertIn('saldo de 31/12/2026 no extrato (1230.00) diferente do já lançado (1240.00)', r['warning'])
+        self.assertEqual(self.inv.movements.filter(kind='balance', date=date(2026, 12, 31)).count(), 1)
+        self.assertEqual(r['matched'], 1)

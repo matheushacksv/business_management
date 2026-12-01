@@ -5557,6 +5557,8 @@ export interface components {
             created: boolean;
             /** Movements */
             movements: number;
+            /** Matched */
+            matched: number;
             /** Balance */
             balance: string;
             /** Warning */

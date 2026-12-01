@@ -20904,6 +20904,10 @@
       "title": "Movements",
       "type": "integer"
      },
+     "matched": {
+      "title": "Matched",
+      "type": "integer"
+     },
      "balance": {
       "title": "Balance",
       "type": "string"
@@ -20925,6 +20929,7 @@
      "investment_id",
      "created",
      "movements",
+     "matched",
      "balance",
      "warning"
     ],

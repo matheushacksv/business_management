@@ -73,6 +73,7 @@ class ImportedTitleOut(Schema):
     investment_id: int
     created: bool
     movements: int
+    matched: int
     balance: Decimal
     warning: str | None
 

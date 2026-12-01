@@ -36,7 +36,7 @@ async function submit() {
           <div v-for="t in r.titles" :key="t.investment_id" class="mt-1 flex items-center gap-2">
             <UBadge :label="t.created ? 'Novo' : 'Atualizado'" :color="t.created ? 'primary' : 'neutral'" variant="subtle" size="sm" />
             <span class="min-w-0 flex-1 truncate">{{ t.title }}</span>
-            <span class="text-dimmed">{{ t.movements }} movimento(s)</span>
+            <span class="text-dimmed">{{ t.movements }} novas · {{ t.matched }} já existiam</span>
             <span class="tabular">{{ formatMoney(t.balance) }}</span>
             <p v-if="t.warning" class="w-full text-xs text-warning">{{ t.warning }}</p>
           </div>

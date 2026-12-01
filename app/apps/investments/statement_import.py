@@ -3,8 +3,9 @@
 One investment per company + title (e.g. "CDBPO 102% CDICETIP"), found again on the next statements.
 The first import opens it with the previous balance as an application; then applications, redemptions
 (gross: the balance drops by it; IR/IOF go to the notes) and the final balance, so the yield comes out
-of the position like a balance typed by hand. Days already imported are skipped: importing the same
-statement twice changes nothing. No cash legs: the money movements come from the bank account statement.
+of the position like a balance typed by hand. Statement movements already in the system (imported
+before, or typed by hand with their cash leg) are matched and skipped: importing the same statement
+twice changes nothing. No cash legs: the money movements come from the bank account statement.
 """
 
 import datetime as dt
@@ -16,7 +17,6 @@ from io import BytesIO
 import pghistory
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Max
 
 from apps.companies.services import list_companies_service
 from apps.investments.models import Investment, InvestmentKind, Movement, MovementKind
@@ -28,6 +28,8 @@ MAX_SIZE = 10 * 1024 * 1024
 # date + 10 amounts: previous balance, application, yield, redemption, IR, IOF, difference, final balance, IR/IOF balances
 ROW = re.compile(r'^(\d{2}/\d{2}/\d{4})((?:\s+-?[\d.]+,\d{2}){10})$')
 FIELDS = ('previous', 'applied', 'yield', 'redeemed', 'ir', 'iof', 'difference', 'final')
+MATCH_DAYS = 5  # a movement typed by hand may be dated a few days off the statement (request vs booking)
+CENT = Decimal('0.01')
 
 
 def parse_applications_text(text: str) -> tuple[str, dict[str, list[dict]]]:
@@ -71,31 +73,68 @@ def _import_title(company, title: str, rows: list[dict]) -> dict:
         company=company, institution=INSTITUTION, description=title,
         defaults={'kind': InvestmentKind.CDB if 'CDB' in title.upper() or 'CBO' in title.upper() else InvestmentKind.OTHER},
     )
-    last = inv.movements.aggregate(last=Max('date'))['last']  # type:ignore
-    new = [r for r in rows if last is None or r['date'] > last]
-    warning = None
-    movements: list[Movement] = []
+    existing = list(inv.movements.all())  # type:ignore
+    first = rows[0]
+    warnings = []
+    cands: list[dict] = []
 
-    def add(day, kind, amount, notes=''):
-        movements.append(Movement(investment=inv, date=day, kind=kind, amount=amount, notes=notes))
+    def add(day, kind, amount, notes='', amounts=None, before=None):
+        cands.append({'date': day, 'kind': kind, 'amount': amount, 'notes': notes,
+                      'amounts': amounts or (amount,), 'before': before})
 
-    if new:
-        first = new[0]
-        if last is None:
-            if first['previous'] > 0:
-                add(first['date'] - dt.timedelta(days=1), MovementKind.APPLICATION, first['previous'], 'Saldo anterior ao extrato')
-        elif abs(position(inv)['balance'] - first['previous']) > Decimal('0.05'):
-            warning = f'{title}: saldo anterior do extrato ({first["previous"]}) diferente do saldo no sistema'
-        for r in new:
-            if r['applied'] > 0:
-                add(r['date'], MovementKind.APPLICATION, r['applied'])
-            if r['redeemed'] > 0:  # balance right before it, so the redemption never exceeds the position
-                add(r['date'], MovementKind.BALANCE, r['previous'] + r['applied'] + r['yield'])
-                add(r['date'], MovementKind.REDEMPTION, r['redeemed'], f'IR R$ {r["ir"]} · IOF R$ {r["iof"]}')
-        add(new[-1]['date'], MovementKind.BALANCE, new[-1]['final'])
-        Movement.objects.bulk_create(movements)
+    if not existing:
+        if first['previous'] > 0:
+            add(first['date'] - dt.timedelta(days=1), MovementKind.APPLICATION, first['previous'], 'Saldo anterior ao extrato')
+    elif any(m.date < first['date'] for m in existing):
+        prior = position(inv, first['date'] - dt.timedelta(days=1))['balance']
+        if abs(prior - first['previous']) > Decimal('0.05'):
+            warnings.append(f'{title}: saldo anterior do extrato ({first["previous"]}) diferente do saldo no sistema ({prior})')
+    for r in rows:
+        if r['applied'] > 0:
+            add(r['date'], MovementKind.APPLICATION, r['applied'])
+        if r['redeemed'] > 0:  # balance right before it, so the redemption never exceeds the position
+            add(r['date'], MovementKind.BALANCE, r['previous'] + r['applied'] + r['yield'], before=len(cands) + 1)
+            add(r['date'], MovementKind.REDEMPTION, r['redeemed'], f'IR R$ {r["ir"]} · IOF R$ {r["iof"]}',
+                amounts=(r['redeemed'], r['redeemed'] - r['ir'] - r['iof']))  # gross, or net as it hit the account
+    add(rows[-1]['date'], MovementKind.BALANCE, rows[-1]['final'])
+
+    # Movements up to the last balance before this statement were settled by an earlier statement.
+    # ponytail: no import marker on Movement; a same-amount movement on that balance's day can still match.
+    cutoff = max((m.date for m in existing if m.kind == MovementKind.BALANCE and m.date < first['date']), default=None)
+    pool = [m for m in existing if cutoff is None or m.date >= cutoff]
+
+    def fits(c, m):
+        if m.kind != c['kind']:
+            return False
+        if c['kind'] == MovementKind.BALANCE:
+            return m.date == c['date']
+        return abs((m.date - c['date']).days) <= MATCH_DAYS and any(abs(m.amount - a) <= CENT for a in c['amounts'])
+
+    # each existing movement matches one statement movement, closest date (then amount) first
+    pairs = sorted((abs((m.date - c['date']).days), min(abs(m.amount - a) for a in c['amounts']), i, j)
+                   for i, c in enumerate(cands) for j, m in enumerate(pool) if fits(c, m))
+    matched: dict[int, Movement] = {}
+    used = set()
+    for *_, i, j in pairs:
+        if i not in matched and j not in used:
+            matched[i] = pool[j]
+            used.add(j)
+
+    movements = []
+    for i, c in enumerate(cands):
+        m = matched.get(i)
+        if m is None:
+            if c['before'] not in matched:  # a redemption already in the system needs no balance right before it
+                movements.append(Movement(investment=inv, date=c['date'], kind=c['kind'], amount=c['amount'], notes=c['notes']))
+        elif c['kind'] == MovementKind.BALANCE and m.amount != c['amount']:
+            warnings.append(f'{title}: saldo de {c["date"]:%d/%m/%Y} no extrato ({c["amount"]}) '
+                            f'diferente do já lançado ({m.amount})')
+        elif c['notes'] and not m.notes:
+            m.notes = c['notes']
+            m.save(update_fields=['notes'])
+    Movement.objects.bulk_create(movements)
     return {'title': title, 'investment_id': inv.pk, 'created': created, 'movements': len(movements),
-            'balance': rows[-1]['final'], 'warning': warning}
+            'matched': len(matched), 'balance': rows[-1]['final'], 'warning': '; '.join(warnings) or None}
 
 
 def import_statements_service(*, user: User, files: list) -> list[dict]:
