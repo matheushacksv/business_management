@@ -12,7 +12,7 @@ from apps.companies.services import list_companies_service
 from apps.dunning.models import (
     Activity, ActivityKind, Cadence, CadenceStep, Card, CardNote, Config, InteractionKind, Outcome, Severity, Stage,
 )
-from apps.finance.models import Transaction, TransactionStatus, TransactionType
+from apps.finance.models import LEGAL_SUSPENDED, Transaction, TransactionStatus, TransactionType
 from apps.legal.models import CollectionCase
 from apps.users.models import User
 from apps.users.permissions import CHANGE, check_permission, has_permission
@@ -33,15 +33,15 @@ def effective_due(day: dt.date) -> dt.date:
 
 
 def _late(today: dt.date):
-    """Installments the customer should have paid already and that are not with the legal team. Late only after
-    the due date moved to a business day: due on Sunday is due on Monday, late from Tuesday."""
+    """Installments the customer should have paid already, except the ones suspended in a lawsuit (the case claims
+    them); a court agreement's installments are collected here like any other. Late only after the due date moved
+    to a business day: due on Sunday is due on Monday, late from Tuesday."""
     cutoff = today - dt.timedelta(days=1)
     while not _business_day(cutoff):  # due up to the last business day before today, or on the days off after it
         cutoff -= dt.timedelta(days=1)
     return Transaction.objects.filter(
-        type=TransactionType.INFLOW, status=TransactionStatus.PLANNED, date__lte=cutoff,
-        collection_case__isnull=True, contact__isnull=False,
-    )
+        type=TransactionType.INFLOW, status=TransactionStatus.PLANNED, date__lte=cutoff, contact__isnull=False,
+    ).exclude(LEGAL_SUSPENDED)
 
 
 def _overdue(today: dt.date):

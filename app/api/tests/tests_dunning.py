@@ -100,6 +100,16 @@ class DunningTests(TestCase):
         self.assertEqual(services.effective_due(dt.date(2026, 11, 29)), dt.date(2026, 11, 30))
         self.assertEqual(services.effective_due(dt.date(2026, 12, 25)), dt.date(2026, 12, 28))  # Christmas (Fri) -> Monday
 
+    def test_late_court_agreement_installments_are_collected_suspended_ones_are_not(self):
+        case = CollectionCase.objects.create(company=self.company, contact=self.client_)
+        suspended = self.installment(dt.date(2026, 11, 10))  # claimed by the lawsuit
+        Transaction.objects.filter(pk=suspended.pk).update(collection_case=case, agreement_installment=False)
+        self.assertEqual(self.cards(), [])
+        agreement = self.installment(dt.date(2026, 11, 18), '500')  # agreement not paid
+        Transaction.objects.filter(pk=agreement.pk).update(collection_case=case, agreement_installment=True)
+        card = self.cards()[0]
+        self.assertEqual((Decimal(card['overdue_amount']), card['overdue_count']), (Decimal('500'), 1))
+
     def test_team_notes(self):
         self.installment(dt.date(2026, 11, 19))
         card = self.cards()[0]
@@ -246,7 +256,7 @@ class DunningTests(TestCase):
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(r.json()['done_by_name'], 'admin@test.com')
         self.assertEqual(self.api('get', '/dunning/agenda').json(), [])  # day 1 done, the rest is in the future
-        p = self.api('get', '/dunning/productivity?start=2026-11-01&end=2026-11-30').json()
+        p = self.api('get', '/dunning/productivity?start=2026-11-01&end=2099-12-31').json()
         me = p['people'][0]
         self.assertEqual((me['done'], me['messages'], me['no_answer'], me['pending']), (1, 1, 1, 1))  # step 2 created on completion
         self.assertEqual((p['open_cards'], Decimal(p['overdue_amount'])), (1, Decimal('1000')))
