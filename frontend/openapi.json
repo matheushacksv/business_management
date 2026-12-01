@@ -20769,6 +20769,11 @@
       "title": "Late Activities",
       "type": "integer"
      },
+     "agreement": {
+      "default": false,
+      "title": "Agreement",
+      "type": "boolean"
+     },
      "critical": {
       "title": "Critical",
       "type": "boolean"

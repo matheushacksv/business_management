@@ -149,6 +149,7 @@ const activityTone = (d: string) => ACTIVITY_TONES[d < today() ? 'late' : d === 
               {{ card.company_name }} · {{ card.overdue_count }} parcela(s)<template v-if="!card.closed_at && card.oldest_overdue">
                 · <span class="text-error">{{ daysLate(card.oldest_overdue) }} dia(s)</span></template>
             </p>
+            <UBadge v-if="card.agreement" label="Acordo judicial" icon="i-lucide-scale" color="warning" variant="subtle" size="sm" class="mt-1" />
             <div class="mt-2 flex flex-wrap items-end justify-between gap-x-2 text-xs">
               <span v-if="card.closed_at" class="text-dimmed">{{ formatDate(card.closed_at) }}</span>
               <span v-else-if="card.next_activity" class="flex min-w-0 items-center gap-1 tabular" :title="card.next_activity_title ?? undefined"

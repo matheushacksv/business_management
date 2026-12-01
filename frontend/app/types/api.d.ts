@@ -5491,6 +5491,11 @@ export interface components {
             next_activity_title: string | null;
             /** Late Activities */
             late_activities: number;
+            /**
+             * Agreement
+             * @default false
+             */
+            agreement: boolean;
             /** Critical */
             critical: boolean;
         };

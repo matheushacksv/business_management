@@ -109,6 +109,7 @@ class DunningTests(TestCase):
         Transaction.objects.filter(pk=agreement.pk).update(collection_case=case, agreement_installment=True)
         card = self.cards()[0]
         self.assertEqual((Decimal(card['overdue_amount']), card['overdue_count']), (Decimal('500'), 1))
+        self.assertTrue(card['agreement'])  # tagged on the board
 
     def test_team_notes(self):
         self.installment(dt.date(2026, 11, 19))

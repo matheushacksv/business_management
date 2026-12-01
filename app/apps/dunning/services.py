@@ -4,7 +4,7 @@ from decimal import Decimal
 import pghistory
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import BooleanField, Case, Count, DecimalField, F, When, Max, Min, OuterRef, Q, Subquery, Sum, Value
+from django.db.models import BooleanField, Case, Count, DecimalField, Exists, F, When, Max, Min, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -214,6 +214,7 @@ def _cards_for(user: User, today: dt.date):
                                         Value(ZERO), output_field=MONEY),
                 overdue_count=Coalesce(Subquery(overdue.values('contact_id').annotate(n=Count('id')).values('n')), 0),
                 oldest_overdue=Subquery(overdue.order_by('date').values('date')[:1]),
+                agreement=Exists(overdue.filter(collection_case__isnull=False)),  # a court agreement installment is late
                 next_activity=Subquery(pending.order_by('due_date', 'id').values('due_date')[:1]),
                 next_activity_title=Subquery(pending.order_by('due_date', 'id').values('title')[:1]),
                 late_activities=Coalesce(Subquery(pending.filter(due_date__lt=today).values('card')

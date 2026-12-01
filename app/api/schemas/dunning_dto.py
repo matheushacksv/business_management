@@ -81,6 +81,7 @@ class CardOut(Schema):
     next_activity: dt.date | None  # first pending activity: late (red), today (green) or later (grey)
     next_activity_title: str | None
     late_activities: int
+    agreement: bool = False  # late installment of a court agreement (legal case)
     critical: bool
 
     @staticmethod

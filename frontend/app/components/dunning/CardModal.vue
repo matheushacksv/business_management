@@ -270,6 +270,7 @@ watch(() => props.cardId, () => { leftTab.value = 'activities' })
             <p class="text-xs text-dimmed">Em atraso</p>
             <p class="font-display text-2xl font-semibold tabular text-error">{{ formatMoney(card.overdue_amount) }}</p>
             <p class="text-xs text-muted">{{ card.overdue_count }} parcela(s) · {{ card.company_name }}</p>
+            <UBadge v-if="card.agreement" label="Acordo judicial" icon="i-lucide-scale" color="warning" variant="subtle" size="sm" class="mt-1" />
           </div>
           <div>
             <p class="text-xs text-dimmed">Desde</p>
