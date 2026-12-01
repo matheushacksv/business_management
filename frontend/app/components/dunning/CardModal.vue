@@ -156,9 +156,9 @@ async function confirmSplit() {
 }
 
 // Flex: more time for the customer; only the Asaas charges move (the installments stay late, the card stays)
-const flex = reactive({ open: false, saving: false, due: '', ids: [] as number[] })
+const flex = reactive({ open: false, saving: false, due: '', ids: [] as number[], links: [] as Installment[] })
 function openFlex() {
-  Object.assign(flex, { open: true, due: new Date().toLocaleDateString('sv-SE'), ids: installments.value.map(i => i.id) })
+  Object.assign(flex, { open: true, due: new Date().toLocaleDateString('sv-SE'), ids: installments.value.map(i => i.id), links: [] })
 }
 const toggleFlex = (id: number, on: boolean | 'indeterminate') => { flex.ids = on === true ? [...flex.ids, id] : flex.ids.filter(x => x !== id) }
 async function confirmFlex() {
@@ -167,10 +167,12 @@ async function confirmFlex() {
     card.value = await unwrap(api.POST('/api/dunning/card/{card_id}/flex', {
       params: { path: { card_id: props.cardId! } }, body: { due: flex.due, transaction_ids: flex.ids },
     }))
-    flex.open = false
     notifySuccess(`Vencimento flexibilizado para ${formatDate(flex.due)}`)
     emit('changed')
     await load()
+    // the modal turns into the payment links to send (company without Asaas: none, it just closes)
+    flex.links = installments.value.filter(i => flex.ids.includes(i.id) && i.asaas_url)
+    flex.open = flex.links.length > 0
   } catch (e) {
     notifyError(e)
   } finally {
@@ -492,7 +494,16 @@ watch(() => props.cardId, () => { leftTab.value = 'activities' })
     </template>
   </UModal>
   <UModal v-model:open="flex.open" title="Flexibilizar vencimento">
-    <template #body>
+    <template v-if="flex.links.length" #body>
+      <ul class="divide-y divide-muted rounded-lg ring ring-default text-sm">
+        <li v-for="i in flex.links" :key="i.id" class="flex items-center gap-2 px-3 py-1.5">
+          <span class="min-w-0 flex-1">{{ i.reference }} <span class="tabular text-dimmed">{{ formatMoney(i.amount) }}</span></span>
+          <UButton :to="i.asaas_url!" target="_blank" icon="i-lucide-external-link" size="xs" color="neutral" variant="ghost" aria-label="Abrir link" />
+          <UButton label="Copiar link" icon="i-lucide-copy" size="xs" color="neutral" variant="soft" @click="copy(i.asaas_url!)" />
+        </li>
+      </ul>
+    </template>
+    <template v-else #body>
       <ul class="mb-4 divide-y divide-muted rounded-lg ring ring-default text-sm">
         <li v-for="i in installments" :key="i.id" class="flex items-center gap-2 px-3 py-1.5">
           <UCheckbox :model-value="flex.ids.includes(i.id)" :aria-label="`Parcela de ${formatDate(i.date)}`"
@@ -506,7 +517,10 @@ watch(() => props.cardId, () => { leftTab.value = 'activities' })
       </UFormField>
     </template>
     <template #footer>
-      <div class="flex w-full justify-end gap-2">
+      <div v-if="flex.links.length" class="flex w-full justify-end">
+        <UButton label="Fechar" color="neutral" variant="ghost" @click="flex.open = false" />
+      </div>
+      <div v-else class="flex w-full justify-end gap-2">
         <UButton label="Cancelar" color="neutral" variant="ghost" @click="flex.open = false" />
         <UButton label="Flexibilizar" :loading="flex.saving" :disabled="!flex.due || !flex.ids.length" @click="confirmFlex" />
       </div>
