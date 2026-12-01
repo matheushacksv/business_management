@@ -1,84 +1,108 @@
 <script setup lang="ts">
-// Admin assistant (phase 1: answers, links and lookups; changes nothing). Opened from the page header (AppPage).
+// Admin assistant (phase 1: answers, links and lookups; changes nothing). A column beside the page, so the user keeps
+// working with it open (and it survives navigation: it lives in the layout); "expand" turns it into full screen.
 const { api, unwrap, notifyError } = useApi()
 const route = useRoute()
 
 const open = useState('assistant-open', () => false)
-const text = ref('')
+const expanded = ref(false)
+const input = ref('')
 const sending = ref(false)
 const conversationId = ref<number | null>(null)
-const messages = ref<{ role: 'user' | 'assistant'; text: string }[]>([])
-const list = ref<HTMLElement | null>(null)
+const messages = ref<{ id: string; role: 'user' | 'assistant'; parts: { type: 'text'; text: string }[] }[]>([])
+const add = (role: 'user' | 'assistant', text: string) =>
+  messages.value.push({ id: String(messages.value.length), role, parts: [{ type: 'text', text }] })
 
 async function send() {
-  const message = text.value.trim()
+  const message = input.value.trim()
   if (!message || sending.value) return
-  messages.value.push({ role: 'user', text: message })
-  text.value = ''
+  add('user', message)
+  input.value = ''
   sending.value = true
-  scroll()
   try {
     const r = await unwrap(api.POST('/api/assistant', {
       body: { message, conversation_id: conversationId.value, page: route.fullPath },
     }))
     conversationId.value = r.conversation_id
-    messages.value.push({ role: 'assistant', text: r.reply })
+    add('assistant', r.reply)
   } catch (e) {
     notifyError(e)
     messages.value.pop()
-    text.value = message
+    input.value = message
   } finally {
     sending.value = false
-    scroll()
   }
 }
 function reset() {
   conversationId.value = null
   messages.value = []
 }
-const scroll = () => nextTick(() => list.value?.scrollTo({ top: list.value.scrollHeight }))
+watch(open, (v) => { if (!v) expanded.value = false })
 
-// Replies are markdown: escaped first, then only links inside the app, bold and line breaks become HTML
+// Replies are markdown: escaped first, then only app links, bold, inline code, lists and paragraphs become HTML
 const escape = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' })[c]!)
-const render = (s: string) => escape(s)
-  .replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '<a href="$2" class="text-primary underline">$1</a>')
-  .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-  .replace(/^[-*] /gm, '• ')
-  .replace(/\n/g, '<br>')
-function onClick(e: MouseEvent) {  // app links navigate inside the app
-  const a = (e.target as HTMLElement).closest('a')
-  const href = a?.getAttribute('href')
+const inline = (s: string) => s
+  .replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '<a href="$2" class="font-medium text-primary hover:underline">$1</a>')
+  .replace(/\*\*([^*]+)\*\*/g, '<strong class="text-highlighted">$1</strong>')
+  .replace(/`([^`]+)`/g, '<code class="rounded bg-muted px-1 text-xs">$1</code>')
+function render(text: string) {
+  return escape(text).split(/\n{2,}/).map((block) => {
+    const lines = block.split('\n')
+    if (lines.every(l => /^\s*([-*•]|\d+[.)])\s/.test(l))) {
+      const ordered = /^\s*\d/.test(lines[0]!)
+      const items = lines.map(l => `<li>${inline(l.replace(/^\s*([-*•]|\d+[.)])\s/, ''))}</li>`).join('')
+      return ordered ? `<ol class="list-decimal ps-5 space-y-1">${items}</ol>` : `<ul class="list-disc ps-5 space-y-1">${items}</ul>`
+    }
+    return `<p>${lines.map(l => inline(l.replace(/^#+\s*/, ''))).join('<br>')}</p>`
+  }).join('')
+}
+function onClick(e: MouseEvent) {  // app links navigate inside the app (and the chat stays open)
+  const href = (e.target as HTMLElement).closest('a')?.getAttribute('href')
   if (href?.startsWith('/')) {
     e.preventDefault()
+    expanded.value = false
     navigateTo(href)
   }
 }
 </script>
 
 <template>
-  <USlideover v-model:open="open" title="Assistente" :ui="{ content: 'max-w-lg' }">
-    <template #actions>
-      <UButton v-if="messages.length" label="Nova conversa" icon="i-lucide-plus" size="xs" color="neutral" variant="ghost" @click="reset" />
-    </template>
-    <template #body>
-      <div class="flex h-full flex-col gap-3">
-        <div ref="list" class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto" @click="onClick">
-          <div v-for="(m, i) in messages" :key="i" class="max-w-[90%] rounded-lg px-3 py-2 text-sm"
-               :class="m.role === 'user' ? 'self-end bg-primary/10 text-highlighted' : 'self-start bg-elevated text-toned'">
-            <p v-if="m.role === 'user'" class="whitespace-pre-line">{{ m.text }}</p>
-            <!-- eslint-disable-next-line vue/no-v-html -- escaped above; only app links, bold and line breaks -->
-            <p v-else v-html="render(m.text)" />
-          </div>
-          <div v-if="sending" class="self-start rounded-lg bg-elevated px-3 py-2 text-sm text-dimmed">
-            <UIcon name="i-lucide-loader-circle" class="animate-spin align-middle" /> Pensando…
-          </div>
-        </div>
-        <form class="flex items-end gap-2" @submit.prevent="send">
-          <UTextarea v-model="text" :rows="2" autoresize :maxrows="6" class="flex-1" aria-label="Pergunta"
-                     @keydown.enter.exact.prevent="send" />
-          <UButton type="submit" icon="i-lucide-send" :loading="sending" :disabled="!text.trim()" aria-label="Enviar" />
-        </form>
+  <aside v-if="open" class="flex h-full flex-col bg-default"
+         :class="expanded ? 'fixed inset-0 z-50' : 'w-[26rem] shrink-0 border-l border-default max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:w-full'">
+    <header class="flex h-(--ui-header-height) shrink-0 items-center gap-2 border-b border-default px-4">
+      <span class="grid size-7 place-items-center rounded-full bg-primary/10 text-primary">
+        <UIcon name="i-lucide-sparkles" class="size-4" />
+      </span>
+      <p class="font-display font-semibold text-highlighted">Assistente</p>
+      <div class="ms-auto flex items-center gap-1">
+        <UButton v-if="messages.length" icon="i-lucide-square-pen" color="neutral" variant="ghost" size="sm" aria-label="Nova conversa"
+                 title="Nova conversa" @click="reset" />
+        <UButton :icon="expanded ? 'i-lucide-minimize-2' : 'i-lucide-maximize-2'" color="neutral" variant="ghost" size="sm"
+                 class="max-lg:hidden" :aria-label="expanded ? 'Recolher' : 'Tela cheia'" :title="expanded ? 'Recolher' : 'Tela cheia'"
+                 @click="expanded = !expanded" />
+        <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="sm" aria-label="Fechar" @click="open = false" />
       </div>
-    </template>
-  </USlideover>
+    </header>
+
+    <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4" @click="onClick">
+      <div :class="{ 'mx-auto max-w-3xl': expanded }">
+        <UChatMessages :messages="messages as any" :status="sending ? 'submitted' : 'ready'" :should-auto-scroll="true"
+                       :user="{ side: 'right', variant: 'soft' }"
+                       :assistant="{ side: 'left', variant: 'outline', icon: 'i-lucide-sparkles' }">
+          <template #content="{ message }">
+            <p v-if="message.role === 'user'" class="whitespace-pre-wrap">{{ (message as any).parts[0].text }}</p>
+            <!-- eslint-disable-next-line vue/no-v-html -- escaped before formatting: only app links, bold, code and lists -->
+            <div v-else class="space-y-2 leading-relaxed" v-html="render((message as any).parts[0].text)" />
+          </template>
+        </UChatMessages>
+      </div>
+    </div>
+
+    <footer class="shrink-0 border-t border-default p-3">
+      <UChatPrompt v-model="input" :rows="1" autoresize :maxrows="6" variant="subtle" :class="{ 'mx-auto max-w-3xl': expanded }"
+                   @submit="send">
+        <UChatPromptSubmit status="ready" :loading="sending" :disabled="!input.trim()" />
+      </UChatPrompt>
+    </footer>
+  </aside>
 </template>
