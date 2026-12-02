@@ -80,6 +80,7 @@ class BlingTests(TestCase):
         body = self.fake.made('POST', '/nfe')[0][2]
         self.assertEqual(self.tx.amount, Decimal('2000'))  # 10x 2.000 (the client's example)
         self.assertEqual([(i['codigo'], i['valor']) for i in body['itens']], [('AP01', 250.0), ('AP02', 250.0), ('AP03', 250.0), ('AP04', 250.0)])
+        self.assertEqual({i['unidade'] for i in body['itens']}, {'UN'})
         self.assertEqual((body['naturezaOperacao']['id'], body['contato']['tipoPessoa']), (7, 'J'))
         self.invoice.refresh_from_db()
         self.assertEqual((self.invoice.done, self.invoice.number, self.invoice.bling_id), (True, '000123', '99'))

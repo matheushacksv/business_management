@@ -176,7 +176,8 @@ def _body(config: BlingConfig, invoice: Invoice) -> dict:
         'contato': {'nome': contact.company_name or contact.name, 'numeroDocumento': contact.document,
                     'tipoPessoa': 'J' if len(contact.document) == 14 else 'F', 'contribuinte': 9,
                     'email': contact.email, 'telefone': contact.phone, 'endereco': _address(contact)},
-        'itens': [{'codigo': sku, 'quantidade': 1, 'valor': float(v), 'tipo': 'P'} for sku, v in zip(skus, split(amount, len(skus)))],
+        # unit: Bling does not take it from the product (NF-e refused without it)
+        'itens': [{'codigo': sku, 'unidade': 'UN', 'quantidade': 1, 'valor': float(v), 'tipo': 'P'} for sku, v in zip(skus, split(amount, len(skus)))],
         'observacoes': f'Referente a {_label(tx).lower()}.',
     }
 
