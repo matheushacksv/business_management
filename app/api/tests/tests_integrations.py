@@ -136,6 +136,20 @@ class PipedriveWebhookTests(TestCase):
                              headers={'Authorization': self.basic})
         self.assertEqual((r.status_code, r.json()['status']), (200, 'processed'), r.content)
 
+    def test_free_text_dates_do_not_block_the_sale(self):
+        PipedriveConfig.objects.update(subgroup=self.subgroup)
+        r = self.post({**DEAL, 'down_payment': '2.400', 'down_payment_date': '2400', 'first_installment_date': '5/12/26'}).json()
+        self.assertEqual(r['status'], 'processed', r)
+        self.assertIn('Data da entrada inválida ("2400")', r['message'])
+        first = Transaction.objects.order_by('date', 'amount')
+        self.assertEqual((first[0].date, first[0].amount), (date(2026, 11, 19), Decimal('2400')))  # sale date
+        self.assertEqual(first[1].date, date(2026, 12, 5))
+        r = self.post({**DEAL, 'deal_id': 99, 'down_payment': '', 'down_payment_date': 'sem entrada',
+                       'first_installment_date': 'a combinar', 'signed_date': '2026-11-19T00:00:00Z'}).json()
+        self.assertEqual(r['status'], 'processed', r)
+        self.assertEqual(r['message'], 'Data da 1ª parcela inválida ("a combinar"): parcelas não geradas')
+        self.assertEqual(Sale.objects.get(pipedrive_id=99).date, date(2026, 11, 19))
+
     def test_company_by_pipedrive_label(self):
         Company.objects.filter(pk=self.company.pk).update(pipedrive_label='CNPJ OHenriquecedor')
         Company.objects.create(name='B', cnpj='66891934000179', pipedrive_label='CNPJ Grupo Enriquecedor')
