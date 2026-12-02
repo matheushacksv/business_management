@@ -432,8 +432,11 @@ def update_transaction_service(*, user: User, transaction_id: int, **fields) -> 
         if field in fields:
             fields[field] = fields[field].strip()
     was_planned = tx.status == TransactionStatus.PLANNED
+    date_changed = 'date' in fields and fields['date'] != tx.date
     card = _flex_card(tx, fields.get('date'), fields)
     flex_due = fields.pop('date') if card else None
+    if (date_changed and not card) or fields.get('status') == TransactionStatus.REALIZED:
+        tx.flex_due = None
     for field, value in fields.items():
         setattr(tx, field, value)
     if was_planned and tx.asaas_id and {'date', 'amount'} & set(fields):
@@ -447,7 +450,7 @@ def update_transaction_service(*, user: User, transaction_id: int, **fields) -> 
         receive_in_cash(tx)  # before saving: an Asaas failure keeps both sides as they were
     try:
         with transaction.atomic(), pghistory.context(user=user.pk):
-            tx.save(update_fields=[*fields, 'updated_at'])
+            tx.save(update_fields=[*fields, 'flex_due', 'updated_at'])
     except IntegrityError:
         raise ValidationError('Invalid transaction')
     if was_planned and tx.status == TransactionStatus.REALIZED:
@@ -486,12 +489,13 @@ def split_transaction_service(*, user: User, transaction_id: int, amount: Decima
         reference=f'{ref}a' if ref else 'Pagamento parcial',
     )
     tx.amount, tx.date = tx.amount - amount, rest_date
+    tx.flex_due = None
     if ref:
         tx.reference = f'{ref}b'
     from apps.integrations.asaas import sync_charge
     sync_charge(tx)  # same charge, now for the rest
     with transaction.atomic(), pghistory.context(user=user.pk):
-        tx.save(update_fields=['amount', 'date', 'reference', 'updated_at'])
+        tx.save(update_fields=['amount', 'date', 'reference', 'flex_due', 'updated_at'])
         part.save()
     if paid:
         update_transaction_service(user=user, transaction_id=part.pk, status=TransactionStatus.REALIZED)
@@ -554,17 +558,20 @@ def bulk_update_transactions_service(*, user: User, ids: list[int], shift_days: 
                 flexes.setdefault((card, due), []).append(t)
     kept = {t.pk: t.date for group in flexes.values() for t in group}
     for t in txs:
+        original_date = t.date
         for field, value in fields.items():
             setattr(t, field, value)
         if shift_days:
             t.date += dt.timedelta(days=shift_days)
         t.date = kept.get(t.pk, t.date)
+        if t.pk in realized or (t.pk not in kept and t.date != original_date):
+            t.flex_due = None
         t.updated_at = now
     if flexes:
         from apps.dunning.services import flex
         for (card, due), group in flexes.items():
             flex(user, card, group, due)
-    update_fields = [*fields, *extra, 'updated_at', *(['date'] if shift_days else [])]
+    update_fields = [*fields, *extra, 'flex_due', 'updated_at', *(['date'] if shift_days else [])]
     if realized:
         from apps.integrations.asaas import receive_in_cash
         for t in txs:  # ponytail: one Asaas call per charged installment; fine for the handful settled at once

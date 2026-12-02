@@ -161,18 +161,28 @@ async function confirmSplit() {
 }
 
 // Flex: more time for the customer; only the Asaas charges move (the installments stay late, the card stays)
-const flex = reactive({ open: false, saving: false, due: '', ids: [] as number[], links: [] as Installment[] })
+const flex = reactive({ open: false, saving: false, due: '', ids: [] as number[], dates: {} as Record<number, string>, links: [] as Installment[] })
 function openFlex() {
-  Object.assign(flex, { open: true, due: new Date().toLocaleDateString('sv-SE'), ids: installments.value.map(i => i.id), links: [] })
+  const due = new Date().toLocaleDateString('sv-SE')
+  Object.assign(flex, { open: true, due, ids: installments.value.map(i => i.id),
+    dates: Object.fromEntries(installments.value.map(i => [i.id, due])), links: [] })
 }
 const toggleFlex = (id: number, on: boolean | 'indeterminate') => { flex.ids = on === true ? [...flex.ids, id] : flex.ids.filter(x => x !== id) }
+watch(() => flex.due, due => {
+  for (const i of installments.value) flex.dates[i.id] = due
+})
+const flexReady = computed(() => {
+  const today = new Date().toLocaleDateString('sv-SE')
+  return !!flex.ids.length && flex.ids.every(id => flex.dates[id] && flex.dates[id] >= today)
+})
 async function confirmFlex() {
   flex.saving = true
   try {
     card.value = await unwrap(api.POST('/api/dunning/card/{card_id}/flex', {
-      params: { path: { card_id: props.cardId! } }, body: { due: flex.due, transaction_ids: flex.ids },
+      params: { path: { card_id: props.cardId! } },
+      body: { installments: flex.ids.map(transaction_id => ({ transaction_id, due: flex.dates[transaction_id]! })) },
     }))
-    notifySuccess(`Vencimento flexibilizado para ${formatDate(flex.due)}`)
+    notifySuccess('Vencimento das parcelas flexibilizado')
     changed()
     await load()
     // the modal turns into the payment links to send (company without Asaas: none, it just closes)
@@ -451,6 +461,7 @@ watch(() => props.cardId, () => { leftTab.value = 'activities' })
               <li v-for="i in installments" :key="i.id" class="flex justify-between gap-2 py-1.5">
                 <div class="min-w-0">
                   <p class="text-toned">{{ formatDate(i.date) }}</p>
+                  <UBadge v-if="i.flex_due" :label="`Flexibilizada até ${formatDate(i.flex_due)}`" color="warning" variant="subtle" size="xs" />
                   <p v-if="i.reference" class="truncate text-xs text-dimmed">{{ i.reference }}</p>
                   <p v-if="i.asaas_error" class="text-xs text-warning">Link do Asaas não gerado: {{ i.asaas_error }}</p>
                 </div>
@@ -509,17 +520,20 @@ watch(() => props.cardId, () => { leftTab.value = 'activities' })
       </ul>
     </template>
     <template v-else #body>
-      <ul class="mb-4 divide-y divide-muted rounded-lg ring ring-default text-sm">
+      <UFormField label="Data padrão" required>
+        <UInput v-model="flex.due" type="date" :min="new Date().toLocaleDateString('sv-SE')" class="w-full" />
+      </UFormField>
+      <p class="mb-2 text-xs text-dimmed">A data padrão vale para todas; ajuste cada parcela abaixo.</p>
+      <ul class="divide-y divide-muted rounded-lg ring ring-default text-sm">
         <li v-for="i in installments" :key="i.id" class="flex items-center gap-2 px-3 py-1.5">
           <UCheckbox :model-value="flex.ids.includes(i.id)" :aria-label="`Parcela de ${formatDate(i.date)}`"
                      @update:model-value="v => toggleFlex(i.id, v)" />
           <span class="min-w-0 flex-1">{{ formatDate(i.date) }} <span class="text-dimmed">{{ i.reference }}</span></span>
           <span class="tabular">{{ formatMoney(i.amount) }}</span>
+          <UInput v-model="flex.dates[i.id]" type="date" :min="new Date().toLocaleDateString('sv-SE')"
+                  :disabled="!flex.ids.includes(i.id)" :aria-label="`Nova data da parcela ${i.reference || formatDate(i.date)}`" class="w-40" />
         </li>
       </ul>
-      <UFormField label="Nova data" required>
-        <UInput v-model="flex.due" type="date" :min="new Date().toLocaleDateString('sv-SE')" class="w-full" />
-      </UFormField>
     </template>
     <template #footer>
       <div v-if="flex.links.length" class="flex w-full justify-end">
@@ -527,7 +541,7 @@ watch(() => props.cardId, () => { leftTab.value = 'activities' })
       </div>
       <div v-else class="flex w-full justify-end gap-2">
         <UButton label="Cancelar" color="neutral" variant="ghost" @click="flex.open = false" />
-        <UButton label="Flexibilizar" :loading="flex.saving" :disabled="!flex.due || !flex.ids.length" @click="confirmFlex" />
+        <UButton label="Flexibilizar" :loading="flex.saving" :disabled="!flexReady" @click="confirmFlex" />
       </div>
     </template>
   </UModal>

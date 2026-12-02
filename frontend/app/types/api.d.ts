@@ -3288,6 +3288,8 @@ export interface components {
             notes?: string | null;
             /** Asaas Id */
             asaas_id?: string | null;
+            /** Flex Due */
+            flex_due?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -3459,6 +3461,8 @@ export interface components {
             notes?: string | null;
             /** Asaas Id */
             asaas_id?: string | null;
+            /** Flex Due */
+            flex_due?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -5862,13 +5866,22 @@ export interface components {
         };
         /** FlexIn */
         FlexIn: {
+            /** Due */
+            due?: string | null;
+            /** Transaction Ids */
+            transaction_ids?: number[] | null;
+            /** Installments */
+            installments?: components["schemas"]["FlexInstallmentIn"][] | null;
+        };
+        /** FlexInstallmentIn */
+        FlexInstallmentIn: {
+            /** Transaction Id */
+            transaction_id: number;
             /**
              * Due
              * Format: date
              */
             due: string;
-            /** Transaction Ids */
-            transaction_ids?: number[] | null;
         };
         /** InstallmentOut */
         InstallmentOut: {
@@ -5879,6 +5892,8 @@ export interface components {
              * Format: date
              */
             date: string;
+            /** Flex Due */
+            flex_due: string | null;
             /** Amount */
             amount: string;
             /** Reference */

@@ -80,6 +80,20 @@ class TransactionEndpointTests(TestCase):
         self.assertEqual(response.status_code, 201)
         self.assertTrue(response.json()['is_reversal'])
 
+    def test_flex_due_clears_when_transaction_date_changes_or_is_settled(self):
+        tx = self.create()
+        tx.flex_due = date(2026, 1, 20)
+        tx.save(update_fields=['flex_due'])
+        services.update_transaction_service(user=self.admin, transaction_id=tx.pk, date=date(2026, 1, 11))
+        tx.refresh_from_db()
+        self.assertIsNone(tx.flex_due)
+
+        tx.flex_due = date(2026, 1, 25)
+        tx.save(update_fields=['flex_due'])
+        services.bulk_update_transactions_service(user=self.admin, ids=[tx.pk], status='realized')
+        tx.refresh_from_db()
+        self.assertIsNone(tx.flex_due)
+
     def test_create_transaction_invalid_payload_returns_422(self):
         cases = {
             'zero amount': self.body(amount='0'),

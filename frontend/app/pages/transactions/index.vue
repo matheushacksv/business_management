@@ -122,10 +122,15 @@ const accountItems = computed(() => (lookups.cache.value.accounts ?? []).map(a =
   description: lookups.cache.value.companies?.find(c => c.id === a.company)?.name })))
 
 const columns: TableColumn<Transaction>[] = [
-  { accessorKey: 'date', header: 'Data', cell: ({ row }) => isOverdue(row.original)
-    ? h('div', { class: 'text-error' }, [h('p', { class: 'font-medium' }, formatDate(row.original.date)),
-        h('p', { class: 'text-xs' }, `${daysLate(row.original.date)} dia(s) de atraso`)])
-    : formatDate(row.original.date) },
+  { accessorKey: 'date', header: 'Data', cell: ({ row }) => h('div', [
+    isOverdue(row.original)
+      ? h('div', { class: 'text-error' }, [h('p', { class: 'font-medium' }, formatDate(row.original.date)),
+          h('p', { class: 'text-xs' }, `${daysLate(row.original.date)} dia(s) de atraso`)])
+      : h('p', formatDate(row.original.date)),
+    row.original.flex_due
+      ? h(UBadge, { label: `Flexibilizada até ${formatDate(row.original.flex_due)}`, color: 'warning', variant: 'subtle', size: 'xs' })
+      : null,
+  ]) },
   {
     accessorKey: 'contact_name',
     header: 'Cliente/Fornecedor',

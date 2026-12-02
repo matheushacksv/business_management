@@ -260,10 +260,10 @@ def commit_statement_service(*, user: User, account_id: int, lines: list[dict]) 
                 if tx is None:
                     raise ValidationError(f'A parcela escolhida para "{line["description"]}" não serve '
                                           '(já baixada, outro valor ou outra empresa)')
-                tx.status, tx.date, tx.account = TransactionStatus.REALIZED, line['date'], account
+                tx.status, tx.date, tx.account, tx.flex_due = TransactionStatus.REALIZED, line['date'], account, None
                 from apps.integrations.asaas import receive_in_cash
                 receive_in_cash(tx)
-                tx.save(update_fields=['status', 'date', 'account', 'updated_at'])
+                tx.save(update_fields=['status', 'date', 'account', 'flex_due', 'updated_at'])
                 counts['settled'] += 1
                 from apps.dunning.services import sync_cards_service
                 transaction.on_commit(sync_cards_service)  # paid: the dunning card closes now, not on the next board load

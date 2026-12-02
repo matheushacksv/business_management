@@ -13882,6 +13882,18 @@
       ],
       "title": "Asaas Id"
      },
+     "flex_due": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Flex Due"
+     },
      "created_at": {
       "format": "date-time",
       "title": "Created At",
@@ -14493,6 +14505,18 @@
        }
       ],
       "title": "Asaas Id"
+     },
+     "flex_due": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Flex Due"
      },
      "created_at": {
       "format": "date-time",
@@ -22149,9 +22173,16 @@
    "FlexIn": {
     "properties": {
      "due": {
-      "format": "date",
-      "title": "Due",
-      "type": "string"
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due"
      },
      "transaction_ids": {
       "anyOf": [
@@ -22166,12 +22197,42 @@
        }
       ],
       "title": "Transaction Ids"
+     },
+     "installments": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/FlexInstallmentIn"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Installments"
+     }
+    },
+    "title": "FlexIn",
+    "type": "object"
+   },
+   "FlexInstallmentIn": {
+    "properties": {
+     "transaction_id": {
+      "title": "Transaction Id",
+      "type": "integer"
+     },
+     "due": {
+      "format": "date",
+      "title": "Due",
+      "type": "string"
      }
     },
     "required": [
+     "transaction_id",
      "due"
     ],
-    "title": "FlexIn",
+    "title": "FlexInstallmentIn",
     "type": "object"
    },
    "InstallmentOut": {
@@ -22184,6 +22245,18 @@
       "format": "date",
       "title": "Date",
       "type": "string"
+     },
+     "flex_due": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Flex Due"
      },
      "amount": {
       "title": "Amount",
@@ -22223,6 +22296,7 @@
     "required": [
      "id",
      "date",
+     "flex_due",
      "amount",
      "reference",
      "sale_id",

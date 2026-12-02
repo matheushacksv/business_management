@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import Literal
 
 from ninja import Schema
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from apps.dunning.models import ActivityKind, InteractionKind, Outcome, Severity
 
@@ -101,6 +101,7 @@ class PatchCard(Schema):
 class InstallmentOut(Schema):
     id: int
     date: dt.date
+    flex_due: dt.date | None
     amount: Decimal
     reference: str
     sale_id: int | None
@@ -228,9 +229,27 @@ class RenegotiateIn(Schema):
     close_contract: bool = False  # cancellation settled by agreement: the sale becomes canceled
 
 
+class FlexInstallmentIn(Schema):
+    transaction_id: int
+    due: dt.date
+
+
 class FlexIn(Schema):
-    due: dt.date  # new deadline of the charges (the installments keep their due dates)
+    due: dt.date | None = None  # legacy: one deadline for all selected installments
     transaction_ids: list[int] | None = None  # default: every late installment of the card
+    installments: list[FlexInstallmentIn] | None = None
+
+    @model_validator(mode='after')
+    def check_due(self):
+        if self.installments is not None:
+            if not self.installments or self.due is not None or self.transaction_ids is not None:
+                raise ValueError('Informe as parcelas com suas datas, ou uma única data para todas')
+            ids = [item.transaction_id for item in self.installments]
+            if len(ids) != len(set(ids)):
+                raise ValueError('Parcela repetida')
+        elif self.due is None:
+            raise ValueError('Informe a nova data')
+        return self
 
 
 class TimelineItemOut(Schema):

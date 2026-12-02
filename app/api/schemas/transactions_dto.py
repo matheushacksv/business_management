@@ -110,7 +110,7 @@ class TransactionOut(ModelSchema):
         model = Transaction
         fields = [
             'id', 'company', 'subgroup', 'account', 'contact', 'date', 'amount',
-            'type', 'status', 'reference', 'notes', 'asaas_id', 'created_at', 'updated_at',
+            'type', 'status', 'reference', 'notes', 'asaas_id', 'flex_due', 'created_at', 'updated_at',
         ]
 
 
