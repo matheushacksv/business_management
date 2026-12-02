@@ -89,7 +89,9 @@ class TaskTests(TestCase):
             return [t['id'] for t in self.api('get', f'/task{query}').json()]
 
         self.assertEqual(ids(), [high['id'], med_soon['id'], med_late['id'], low['id']])  # open by default
-        self.assertEqual(ids('?status=done'), [done['id']])
+        self.api('patch', f'/task/{low["id"]}', {'done': True})
+        self.assertEqual(ids('?status=done'), [low['id'], done['id']])  # most recently done first
+        self.api('patch', f'/task/{low["id"]}', {'done': False})
         self.assertEqual(ids('?status=all'), [high['id'], med_soon['id'], med_late['id'], low['id'], done['id']])
         self.assertEqual(ids('?search=contador'), [high['id']])
         self.assertEqual(ids(f'?sector_id={self.fin.pk}'), [med_soon['id']])

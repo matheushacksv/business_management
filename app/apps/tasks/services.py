@@ -15,7 +15,7 @@ PRIORITY_RANK = Case(When(priority=Priority.HIGH, then=Value(0)), When(priority=
 
 def list_tasks_service(*, search: str = '', sector_id: list[int] | None = None, priority: list[str] | None = None,
                        status: str = 'open', due_from: dt.date | None = None, due_to: dt.date | None = None):
-    """Open first, then high→low priority, due date (none last), oldest first."""
+    """Open first, then high→low priority, due date (none last), oldest first; only done ones: most recently done first."""
     qs = Task.objects.select_related('sector', 'created_by').annotate(
         checklist_total=Count('checklist'), checklist_done=Count('checklist', filter=Q(checklist__done=True)))
     if status in ('open', 'done'):
@@ -30,6 +30,8 @@ def list_tasks_service(*, search: str = '', sector_id: list[int] | None = None, 
         qs = qs.filter(due_date__gte=due_from)
     if due_to:
         qs = qs.filter(due_date__lte=due_to)
+    if status == 'done':
+        return qs.order_by('-done_at', '-id')
     return qs.order_by('done', PRIORITY_RANK, F('due_date').asc(nulls_last=True), 'created_at', 'id')
 
 

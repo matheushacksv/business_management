@@ -3,6 +3,7 @@ import type { components } from '~/types/api'
 
 type Task = components['schemas']['TaskDetailOut']
 type Priority = Task['priority']
+defineProps<{ autofocus?: boolean }>()
 const emit = defineEmits<{ created: [task: Task] }>()
 
 const { api, unwrap, notifyError } = useApi()
@@ -52,7 +53,7 @@ async function createSector(name: string) {
 <template>
   <div class="flex flex-col gap-2">
     <UInput ref="titleInput" v-model="form.title" icon="i-lucide-plus" placeholder="Nova tarefa" size="lg" class="w-full"
-            :loading="saving" @keydown.enter.prevent="submit" />
+            :autofocus="autofocus" :loading="saving" @keydown.enter.prevent="submit" />
     <div class="flex flex-wrap items-center gap-1.5">
       <UTooltip text="Prioridade">
         <USelect v-model="form.priority" :items="TASK_PRIORITY_OPTIONS" icon="i-lucide-flag" size="xs" class="w-28" />

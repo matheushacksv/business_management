@@ -7,6 +7,11 @@ type Patch = components['schemas']['PatchTask']
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ taskId: number | null }>()
 const emit = defineEmits<{ changed: [] }>()
+const tasksVersion = useState('tasks-version', () => 0)  // every open task list (page, floating button) reloads
+function changed() {
+  tasksVersion.value++
+  emit('changed')
+}
 
 const { api, unwrap, notifyError, notifySuccess } = useApi()
 const confirm = useConfirm()
@@ -47,7 +52,7 @@ async function patch(body: Patch) {
   if (!task.value) return
   try {
     fill(await unwrap(api.PATCH('/api/task/{task_id}', { params: { path: { task_id: task.value.id } }, body })))
-    emit('changed')
+    changed()
   } catch (e) {
     notifyError(e)
     fill(task.value)
@@ -76,7 +81,7 @@ async function remove() {
     await unwrap(api.DELETE('/api/task/{task_id}', { params: { path: { task_id: task.value.id } } }))
     notifySuccess('Tarefa excluída')
     open.value = false
-    emit('changed')
+    changed()
   } catch (e) {
     notifyError(e)
   }
@@ -90,7 +95,7 @@ async function addItem() {
     const item = await unwrap(api.POST('/api/task/{task_id}/checklist', { params: { path: { task_id: task.value.id } }, body: { text } }))
     task.value.checklist.push(item)
     newItem.value = ''
-    emit('changed')
+    changed()
   } catch (e) {
     notifyError(e)
   }
@@ -100,7 +105,7 @@ async function patchItem(item: Item, body: { text?: string; done?: boolean }) {
   if (body.text !== undefined && !(body.text = body.text.trim())) return load()  // emptied: back to the saved text
   try {
     Object.assign(item, await unwrap(api.PATCH('/api/task-checklist/{item_id}', { params: { path: { item_id: item.id } }, body })))
-    emit('changed')
+    changed()
   } catch (e) {
     notifyError(e)
   }
@@ -110,7 +115,7 @@ async function removeItem(item: Item) {
   try {
     await unwrap(api.DELETE('/api/task-checklist/{item_id}', { params: { path: { item_id: item.id } } }))
     task.value!.checklist = task.value!.checklist.filter(i => i.id !== item.id)
-    emit('changed')
+    changed()
   } catch (e) {
     notifyError(e)
   }
