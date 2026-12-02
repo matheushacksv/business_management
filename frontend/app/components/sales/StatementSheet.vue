@@ -18,6 +18,11 @@ const groups = computed(() => {
 const commissionsTotal = computed(() => groups.value.reduce((s, g) => s + g.total, 0))
 const adjustmentsTotal = computed(() => props.data.adjustments.reduce((s, a) => s + Number(a.amount), 0))
 const total = computed(() => salary.value + adjustmentsTotal.value + commissionsTotal.value)
+// "novembro de 2026" → "Novembro de 2026"
+const longMonth = (iso: string) => new Date(`${iso.slice(0, 7)}-15T12:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+  .replace(/^./, m => m.toUpperCase())
+const today = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })
+  .replace(/ de (\p{L})/u, (_, m: string) => ` de ${m.toUpperCase()}`)
 const rule = (c: Commission) => c.percent != null
   ? `${Number(c.percent).toLocaleString('pt-BR')}% de ${formatMoney(c.sale_amount)} − ${Number(c.tax_rate).toLocaleString('pt-BR')}% imp.`
   : 'valor fixo'
@@ -93,41 +98,66 @@ const rule = (c: Commission) => c.percent != null
     </SPanel>
 
     <Teleport to="body">
-      <div class="s-print hidden print:block">
-        <h1>Demonstrativo · {{ data.salesperson.name }}</h1>
-        <p>Pagamento {{ monthLabel(data.month) }} · ref. {{ monthLabel(data.sales_month) }}</p>
-        <table>
-          <tbody>
-            <tr><td><b>Fixo</b></td><td><b>{{ formatMoney(salary) }}</b></td></tr>
-          </tbody>
-        </table>
+      <div class="s-print statement hidden print:block">
+        <header class="st-head">
+          <div>
+            <p class="st-brand">Grupo Enriquecedor</p>
+            <h1>Demonstrativo de comissões</h1>
+          </div>
+          <div class="st-who">
+            <p class="st-name">{{ data.salesperson.name }}</p>
+            <p>Pagamento {{ monthLabel(data.month) }} · referência {{ monthLabel(data.sales_month) }}</p>
+          </div>
+        </header>
+
+        <div class="st-cards">
+          <div><span>Fixo</span><b>{{ formatMoney(salary) }}</b></div>
+          <div><span>Ajustes</span><b>{{ formatMoney(adjustmentsTotal) }}</b></div>
+          <div><span>Comissões</span><b>{{ formatMoney(commissionsTotal) }}</b></div>
+          <div class="st-total"><span>Total a receber</span><b>{{ formatMoney(total) }}</b></div>
+        </div>
+
         <template v-if="data.adjustments.length">
           <h2>Ajustes</h2>
-          <table>
+          <table class="st-table">
             <tbody>
               <tr v-for="a in data.adjustments" :key="a.id"><td>{{ a.description }}</td><td>{{ formatMoney(a.amount) }}</td></tr>
-              <tr><td><b>Subtotal</b></td><td><b>{{ formatMoney(adjustmentsTotal) }}</b></td></tr>
+              <tr class="st-sub"><td>Subtotal</td><td>{{ formatMoney(adjustmentsTotal) }}</td></tr>
             </tbody>
           </table>
         </template>
         <template v-for="g in groups" :key="g.kind">
           <h2>{{ LABELS.commissionKind[g.kind] }}</h2>
-          <table>
+          <table class="st-table">
+            <thead><tr><th>Cliente</th><th>Venda</th><th>Regra</th><th>Valor</th></tr></thead>
             <tbody>
               <tr v-for="c in g.rows" :key="c.id">
-                <td>{{ c.contact_name ?? `Venda #${c.sale_id}` }}{{ c.description ? ` · ${c.description}` : '' }}<small>{{ formatDate(c.sale_date) }} · {{ c.company_name }} · {{ rule(c) }}</small></td>
+                <td>{{ c.contact_name ?? `Venda #${c.sale_id}` }}{{ c.description ? ` · ${c.description}` : '' }}<small>{{ c.company_name }}</small></td>
+                <td>{{ formatDate(c.sale_date) }}</td>
+                <td>{{ rule(c) }}</td>
                 <td>{{ formatMoney(c.amount) }}</td>
               </tr>
-              <tr><td><b>Subtotal</b></td><td><b>{{ formatMoney(g.total) }}</b></td></tr>
+              <tr class="st-sub"><td colspan="3">Subtotal</td><td>{{ formatMoney(g.total) }}</td></tr>
             </tbody>
           </table>
         </template>
-        <table>
-          <tbody>
-            <tr class="total"><td>Total a receber</td><td>{{ formatMoney(total) }}</td></tr>
-          </tbody>
-        </table>
-        <footer>O Henriquecedor · emitido em {{ new Date().toLocaleDateString('pt-BR') }}</footer>
+
+        <div class="st-grand"><span>Total a receber</span><b>{{ formatMoney(total) }}</b></div>
+
+        <section class="st-decl">
+          <p>Declaro que revisei as informações constantes neste relatório de comissões referente ao período de
+            <b>{{ longMonth(data.sales_month) }}</b>, estando ciente dos valores apurados, critérios aplicados e condições
+            consideradas para o cálculo.</p>
+          <p>Reconheço que os valores apresentados refletem as regras previamente acordadas para comissionamento, incluindo
+            eventuais ajustes decorrentes de inadimplência, cancelamentos, estornos ou políticas internas vigentes.</p>
+          <p>Declaro ainda minha concordância com a sistemática de cálculo e valores aqui descritos, não tendo quaisquer
+            ressalvas ou questionamentos a apresentar.</p>
+          <p class="st-place">Florianópolis, {{ today }}</p>
+          <div class="st-sign">
+            <div />
+            <p>{{ data.salesperson.name.toUpperCase() }}</p>
+          </div>
+        </section>
       </div>
     </Teleport>
   </div>
