@@ -9,6 +9,11 @@ type Stage = components['schemas']['StageOut']
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ cardId: number | null; stages: Stage[]; assignees: { label: string; value: number }[] }>()
 const emit = defineEmits<{ changed: [] }>()
+const dunningVersion = useState('dunning-version', () => 0)  // funnel, agenda and the tasks areas reload
+function changed() {
+  dunningVersion.value++
+  emit('changed')
+}
 
 const { api, unwrap, notifyError, notifySuccess } = useApi()
 const auth = useAuth()
@@ -61,7 +66,7 @@ async function addNote() {
     }))
     note.open = false
     await load()
-    emit('changed')
+    changed()
   } catch (e) {
     notifyError(e)
   } finally {
@@ -74,7 +79,7 @@ async function patchCard(body: { stage_id?: number; assignee_id?: number | null;
   paid_amounts?: Record<string, string> }) {
   try {
     card.value = await unwrap(api.PATCH('/api/dunning/card/{card_id}', { params: { path: { card_id: props.cardId! } }, body }))
-    emit('changed')
+    changed()
     if (card.value.closed_at) await load()
   } catch (e) {
     notifyError(e)
@@ -102,7 +107,7 @@ async function renegotiate() {
         down_payment: reneg.down_payment ? reneg.down_payment.toFixed(2) : null, down_payment_date: reneg.down_payment ? reneg.down_payment_date : null },
     }))
     reneg.open = false
-    emit('changed')
+    changed()
     await load()
   } catch (e) {
     notifyError(e)
@@ -125,7 +130,7 @@ async function editContact() {
   }
 }
 async function contactSaved() {
-  emit('changed')
+  changed()
   await load()
 }
 
@@ -146,7 +151,7 @@ async function confirmSplit() {
       body: { amount: split.amount!.toFixed(2), date: split.date, paid: split.paid, rest_date: split.rest_date },
     }))
     split.open = false
-    emit('changed')
+    changed()
     await load()
   } catch (e) {
     notifyError(e)
@@ -168,7 +173,7 @@ async function confirmFlex() {
       params: { path: { card_id: props.cardId! } }, body: { due: flex.due, transaction_ids: flex.ids },
     }))
     notifySuccess(`Vencimento flexibilizado para ${formatDate(flex.due)}`)
-    emit('changed')
+    changed()
     await load()
     // the modal turns into the payment links to send (company without Asaas: none, it just closes)
     flex.links = installments.value.filter(i => flex.ids.includes(i.id) && i.asaas_url)
@@ -214,7 +219,7 @@ async function dismiss() {
     await unwrap(api.DELETE('/api/dunning/card/{card_id}', { params: { path: { card_id: props.cardId! } } }))
     notifySuccess('Card excluído')
     open.value = false
-    emit('changed')
+    changed()
   } catch (e) {
     notifyError(e)
   }
@@ -234,7 +239,7 @@ async function patchActivity(a: Activity, body: Record<string, unknown>) {
   try {
     await unwrap(api.PATCH('/api/dunning/activity/{activity_id}', { params: { path: { activity_id: a.id } }, body }))
     await load()
-    emit('changed')
+    changed()
   } catch (e) {
     notifyError(e)
   }
@@ -244,7 +249,7 @@ async function removeActivity(a: Activity) {
   try {
     await unwrap(api.DELETE('/api/dunning/activity/{activity_id}', { params: { path: { activity_id: a.id } } }))
     await load()
-    emit('changed')
+    changed()
   } catch (e) {
     notifyError(e)
   }
@@ -260,7 +265,7 @@ async function addActivity() {
     }))
     Object.assign(form, { open: false, title: '', message: '', due_date: today() })
     await load()
-    emit('changed')
+    changed()
   } catch (e) {
     notifyError(e)
   }
@@ -272,7 +277,7 @@ const callsList = ref<{ load: () => void; dial: () => void; calling: boolean } |
 const callingId = ref<number | null>(null)
 function callFor(a: Activity) {
   callingId.value = a.id
-  call({ activity_id: a.id }, () => { callsList.value?.load(); load(); emit('changed') })
+  call({ activity_id: a.id }, () => { callsList.value?.load(); load(); changed() })
 }
 
 // To do first (by date), then the done ones (latest first); every one shown in full

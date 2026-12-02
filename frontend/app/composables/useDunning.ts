@@ -36,3 +36,23 @@ export async function notifyPaidOff(view: () => void) {
     actions: [{ label: 'Ver resolvidos', variant: 'outline', onClick: view }],
   })
 }
+
+/** Pending dunning activities of the cards assigned to me (overdue up to a week ahead), shared by the tasks areas.
+ *  The floating buttons (always mounted) load it; bump useState('dunning-version') after a change to reload. */
+export function useMyActivities() {
+  const auth = useAuth()
+  const { api, unwrap, notifyError } = useApi()
+  const items = useState<components['schemas']['AgendaOut'][]>('my-activities', () => [])
+  const version = useState('dunning-version', () => 0)
+  const due = computed(() => items.value.filter(a => a.due_date <= today()).length)
+  async function load() {
+    const me = auth.me.value
+    if (!me?.id || !auth.can('dunning') || !auth.can('tasks')) return (items.value = [])
+    try {
+      items.value = await unwrap(api.GET('/api/dunning/agenda', { params: { query: { assignee_id: me.id, until: addDays(today(), 7) } } }))
+    } catch (e) {
+      notifyError(e)
+    }
+  }
+  return { items, due, version, load }
+}

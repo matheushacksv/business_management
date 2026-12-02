@@ -6028,6 +6028,8 @@ export interface components {
             contact_name: string;
             /** Company Name */
             company_name: string;
+            /** Stage Name */
+            stage_name: string;
             /** Assignee Name */
             assignee_name?: string | null;
         };
@@ -10991,6 +10993,7 @@ export interface operations {
         parameters: {
             query?: {
                 assignee_id?: number | null;
+                until?: string | null;
             };
             header?: never;
             path?: never;

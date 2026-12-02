@@ -385,7 +385,7 @@ def agenda_service(*, user: User, assignee_id=None, until: dt.date | None = None
     qs = (Activity.objects.filter(done_at__isnull=True, skipped=False, card__closed_at__isnull=True,
                                   card__company__in=list_companies_service(user=user),
                                   due_date__lte=until or timezone.localdate())
-          .select_related('card__contact', 'card__company', 'card__assignee'))
+          .select_related('card__contact', 'card__company', 'card__assignee', 'card__stage'))
     return qs.filter(card__assignee_id=assignee_id) if assignee_id else qs
 
 

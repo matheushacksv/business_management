@@ -34,6 +34,7 @@ function openCard(id: number) {
   selected.value = id
   modalOpen.value = true
 }
+watch(useState('dunning-version', () => 0), load)  // card modal here or ticks in the tasks areas
 </script>
 
 <template>
@@ -61,6 +62,6 @@ function openCard(id: number) {
       </SPanel>
     </div>
 
-    <DunningCardModal v-model:open="modalOpen" :card-id="selected" :stages="stages" :assignees="assignees" @changed="load" />
+    <DunningCardModal v-model:open="modalOpen" :card-id="selected" :stages="stages" :assignees="assignees" />
   </AppPage>
 </template>
