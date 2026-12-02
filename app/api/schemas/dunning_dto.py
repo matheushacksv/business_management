@@ -148,6 +148,7 @@ class ActivityOut(Schema):
 class AgendaOut(ActivityOut):
     contact_name: str = Field(alias='card.contact.name')
     company_name: str = Field(alias='card.company.name')
+    stage_name: str = Field(alias='card.stage.name')
     assignee_name: str | None = None
 
     @staticmethod

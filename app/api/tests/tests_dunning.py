@@ -257,6 +257,9 @@ class DunningTests(TestCase):
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(r.json()['done_by_name'], 'admin@test.com')
         self.assertEqual(self.api('get', '/dunning/agenda').json(), [])  # day 1 done, the rest is in the future
+        ahead = self.api('get', f'/dunning/agenda?assignee_id={self.admin.pk}&until=2099-12-31').json()  # "mine" in the tasks area
+        self.assertEqual([(a['card_id'], a['stage_name']) for a in ahead], [(card['id'], Stage.objects.get(pk=Cadence.objects.get().stage_id).name)])
+        self.assertEqual(self.api('get', f'/dunning/agenda?assignee_id={self.admin.pk + 1}&until=2099-12-31').json(), [])
         p = self.api('get', '/dunning/productivity?start=2026-11-01&end=2099-12-31').json()
         me = p['people'][0]
         self.assertEqual((me['done'], me['messages'], me['no_answer'], me['pending']), (1, 1, 1, 1))  # step 2 created on completion

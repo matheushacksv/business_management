@@ -75,6 +75,7 @@ const ACTIVITY_TONES = {
   future: { text: 'text-dimmed', dot: 'bg-(--ui-text-dimmed)' },
 }
 const activityTone = (d: string) => ACTIVITY_TONES[d < today() ? 'late' : d === today() ? 'today' : 'future']
+watch(useState('dunning-version', () => 0), load)  // card modal here or ticks in the tasks areas
 </script>
 
 <template>
@@ -165,6 +166,6 @@ const activityTone = (d: string) => ACTIVITY_TONES[d < today() ? 'late' : d === 
       </section>
     </div>
 
-    <DunningCardModal v-model:open="modalOpen" :card-id="selected" :stages="stages" :assignees="assignees" @changed="load" />
+    <DunningCardModal v-model:open="modalOpen" :card-id="selected" :stages="stages" :assignees="assignees" />
   </AppPage>
 </template>

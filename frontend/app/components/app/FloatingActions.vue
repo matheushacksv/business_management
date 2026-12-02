@@ -9,8 +9,12 @@ const assistantOpen = useState('assistant-open', () => false)
 const tasksVersion = useState('tasks-version', () => 0)  // bumped by every create/tick/edit: lists here reload
 
 const taskOpen = ref(false)
-const view = ref<'open' | 'today' | 'done'>('open')
-const VIEWS = [{ label: 'Abertas', value: 'open' }, { label: 'Hoje', value: 'today' }, { label: 'Concluídas', value: 'done' }]
+const view = ref<'open' | 'today' | 'done' | 'dunning'>('open')
+const mine = useMyActivities()  // dunning activities of my cards: own tab, only when there are some
+const VIEWS = computed(() => [
+  { label: 'Abertas', value: 'open' }, { label: 'Hoje', value: 'today' }, { label: 'Concluídas', value: 'done' },
+  ...(mine.items.value.length ? [{ label: mine.due.value ? `Cobrança (${mine.due.value})` : 'Cobrança', value: 'dunning' }] : []),
+])
 const openTasks = ref<Task[]>([])  // always loaded: feeds the badge, "Abertas" and "Hoje"
 const doneTasks = ref<Task[]>([])
 
@@ -34,6 +38,9 @@ async function loadDone() {
 watch(() => [auth.me.value?.id, tasksVersion.value], loadOpen, { immediate: true })
 watch([tasksVersion, view, taskOpen], loadDone)
 watch(taskOpen, (open) => { if (open) view.value = 'open' })
+watch(() => [auth.me.value?.id, mine.version.value], mine.load, { immediate: true })
+watch(() => mine.items.value.length, (n) => { if (!n && view.value === 'dunning') view.value = 'open' })
+const badge = computed(() => openTasks.value.length + mine.due.value)
 
 const list = computed(() => view.value === 'done' ? doneTasks.value
   : view.value === 'today' ? openTasks.value.filter(t => t.due_date && t.due_date <= today())
@@ -47,13 +54,20 @@ function openTask(id: number) {
   selected.value = id
   drawerOpen.value = true
 }
+const cardId = ref<number | null>(null)
+const cardOpen = ref(false)
+function openCard(id: number) {
+  taskOpen.value = false
+  cardId.value = id
+  cardOpen.value = true
+}
 </script>
 
 <template>
   <div v-show="!assistantOpen" class="fixed right-4 bottom-4 z-40 flex flex-col items-center gap-2">
     <UPopover v-if="auth.can('tasks')" v-model:open="taskOpen" :content="{ side: 'top', align: 'end' }">
       <UTooltip text="Tarefas" :disabled="taskOpen">
-        <UChip :text="openTasks.length" :show="openTasks.length > 0" size="3xl" color="neutral" inset>
+        <UChip :text="badge" :show="badge > 0" size="3xl" color="neutral" inset>
           <UButton icon="i-lucide-list-plus" color="neutral" variant="outline" class="rounded-full bg-default p-2.5 shadow-lg"
                    aria-label="Tarefas" />
         </UChip>
@@ -66,7 +80,10 @@ function openTask(id: number) {
             <UButton to="/tasks" icon="i-lucide-arrow-up-right" size="xs" color="neutral" variant="ghost" aria-label="Abrir tarefas"
                      @click="taskOpen = false" />
           </div>
-          <ul class="-mx-1 min-h-0 flex-1 divide-y divide-default overflow-y-auto">
+          <ul v-if="view === 'dunning'" class="-mx-1 min-h-0 flex-1 divide-y divide-default overflow-y-auto">
+            <TasksActivityRow v-for="a in mine.items.value" :key="a.id" :activity="a" compact @open="openCard" />
+          </ul>
+          <ul v-else class="-mx-1 min-h-0 flex-1 divide-y divide-default overflow-y-auto">
             <TasksRow v-for="t in list" :key="t.id" :task="t" compact @open="openTask" />
             <li v-if="!list.length" class="px-2 py-2 text-sm text-dimmed">Nenhuma tarefa</li>
           </ul>
@@ -78,4 +95,5 @@ function openTask(id: number) {
     </UTooltip>
   </div>
   <TasksDrawer v-if="auth.can('tasks')" v-model:open="drawerOpen" :task-id="selected" />
+  <TasksDunningCard v-if="cardId" v-model:open="cardOpen" :card-id="cardId" />
 </template>

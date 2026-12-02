@@ -10131,6 +10131,23 @@
        "title": "Assignee Id"
       },
       "required": false
+     },
+     {
+      "in": "query",
+      "name": "until",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Until"
+      },
+      "required": false
      }
     ],
     "responses": {
@@ -22568,6 +22585,10 @@
       "title": "Company Name",
       "type": "string"
      },
+     "stage_name": {
+      "title": "Stage Name",
+      "type": "string"
+     },
      "assignee_name": {
       "anyOf": [
        {
@@ -22591,7 +22612,8 @@
      "answered",
      "notes",
      "contact_name",
-     "company_name"
+     "company_name",
+     "stage_name"
     ],
     "title": "AgendaOut",
     "type": "object"

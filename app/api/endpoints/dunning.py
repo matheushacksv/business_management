@@ -1,3 +1,5 @@
+import datetime as dt
+
 from ninja import Query, Router
 
 from api.schemas.dunning_dto import (
@@ -129,8 +131,8 @@ def delete_activity_endpoint(request, activity_id: int):
 
 @router.get('/dunning/agenda', response=list[AgendaOut])
 @require_permission('dunning', VIEW)
-def agenda_endpoint(request, assignee_id: int | None = None):
-    return services.agenda_service(user=request.user, assignee_id=assignee_id)
+def agenda_endpoint(request, assignee_id: int | None = None, until: dt.date | None = None):
+    return services.agenda_service(user=request.user, assignee_id=assignee_id, until=until)
 
 
 @router.get('/dunning/assignees', response=list[AssigneeOut])
