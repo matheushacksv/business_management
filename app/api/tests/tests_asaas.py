@@ -26,7 +26,11 @@ class FakeAsaas:
         if path == '/myAccount/commercialInfo':
             return {'cpfCnpj': self.cnpj}
         if method == 'GET':
+            if path.startswith('/payments/'):
+                return {'id': path.rsplit('/', 1)[-1], 'billingType': 'BOLETO', 'value': 1000, 'dueDate': '2026-12-10'}
             return {'data': []}
+        if method == 'PUT' and path.startswith('/payments/'):
+            return {'id': path.rsplit('/', 1)[-1], **(body or {})}
         self.n += 1
         prefix = {'/customers': 'cus', '/payments': 'pay', '/invoices': 'inv'}.get(path, 'x')
         return {'id': f'{prefix}_{self.n}', **({'invoiceUrl': f'https://www.asaas.com/i/{self.n}'} if prefix == 'pay' else {})}
@@ -105,16 +109,18 @@ class AsaasTests(TestCase):
         from apps.dunning.models import Config
         Config.objects.update(start_date=None)
         self.configure()
-        outside = [{'id': 'pay_out1', 'status': 'OVERDUE', 'dueDate': '2026-11-25', 'value': 1000.0, 'externalReference': None,
+        outside = [{'id': 'pay_out1', 'status': 'OVERDUE', 'dueDate': '2026-11-25', 'value': 1000.0,
+                    'billingType': 'BOLETO', 'externalReference': None,
                     'invoiceUrl': 'https://www.asaas.com/i/out1'},
-                   {'id': 'pay_out2', 'status': 'OVERDUE', 'dueDate': '2026-12-10', 'value': 1000.0, 'externalReference': None,
+                   {'id': 'pay_out2', 'status': 'OVERDUE', 'dueDate': '2026-12-10', 'value': 1000.0,
+                    'billingType': 'BOLETO', 'externalReference': None,
                     'invoiceUrl': 'https://www.asaas.com/i/out2'}]
         fake = self.fake
 
         def request(config, method, path, body=None, **query):
             if method == 'GET' and query.get('customer'):
                 return {'data': outside}
-            if method == 'POST' and path.startswith('/payments/pay_out'):
+            if method == 'PUT' and path.startswith('/payments/pay_out'):
                 fake.calls.append((method, path, body, query))
                 return next(p for p in outside if path.endswith(p['id']))
             return fake(config, method, path, body, **query)
@@ -123,8 +129,9 @@ class AsaasTests(TestCase):
             rows = self.client.get(f'/api/dunning/card/{card}/installments', headers=self.auth()).json()
         self.assertEqual([r['asaas_url'] for r in rows], ['https://www.asaas.com/i/out1', 'https://www.asaas.com/i/out2'])
         self.assertEqual(self.fake.made('POST', '/payments'), [])  # no second charge
-        moved = [c for c in self.fake.calls if c[1].startswith('/payments/pay_out')]
+        moved = [c for c in self.fake.calls if c[0] == 'PUT' and c[1].startswith('/payments/pay_out')]
         self.assertEqual([c[2]['dueDate'] for c in moved], ['2026-12-15'] * 2)
+        self.assertTrue(all(c[2]['billingType'] == 'BOLETO' and c[2]['value'] == 1000.0 for c in moved))
         self.assertTrue(all(c[2]['externalReference'].startswith('tx-') for c in moved))
 
     @patch('django.utils.timezone.localdate', lambda *a: date(2026, 12, 15))
@@ -221,7 +228,8 @@ class AsaasTests(TestCase):
         self.assertEqual((part['reference'], part['amount'], part['status']), ('1/2a', '400.00', 'realized'))
         self.assertEqual(Transaction.objects.get(pk=part['id']).sale_id, self.sale.pk)
         self.assertEqual((rest['id'], rest['reference'], rest['date'], rest['status']), (tx.pk, '1/2b', '2026-12-14', 'planned'))
-        self.assertEqual(self.fake.calls[-1][:3], ('POST', f'/payments/{tx.asaas_id}', {'dueDate': '2026-12-14', 'value': float(Decimal(rest['amount']))}))
+        self.assertEqual(self.fake.calls[-1][:3], ('PUT', f'/payments/{tx.asaas_id}', {
+            'billingType': 'BOLETO', 'dueDate': '2026-12-14', 'value': float(Decimal(rest['amount']))}))
         self.assertFalse([c for c in self.fake.calls if c[1].endswith('/receiveInCash')])  # the paid part had no charge
 
     def test_edits_and_deletes_follow_to_asaas(self):
@@ -229,7 +237,8 @@ class AsaasTests(TestCase):
         self.client.post(f'/api/sale/{self.sale.pk}/asaas-charges', headers=self.auth())
         tx = Transaction.objects.filter(series__isnull=False).first()
         finance.update_transaction_service(user=self.admin, transaction_id=tx.pk, date=date(2026, 12, 15))
-        self.assertEqual(self.fake.calls[-1][:3], ('POST', f'/payments/{tx.asaas_id}', {'dueDate': '2026-12-15', 'value': float(tx.amount)}))
+        self.assertEqual(self.fake.calls[-1][:3], ('PUT', f'/payments/{tx.asaas_id}', {
+            'billingType': 'BOLETO', 'dueDate': '2026-12-15', 'value': float(tx.amount)}))
         self.hook({'event': 'PAYMENT_UPDATED', 'payment': {'id': tx.asaas_id, 'dueDate': '2026-12-20', 'value': 1500}})
         tx.refresh_from_db()
         self.assertEqual((tx.date, tx.amount), (date(2026, 12, 20), Decimal('1500')))
@@ -256,7 +265,7 @@ class AsaasTests(TestCase):
         r = flex({'due': '2026-12-18'})
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(r.json()['overdue_count'], 2)
-        moved = {c[1]: c[2] for c in self.fake.calls if c[0] == 'POST' and c[2] == {'dueDate': '2026-12-18'}}
+        moved = {c[1]: c[2] for c in self.fake.calls if c[0] == 'PUT' and c[2] and c[2]['dueDate'] == '2026-12-18'}
         self.assertEqual(set(moved), {f'/payments/{down.asaas_id}', f'/payments/{late.asaas_id}'})
         down.refresh_from_db(), late.refresh_from_db()
         self.assertEqual((down.date, late.date), (date(2026, 11, 25), date(2026, 12, 10)))  # still late
@@ -297,7 +306,7 @@ class AsaasTests(TestCase):
                          {down.pk: '2026-12-18', late.pk: '2026-12-20'})
         self.assertEqual(self.client.get(f'/api/transaction/{down.pk}', headers=self.auth()).json()['flex_due'],
                          '2026-12-18')
-        moved = {c[1]: c[2]['dueDate'] for c in self.fake.calls if c[0] == 'POST' and c[2] and 'dueDate' in c[2]}
+        moved = {c[1]: c[2]['dueDate'] for c in self.fake.calls if c[0] == 'PUT' and c[2] and 'dueDate' in c[2]}
         self.assertEqual(moved[f'/payments/{down.asaas_id}'], '2026-12-18')
         self.assertEqual(moved[f'/payments/{late.asaas_id}'], '2026-12-20')
         self.assertEqual(CardNote.objects.filter(card_id=card, text__startswith='Vencimento flexibilizado').count(), 2)
@@ -326,7 +335,8 @@ class AsaasTests(TestCase):
         r = patch_tx(down, {'date': '2026-12-17', 'notes': 'combinado', 'amount': '1050'})
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual((r.json()['date'], r.json()['notes']), ('2026-11-25', 'combinado'))
-        self.assertEqual(self.fake.calls[-1][1:3], (f'/payments/{down.asaas_id}', {'dueDate': '2026-12-17'}))  # after the value sync
+        self.assertEqual(self.fake.calls[-1][1:3], (f'/payments/{down.asaas_id}', {
+            'billingType': 'BOLETO', 'dueDate': '2026-12-17', 'value': 1050.0}))  # after the value sync
         self.assertTrue(CardNote.objects.filter(card_id=card, text__startswith='Vencimento flexibilizado para 17/12/2026').exists())
         down.refresh_from_db()
         self.assertEqual(down.flex_due, date(2026, 12, 17))
@@ -337,7 +347,8 @@ class AsaasTests(TestCase):
         late.refresh_from_db()
         self.assertEqual(late.date, date(2026, 12, 10))
         self.assertEqual(late.flex_due, date(2026, 12, 20))
-        self.assertEqual(self.fake.calls[-1][1:3], (f'/payments/{late.asaas_id}', {'dueDate': '2026-12-20'}))
+        self.assertEqual(self.fake.calls[-1][1:3], (f'/payments/{late.asaas_id}', {
+            'billingType': 'BOLETO', 'dueDate': '2026-12-20', 'value': 1000.0}))
         self.assertEqual([c['id'] for c in self.client.get('/api/dunning/card?outcome=open', headers=self.auth()).json()], [card])
         # not late: a plain date change
         self.assertEqual(patch_tx(future, {'date': '2027-01-20'}).json()['date'], '2027-01-20')

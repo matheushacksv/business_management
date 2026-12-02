@@ -169,10 +169,18 @@ def _outside_charge(config: AsaasConfig, customer: str, tx: Transaction, ref: st
     if not near or (len(near) > 1 and near[0][0] == near[1][0]):  # none, or two equally close: create a new one
         return None
     payment = near[0][2]
-    body = {'externalReference': ref}
+    payment_due = dt.date.fromisoformat(payment['dueDate'])
     if payment['status'] == 'OVERDUE':
-        body['dueDate'] = max(due, timezone.localdate()).isoformat()
-    return {**payment, **request(config, 'POST', f'/payments/{payment["id"]}', body)}
+        payment_due = max(due, timezone.localdate())
+    return {**payment, **_update_payment(
+        config, payment, payment_due, Decimal(str(payment['value'])), externalReference=ref,
+    )}
+
+
+def _update_payment(config: AsaasConfig, payment: dict, due: dt.date, value: Decimal, **fields) -> dict:
+    return request(config, 'PUT', f'/payments/{payment["id"]}', {
+        'billingType': payment['billingType'], 'value': float(value), 'dueDate': due.isoformat(), **fields,
+    })
 
 
 def ensure_charge(tx: Transaction, due: dt.date) -> str:
@@ -221,7 +229,8 @@ def sync_charge(tx: Transaction, deleted: bool = False) -> None:
         request(config, 'DELETE', f'/payments/{tx.asaas_id}')
     else:
         due = max(tx.date, timezone.localdate())  # late installment: Asaas refuses past due dates
-        request(config, 'POST', f'/payments/{tx.asaas_id}', {'dueDate': due.isoformat(), 'value': float(tx.amount)})
+        payment = request(config, 'GET', f'/payments/{tx.asaas_id}')
+        _update_payment(config, payment, due, tx.amount)
 
 
 def move_charge(tx: Transaction, due: dt.date) -> str:
@@ -229,7 +238,9 @@ def move_charge(tx: Transaction, due: dt.date) -> str:
     keeps its real due date. Company without Asaas: ''."""
     url = ensure_charge(tx, due)
     if tx.asaas_id:
-        request(_config(tx.company_id), 'POST', f'/payments/{tx.asaas_id}', {'dueDate': due.isoformat()})  # type:ignore
+        config = _config(tx.company_id)  # type:ignore
+        payment = request(config, 'GET', f'/payments/{tx.asaas_id}')
+        _update_payment(config, payment, due, tx.amount)
     return url
 
 
