@@ -109,6 +109,17 @@ class PipedriveWebhookTests(TestCase):
         self.assertEqual(r.json()['status'], 'processed', r.json())
         self.assertEqual(Sale.objects.count(), 1)
 
+    def test_failed_deal_can_be_edited_and_reprocessed(self):
+        self.post({**DEAL, 'company_document': '00.000.000/0001-00'})
+        event = WebhookEvent.objects.get()
+        url = f'/api/integrations/events/{event.pk}'
+        r = self.client.put(url, data={'payload': {**event.payload, 'company_document': self.company.cnpj}},
+                             content_type='application/json', headers=self.auth())
+        self.assertEqual(r.json()['status'], 'processed', r.json())
+        self.assertEqual(WebhookEvent.objects.get().payload['company_document'], self.company.cnpj)
+        r = self.client.put(url, data={'payload': DEAL}, content_type='application/json', headers=self.auth())
+        self.assertEqual(r.status_code, 400)  # only failed events are editable
+
     def test_missing_fields_and_unknown_seller(self):
         self.assertEqual(self.post({'deal_id': 1}).json()['status'], 'error')
         r = self.post({**DEAL, 'owner_name': 'Ninguém'}).json()

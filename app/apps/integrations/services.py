@@ -246,8 +246,13 @@ def _receivables(user: User, sale: Sale, data: DealPayload, config: PipedriveCon
     return []
 
 
-def reprocess_event_service(*, event_id: int) -> WebhookEvent:
+def reprocess_event_service(*, event_id: int, payload: dict | None = None) -> WebhookEvent:
+    """`payload`: a failed Pipedrive deal corrected by hand (the automation does not resend edited deals)."""
     event = WebhookEvent.objects.get(pk=event_id)
+    if payload is not None:
+        if event.source != 'pipedrive' or event.status != EventStatus.ERROR:
+            raise ValidationError('Só dá para editar negócio do Pipedrive com erro')
+        event.payload = payload
     if event.source == 'asaas':
         from apps.integrations import asaas
         return asaas.process_event_service(event=event)

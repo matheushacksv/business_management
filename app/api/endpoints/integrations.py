@@ -9,7 +9,7 @@ from ninja.pagination import PageNumberPagination, paginate
 from api.schemas.integrations_dto import (
     AsaasConfigIn, AsaasConfigOut, BlingConfigIn, BlingConfigOut, BlingNatureOut, CallOut, ChargesOut, CredentialsOut,
     EventOut, PhoneLineIn, PhoneLineOut, PipedriveConfigIn, PipedriveConfigOut, ReconcileApplyIn, ReconcileApplyOut,
-    MapCustomerIn, ReconcileParams, ReconcileRowOut, UrlOut, WebhookResult,
+    MapCustomerIn, ReconcileParams, EventIn, ReconcileRowOut, UrlOut, WebhookResult,
 )
 from apps.companies.models import Company
 from apps.finance.models import SubGroup
@@ -79,6 +79,13 @@ def list_events(request, status: str | None = None, source: str | None = None):
 @require_permission('users', CHANGE)
 def reprocess_event(request, event_id: int):
     return services.reprocess_event_service(event_id=event_id)
+
+
+@router.put('/integrations/events/{event_id}', response=EventOut)
+@require_permission('users', CHANGE)
+def edit_event(request, event_id: int, data: EventIn):
+    """Fixes a failed Pipedrive deal by hand and reprocesses it."""
+    return services.reprocess_event_service(event_id=event_id, payload=data.payload)
 
 
 # Asaas
