@@ -58,6 +58,9 @@ class AsaasTests(TestCase):
         patcher = patch('apps.integrations.asaas.request', self.fake)
         patcher.start()
         self.addCleanup(patcher.stop)
+        today = patch('django.utils.timezone.localdate', lambda *a: date(2026, 11, 1))  # tests set their own when it matters
+        today.start()
+        self.addCleanup(today.stop)
 
     def auth(self):
         return {'Authorization': f'Bearer {AccessToken.for_user(self.admin)}'}  # type:ignore
@@ -157,6 +160,13 @@ class AsaasTests(TestCase):
         future.refresh_from_db()
         self.assertEqual(future.date, date(2027, 1, 20))
 
+    @patch('django.utils.timezone.localdate', lambda *a: date(2026, 12, 1))
+    def test_past_due_installment_is_skipped_not_blocking_the_others(self):
+        self.configure()
+        r = self.client.post(f'/api/sale/{self.sale.pk}/asaas-charges', headers=self.auth())
+        self.assertEqual(r.json(), {'created': 2}, r.content)  # the 25/11 down payment stays for the dunning
+        self.assertEqual(sorted(p[2]['dueDate'] for p in self.fake.made('POST', '/payments')), ['2026-12-10', '2027-01-10'])
+
     def test_key_of_another_account_is_rejected(self):
         self.fake.cnpj = '11111111000111'
         self.assertEqual(self.configure().status_code, 400)
@@ -255,7 +265,8 @@ class AsaasTests(TestCase):
     def test_flex_moves_only_the_charges_and_the_card_stays(self):
         from apps.dunning.models import Activity, Card, CardNote
         self.configure()
-        self.client.post(f'/api/sale/{self.sale.pk}/asaas-charges', headers=self.auth())
+        with patch('django.utils.timezone.localdate', lambda *a: date(2026, 11, 1)):  # charged before they got late
+            self.client.post(f'/api/sale/{self.sale.pk}/asaas-charges', headers=self.auth())
         down, late, future = Transaction.objects.filter(sale=self.sale).order_by('date')
         card = self._card()
         flex = lambda body: self.client.post(f'/api/dunning/card/{card}/flex', data=body, content_type='application/json',  # noqa: E731
@@ -327,7 +338,8 @@ class AsaasTests(TestCase):
     def test_transactions_date_change_of_a_late_installment_in_the_dunning_is_a_flex(self):
         from apps.dunning.models import Card, CardNote
         self.configure()
-        self.client.post(f'/api/sale/{self.sale.pk}/asaas-charges', headers=self.auth())
+        with patch('django.utils.timezone.localdate', lambda *a: date(2026, 11, 1)):  # charged before they got late
+            self.client.post(f'/api/sale/{self.sale.pk}/asaas-charges', headers=self.auth())
         down, late, future = Transaction.objects.filter(sale=self.sale).order_by('date')
         card = self._card()
         patch_tx = lambda tx, body: self.client.patch(f'/api/transaction/{tx.pk}', data=body,  # noqa: E731
