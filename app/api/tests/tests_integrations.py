@@ -99,6 +99,33 @@ class PipedriveWebhookTests(TestCase):
         self.assertEqual((txs[0].amount, txs[0].date), (Decimal('2996.98'), date(2026, 11, 20)))
         self.assertEqual(sum(t.amount for t in txs), Decimal('28996.98'))
 
+    def test_first_installment_on_down_payment_day_moves_to_next_month(self):
+        PipedriveConfig.objects.update(subgroup=self.subgroup)
+        r = self.post({**DEAL, 'down_payment': '2.996,98', 'down_payment_date': '2026-11-30', 'first_installment_date': '2026-11-30'}).json()
+        self.assertEqual(r['status'], 'processed', r)
+        self.assertIn('1ª parcela (30/11/2026) não pode ser no dia da entrada ou antes: movida para 30/12/2026', r['message'])
+        txs = Transaction.objects.order_by('date')
+        self.assertEqual(txs.count(), 11)
+        self.assertEqual((txs[0].amount, txs[0].date), (Decimal('2996.98'), date(2026, 11, 30)))
+        self.assertEqual(txs[1].date, date(2026, 12, 30))
+        self.assertEqual(sum(t.amount for t in txs), Decimal('28996.98'))
+
+    def test_first_installment_before_down_payment_clamps_to_month_end(self):
+        PipedriveConfig.objects.update(subgroup=self.subgroup)
+        r = self.post({**DEAL, 'down_payment': '2.996,98', 'down_payment_date': '2027-01-31', 'first_installment_date': '2027-01-31'}).json()
+        self.assertEqual(r['status'], 'processed', r)
+        self.assertIn('movida para 28/02/2027', r['message'])
+        txs = Transaction.objects.order_by('date')
+        self.assertEqual((txs[0].amount, txs[0].date), (Decimal('2996.98'), date(2027, 1, 31)))
+        self.assertEqual(txs[1].date, date(2027, 2, 28))
+
+    def test_first_installment_kept_without_down_payment(self):
+        PipedriveConfig.objects.update(subgroup=self.subgroup)
+        r = self.post({**DEAL, 'first_installment_date': '2026-11-19'}).json()
+        self.assertEqual(r['status'], 'processed', r)
+        self.assertNotIn('1ª parcela', r['message'])
+        self.assertEqual(Transaction.objects.order_by('date').first().date, date(2026, 11, 19))
+
     def test_error_is_logged_and_can_be_reprocessed(self):
         r = self.post({**DEAL, 'company_document': '00.000.000/0001-00'})
         self.assertEqual((r.status_code, r.json()['status']), (200, 'error'))
