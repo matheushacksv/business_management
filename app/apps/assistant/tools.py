@@ -23,6 +23,8 @@ from apps.investments.services import list_investments_service
 from apps.legal.models import CollectionCase
 from apps.legal.services import checklist_service, list_cases_service
 from apps.sales.services import commission_amount, list_commissions_service, list_sales_service
+from apps.tasks.models import Priority
+from apps.tasks.services import list_tasks_service
 from apps.users.models import User
 
 LIMIT = 50  # rows per answer: the link opens the full list
@@ -499,6 +501,19 @@ def investments_summary(user: User, holder: str | None = None, company_id: int |
     }
 
 
+def tasks(user: User, search: str = '', sector: str | None = None, priority: list[str] | None = None,
+          status: str = 'open', due_to: str | None = None) -> dict:
+    qs = list_tasks_service(search=search, priority=priority, status=status, due_to=_parse_date(due_to, 'due_to'))
+    if sector:
+        qs = qs.filter(sector__name__iexact=sector.strip())
+    return {'tasks': [{
+        'id': t.pk, 'title': t.title, 'description': t.description[:300], 'priority': t.get_priority_display(),
+        'due_date': t.due_date.isoformat() if t.due_date else None, 'sector': t.sector.name if t.sector else None,
+        'done': t.done, 'checklist': f'{t.checklist_done}/{t.checklist_total}' if t.checklist_total else None,  # type:ignore[attr-defined]
+        'link': f'/tasks?task={t.pk}',
+    } for t in qs[:LIMIT]], 'link': '/tasks'}
+
+
 HANDLERS = {
     'search_customers': search_customers,
     'list_transactions': list_transactions,
@@ -514,6 +529,7 @@ HANDLERS = {
     'audit_log': audit_log,
     'compare_months': compare_months,
     'investments_summary': investments_summary,
+    'tasks': tasks,
 }
 
 LABELS: dict[str, str] = {
@@ -531,6 +547,7 @@ LABELS: dict[str, str] = {
     'audit_log': 'Consultando histórico de alterações…',
     'compare_months': 'Comparando meses no DRE…',
     'investments_summary': 'Consultando investimentos…',
+    'tasks': 'Consultando tarefas…',
 }
 
 DEFINITIONS = [
@@ -607,4 +624,11 @@ DEFINITIONS = [
      'input_schema': {'type': 'object', 'properties': {
          'holder': {'type': 'string', 'enum': list(Holder.values)},
          'company_id': {'type': 'integer'}, 'only_active': {'type': 'boolean'}}}},
+    {'name': 'tasks', 'description': 'Tarefas avulsas da equipe (bloco de notas): título, descrição, prioridade, prazo, '
+     'setor e progresso do checklist. Ordem: prioridade alta primeiro, depois prazo. status: open = abertas (padrão), '
+     'done = concluídas, all = todas. sector = nome do setor (Adm, Financeiro, Mkt, RH...). due_to = prazo até (AAAA-MM-DD).',
+     'input_schema': {'type': 'object', 'properties': {
+         'search': {'type': 'string'}, 'sector': {'type': 'string'},
+         'priority': {'type': 'array', 'items': {'type': 'string', 'enum': list(Priority.values)}},
+         'status': {'type': 'string', 'enum': ['open', 'done', 'all']}, 'due_to': {'type': 'string'}}}},
 ]

@@ -2724,6 +2724,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/task-sector": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sectors Endpoint */
+        get: operations["api_endpoints_tasks_list_sectors_endpoint"];
+        put?: never;
+        /** Create Sector Endpoint */
+        post: operations["api_endpoints_tasks_create_sector_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tasks Endpoint */
+        get: operations["api_endpoints_tasks_list_tasks_endpoint"];
+        put?: never;
+        /** Create Task Endpoint */
+        post: operations["api_endpoints_tasks_create_task_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/task/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Task Endpoint */
+        get: operations["api_endpoints_tasks_get_task_endpoint"];
+        put?: never;
+        post?: never;
+        /** Delete Task Endpoint */
+        delete: operations["api_endpoints_tasks_delete_task_endpoint"];
+        options?: never;
+        head?: never;
+        /** Update Task Endpoint */
+        patch: operations["api_endpoints_tasks_update_task_endpoint"];
+        trace?: never;
+    };
+    "/api/task/{task_id}/checklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Checklist Item Endpoint */
+        post: operations["api_endpoints_tasks_add_checklist_item_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/task-checklist/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Checklist Item Endpoint */
+        delete: operations["api_endpoints_tasks_delete_checklist_item_endpoint"];
+        options?: never;
+        head?: never;
+        /** Update Checklist Item Endpoint */
+        patch: operations["api_endpoints_tasks_update_checklist_item_endpoint"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6544,6 +6634,171 @@ export interface components {
             input_tokens: number;
             /** Output Tokens */
             output_tokens: number;
+        };
+        /** SectorOut */
+        SectorOut: {
+            /** Name */
+            name: string;
+            /** Id */
+            id: number;
+            /** Order */
+            order: number;
+        };
+        /** SectorIn */
+        SectorIn: {
+            /** Name */
+            name: string;
+        };
+        /**
+         * Priority
+         * @enum {string}
+         */
+        Priority: "low" | "medium" | "high";
+        /** TaskFilters */
+        TaskFilters: {
+            /**
+             * Search
+             * @default
+             */
+            search: string;
+            /**
+             * Sector Id
+             * @default []
+             */
+            sector_id: number[];
+            /**
+             * Priority
+             * @default []
+             */
+            priority: ("low" | "medium" | "high")[];
+            /**
+             * Status
+             * @default open
+             * @enum {string}
+             */
+            status: "open" | "done" | "all";
+            /** Due From */
+            due_from?: string | null;
+            /** Due To */
+            due_to?: string | null;
+        };
+        /** TaskOut */
+        TaskOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            priority: components["schemas"]["Priority"];
+            /** Due Date */
+            due_date: string | null;
+            sector: components["schemas"]["SectorOut"] | null;
+            /** Done */
+            done: boolean;
+            /** Done At */
+            done_at: string | null;
+            /** Created By Name */
+            created_by_name?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Checklist Total */
+            checklist_total: number;
+            /** Checklist Done */
+            checklist_done: number;
+        };
+        /** TaskChecklistItemOut */
+        TaskChecklistItemOut: {
+            /** Id */
+            id: number;
+            /** Text */
+            text: string;
+            /** Done */
+            done: boolean;
+            /** Order */
+            order: number;
+        };
+        /** TaskDetailOut */
+        TaskDetailOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            priority: components["schemas"]["Priority"];
+            /** Due Date */
+            due_date: string | null;
+            sector: components["schemas"]["SectorOut"] | null;
+            /** Done */
+            done: boolean;
+            /** Done At */
+            done_at: string | null;
+            /** Created By Name */
+            created_by_name?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Checklist Total */
+            checklist_total: number;
+            /** Checklist Done */
+            checklist_done: number;
+            /** Checklist */
+            checklist: components["schemas"]["TaskChecklistItemOut"][];
+        };
+        /** TaskIn */
+        TaskIn: {
+            /** Title */
+            title: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** @default medium */
+            priority: components["schemas"]["Priority"];
+            /** Due Date */
+            due_date?: string | null;
+            /** Sector Id */
+            sector_id?: number | null;
+            /**
+             * Checklist
+             * @default []
+             */
+            checklist: string[];
+        };
+        /** PatchTask */
+        PatchTask: {
+            /** Title */
+            title?: string | null;
+            /** Description */
+            description?: string | null;
+            priority?: components["schemas"]["Priority"] | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Sector Id */
+            sector_id?: number | null;
+            /** Done */
+            done?: boolean | null;
+        };
+        /** TaskChecklistItemIn */
+        TaskChecklistItemIn: {
+            /** Text */
+            text: string;
+        };
+        /** PatchTaskChecklistItem */
+        PatchTaskChecklistItem: {
+            /** Text */
+            text?: string | null;
+            /** Done */
+            done?: boolean | null;
+            /** Order */
+            order?: number | null;
         };
     };
     responses: never;
@@ -11859,6 +12114,241 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActionOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_tasks_list_sectors_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectorOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_tasks_create_sector_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SectorIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectorOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_tasks_list_tasks_endpoint: {
+        parameters: {
+            query?: {
+                search?: string;
+                sector_id?: number[];
+                priority?: ("low" | "medium" | "high")[];
+                status?: "open" | "done" | "all";
+                due_from?: string | null;
+                due_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_tasks_create_task_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDetailOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_tasks_get_task_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDetailOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_tasks_delete_task_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_endpoints_tasks_update_task_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchTask"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDetailOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_tasks_add_checklist_item_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskChecklistItemIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskChecklistItemOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_tasks_delete_checklist_item_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_endpoints_tasks_update_checklist_item_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchTaskChecklistItem"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskChecklistItemOut"];
                 };
             };
         };

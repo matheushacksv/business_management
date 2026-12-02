@@ -82,6 +82,13 @@ export const LABELS = {
   movementKind: { application: 'Aplicação', redemption: 'Resgate', balance: 'Saldo atualizado' } as Record<string, string>,
 }
 
+export const TASK_PRIORITY = {
+  high: { label: 'Alta', color: 'error' },
+  medium: { label: 'Média', color: 'warning' },
+  low: { label: 'Baixa', color: 'neutral' },
+} as const
+export const TASK_PRIORITY_OPTIONS = Object.entries(TASK_PRIORITY).map(([value, p]) => ({ label: p.label, value }))
+
 export const DUNNING_LABELS = {
   activityKind: { message: 'Mensagem', call: 'Ligação', task: 'Tarefa' } as Record<string, string>,
   interactionKind: { reply: 'Resposta do cliente', promise: 'Promessa de pagamento', agreement: 'Acordo', note: 'Observação' } as Record<string, string>,

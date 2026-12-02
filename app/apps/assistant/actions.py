@@ -20,6 +20,8 @@ from apps.finance.services import (
 )
 from apps.integrations.asaas import _config, _label, ensure_charge
 from apps.integrations.invoices import MAX as MAX_INVOICES, issuable, issue_invoices_service
+from apps.tasks.models import Priority, Sector
+from apps.tasks.services import create_task_service
 from apps.users.models import User
 
 PREFIX = 'propose_'
@@ -192,6 +194,27 @@ def _apply_invoices(user, p):
     return f'{sent} enviada(s) para emissão' + (f'; {len(errors)} com erro: ' + '; '.join(errors) if errors else ''), not sent
 
 
+def _check_task(user, args):
+    title, description = str(args.get('title') or '').strip(), str(args.get('description') or '').strip()
+    if not title or len(title) > 200:
+        raise ValidationError('Título da tarefa: de 1 a 200 caracteres')
+    priority = Priority(args.get('priority') or Priority.MEDIUM)
+    due = _date(args['due_date'], 'due_date') if args.get('due_date') else None
+    sector = Sector.objects.get(name__iexact=str(args['sector']).strip()) if args.get('sector') else None
+    lines = [f'Tarefa: {title}', f'Prioridade: {priority.label}', *([f'Setor: {sector.name}'] if sector else []),
+             *([f'Prazo: {due:%d/%m/%Y}'] if due else []), *([f'Descrição: {description}'] if description else [])]
+    return ({'title': title, 'description': description, 'priority': priority.value,
+             'due_date': due.isoformat() if due else None, 'sector': sector.name if sector else None},
+            'Nova tarefa', lines, '/tasks')
+
+
+def _apply_task(user, p):
+    task = create_task_service(user=user, title=p['title'], description=p['description'], priority=p['priority'],
+                               due_date=dt.date.fromisoformat(p['due_date']) if p['due_date'] else None,
+                               sector=Sector.objects.get(name=p['sector']) if p['sector'] else None)
+    return f'Tarefa #{task.pk} criada'
+
+
 KINDS = {
     'settle_transaction': (_check_settle, _apply_settle),
     'change_due_date': (_check_due_date, _apply_due_date),
@@ -199,6 +222,7 @@ KINDS = {
     'contact_note': (_check_note, _apply_note),
     'asaas_charge': (_check_charge, _apply_charge),
     'issue_invoices': (_check_invoices, _apply_invoices),
+    'create_task': (_check_task, _apply_task),
 }
 
 _CONFIRM = ' Só PROPÕE: nada muda até o usuário clicar em Confirmar no card que aparece no chat.'
@@ -231,6 +255,13 @@ DEFINITIONS = [
      'podem ser emitidas e por quê.' + _CONFIRM,
      'input_schema': {'type': 'object', 'properties': {'invoice_ids': {
          'type': 'array', 'items': {'type': 'integer'}, 'minItems': 1, 'maxItems': MAX_INVOICES}}, 'required': ['invoice_ids']}},
+    {'name': 'propose_create_task', 'description': 'Propõe criar uma tarefa avulsa da equipe (aba Tarefas). priority: '
+     'low|medium|high (padrão medium); due_date = prazo AAAA-MM-DD; sector = nome de um setor existente (Adm, '
+     'Financeiro, Mkt, RH...).' + _CONFIRM,
+     'input_schema': {'type': 'object', 'properties': {
+         'title': {'type': 'string'}, 'description': {'type': 'string'},
+         'priority': {'type': 'string', 'enum': list(Priority.values)}, 'due_date': {'type': 'string'},
+         'sector': {'type': 'string'}}, 'required': ['title']}},
 ]
 
 

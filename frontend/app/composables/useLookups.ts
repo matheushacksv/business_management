@@ -13,6 +13,7 @@ interface Lookups {
   salespeople?: S['SalespersonOut'][]
   users?: S['UserOut'][]
   legalStages?: S['LegalStageOut'][]
+  taskSectors?: S['SectorOut'][]
 }
 
 /**
@@ -34,6 +35,7 @@ export function useLookups() {
     salespeople: () => unwrap(api.GET('/api/salesperson', { params: { query: {} } })),
     users: () => unwrap(api.GET('/api/user')),
     legalStages: () => unwrap(api.GET('/api/legal-stage')),
+    taskSectors: () => unwrap(api.GET('/api/task-sector')),
   }
 
   async function ensure<K extends keyof Lookups>(...keys: K[]) {
@@ -62,6 +64,7 @@ export function useLookups() {
     salespeople: computed<Option[]>(() => (cache.value.salespeople ?? []).map(p => ({ label: p.name, value: p.id! }))),
     users: computed<Option[]>(() => (cache.value.users ?? []).map(u => ({ label: u.name || u.email, value: u.id! }))),
     legalStages: computed<Option[]>(() => (cache.value.legalStages ?? []).map(s => ({ label: s.name, value: s.id! }))),
+    taskSectors: computed<Option[]>(() => (cache.value.taskSectors ?? []).map(s => ({ label: s.name, value: s.id }))),
   }
 
   function groupLabel(value?: string | null) {

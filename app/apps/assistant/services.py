@@ -81,6 +81,8 @@ comissões (filtros: month=AAAA-MM, salesperson_id, company_id, status planned|p
 - /invoices — Notas fiscais. Filtros: direction (receive=entrada|issue=saída), kind (service|product), reason \
 (all|issued|missing_invoice|missing_attachment|done|pending), company_id, date_from, date_to. Botão Enviar ao contador.
 - /investments — Investimentos (Importar extrato C6, saldo, rendimento).
+- /tasks — Tarefas avulsas da equipe. Filtros: search, sector_id, priority (low|medium|high), status \
+(open|done|all). ?task=ID abre a tarefa (descrição, checklist, prioridade, prazo, setor).
 - /reports/dre — DRE; /reports/cash-flow — fluxo de caixa; /reports/analysis — análise; /reports/generator — gerador.
 - /registers/companies, /registers/accounts (formas de pagamento), /registers/subgroups — cadastros.
 - /admin/users, /admin/integrations (Pipedrive, Asaas, Bling, API4COM), /admin/audit (auditoria), /admin/import.

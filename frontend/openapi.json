@@ -12028,6 +12028,462 @@
      }
     ]
    }
+  },
+  "/api/task-sector": {
+   "get": {
+    "operationId": "api_endpoints_tasks_list_sectors_endpoint",
+    "summary": "List Sectors Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/SectorOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Tasks"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "post": {
+    "operationId": "api_endpoints_tasks_create_sector_endpoint",
+    "summary": "Create Sector Endpoint",
+    "parameters": [],
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SectorOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Tasks"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SectorIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/task": {
+   "get": {
+    "operationId": "api_endpoints_tasks_list_tasks_endpoint",
+    "summary": "List Tasks Endpoint",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "search",
+      "schema": {
+       "default": "",
+       "title": "Search",
+       "type": "string"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "sector_id",
+      "schema": {
+       "default": [],
+       "items": {
+        "type": "integer"
+       },
+       "title": "Sector Id",
+       "type": "array"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "priority",
+      "schema": {
+       "default": [],
+       "items": {
+        "enum": [
+         "low",
+         "medium",
+         "high"
+        ],
+        "title": "Priority",
+        "type": "string"
+       },
+       "title": "Priority",
+       "type": "array"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "status",
+      "schema": {
+       "default": "open",
+       "enum": [
+        "open",
+        "done",
+        "all"
+       ],
+       "title": "Status",
+       "type": "string"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "due_from",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Due From"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "due_to",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Due To"
+      },
+      "required": false
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TaskOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Tasks"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "post": {
+    "operationId": "api_endpoints_tasks_create_task_endpoint",
+    "summary": "Create Task Endpoint",
+    "parameters": [],
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskDetailOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Tasks"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TaskIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/task/{task_id}": {
+   "get": {
+    "operationId": "api_endpoints_tasks_get_task_endpoint",
+    "summary": "Get Task Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "task_id",
+      "schema": {
+       "title": "Task Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskDetailOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Tasks"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "patch": {
+    "operationId": "api_endpoints_tasks_update_task_endpoint",
+    "summary": "Update Task Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "task_id",
+      "schema": {
+       "title": "Task Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskDetailOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Tasks"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PatchTask"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "delete": {
+    "operationId": "api_endpoints_tasks_delete_task_endpoint",
+    "summary": "Delete Task Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "task_id",
+      "schema": {
+       "title": "Task Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No Content"
+     }
+    },
+    "tags": [
+     "Tasks"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/task/{task_id}/checklist": {
+   "post": {
+    "operationId": "api_endpoints_tasks_add_checklist_item_endpoint",
+    "summary": "Add Checklist Item Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "task_id",
+      "schema": {
+       "title": "Task Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskChecklistItemOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Tasks"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TaskChecklistItemIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/task-checklist/{item_id}": {
+   "patch": {
+    "operationId": "api_endpoints_tasks_update_checklist_item_endpoint",
+    "summary": "Update Checklist Item Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "item_id",
+      "schema": {
+       "title": "Item Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskChecklistItemOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Tasks"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PatchTaskChecklistItem"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "delete": {
+    "operationId": "api_endpoints_tasks_delete_checklist_item_endpoint",
+    "summary": "Delete Checklist Item Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "item_id",
+      "schema": {
+       "title": "Item Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No Content"
+     }
+    },
+    "tags": [
+     "Tasks"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
   }
  },
  "components": {
@@ -23840,6 +24296,540 @@
      "output_tokens"
     ],
     "title": "UsageOut",
+    "type": "object"
+   },
+   "SectorOut": {
+    "properties": {
+     "name": {
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "order": {
+      "title": "Order",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "id",
+     "order"
+    ],
+    "title": "SectorOut",
+    "type": "object"
+   },
+   "SectorIn": {
+    "properties": {
+     "name": {
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "SectorIn",
+    "type": "object"
+   },
+   "Priority": {
+    "enum": [
+     "low",
+     "medium",
+     "high"
+    ],
+    "title": "Priority",
+    "type": "string"
+   },
+   "TaskFilters": {
+    "properties": {
+     "search": {
+      "default": "",
+      "title": "Search",
+      "type": "string"
+     },
+     "sector_id": {
+      "default": [],
+      "items": {
+       "type": "integer"
+      },
+      "title": "Sector Id",
+      "type": "array"
+     },
+     "priority": {
+      "default": [],
+      "items": {
+       "enum": [
+        "low",
+        "medium",
+        "high"
+       ],
+       "title": "Priority",
+       "type": "string"
+      },
+      "title": "Priority",
+      "type": "array"
+     },
+     "status": {
+      "default": "open",
+      "enum": [
+       "open",
+       "done",
+       "all"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "due_from": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due From"
+     },
+     "due_to": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due To"
+     }
+    },
+    "title": "TaskFilters",
+    "type": "object"
+   },
+   "TaskOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "priority": {
+      "$ref": "#/components/schemas/Priority"
+     },
+     "due_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due Date"
+     },
+     "sector": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SectorOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "done": {
+      "title": "Done",
+      "type": "boolean"
+     },
+     "done_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Done At"
+     },
+     "created_by_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created By Name"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "checklist_total": {
+      "title": "Checklist Total",
+      "type": "integer"
+     },
+     "checklist_done": {
+      "title": "Checklist Done",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "description",
+     "priority",
+     "due_date",
+     "sector",
+     "done",
+     "done_at",
+     "created_at",
+     "checklist_total",
+     "checklist_done"
+    ],
+    "title": "TaskOut",
+    "type": "object"
+   },
+   "TaskChecklistItemOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "done": {
+      "title": "Done",
+      "type": "boolean"
+     },
+     "order": {
+      "title": "Order",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "text",
+     "done",
+     "order"
+    ],
+    "title": "TaskChecklistItemOut",
+    "type": "object"
+   },
+   "TaskDetailOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "priority": {
+      "$ref": "#/components/schemas/Priority"
+     },
+     "due_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due Date"
+     },
+     "sector": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SectorOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "done": {
+      "title": "Done",
+      "type": "boolean"
+     },
+     "done_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Done At"
+     },
+     "created_by_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created By Name"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "checklist_total": {
+      "title": "Checklist Total",
+      "type": "integer"
+     },
+     "checklist_done": {
+      "title": "Checklist Done",
+      "type": "integer"
+     },
+     "checklist": {
+      "items": {
+       "$ref": "#/components/schemas/TaskChecklistItemOut"
+      },
+      "title": "Checklist",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "description",
+     "priority",
+     "due_date",
+     "sector",
+     "done",
+     "done_at",
+     "created_at",
+     "checklist_total",
+     "checklist_done",
+     "checklist"
+    ],
+    "title": "TaskDetailOut",
+    "type": "object"
+   },
+   "TaskIn": {
+    "properties": {
+     "title": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+     },
+     "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+     },
+     "priority": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/Priority"
+       }
+      ],
+      "default": "medium"
+     },
+     "due_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due Date"
+     },
+     "sector_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sector Id"
+     },
+     "checklist": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Checklist",
+      "type": "array"
+     }
+    },
+    "required": [
+     "title"
+    ],
+    "title": "TaskIn",
+    "type": "object"
+   },
+   "PatchTask": {
+    "properties": {
+     "title": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "priority": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Priority"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "due_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due Date"
+     },
+     "sector_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sector Id"
+     },
+     "done": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Done"
+     }
+    },
+    "title": "PatchTask",
+    "type": "object"
+   },
+   "TaskChecklistItemIn": {
+    "properties": {
+     "text": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "TaskChecklistItemIn",
+    "type": "object"
+   },
+   "PatchTaskChecklistItem": {
+    "properties": {
+     "text": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Text"
+     },
+     "done": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Done"
+     },
+     "order": {
+      "anyOf": [
+       {
+        "minimum": 0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Order"
+     }
+    },
+    "title": "PatchTaskChecklistItem",
     "type": "object"
    }
   },

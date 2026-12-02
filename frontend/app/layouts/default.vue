@@ -21,6 +21,7 @@ const items = computed<NavigationMenuItem[][]>(() => {
   const can = auth.can
   const finance = [
     { label: 'Início', icon: 'i-lucide-layout-dashboard', to: '/' },
+    ...keep<NavigationMenuItem>([can('tasks') && { label: 'Tarefas', icon: 'i-lucide-list-todo', to: '/tasks' }]),
     ...section('Financeiro', [
       can('transactions') && { label: 'Lançamentos', icon: 'i-lucide-arrow-left-right', to: '/transactions' },
       can('transactions') && { label: 'Notas fiscais', icon: 'i-lucide-receipt-text', to: '/invoices' },
