@@ -15,7 +15,7 @@ from pydantic import BaseModel, ValidationError as PydanticError, field_validato
 
 from apps.companies.models import Company
 from apps.companies.services import normalize_cnpj
-from apps.finance.models import Contact, ContactKind
+from apps.finance.models import Contact, ContactKind, TransactionStatus
 from apps.finance.services import check_customer, parse_amount
 from apps.integrations.models import AsaasConfig, EventStatus, PipedriveConfig, WebhookEvent
 from apps.sales.models import CommissionKind, Plan, Product, Sale, Salesperson
@@ -219,6 +219,9 @@ def _import_deal(data: DealPayload) -> tuple[Sale, list[str]]:
             create_charges_service(user=user, sale_id=sale.pk)
         except ValidationError as e:
             warnings.append(f'Cobranças no Asaas não geradas: {"; ".join(e.messages)}')
+        late = sale.receivables.filter(status=TransactionStatus.PLANNED, asaas_id='').count()
+        if late:
+            warnings.append(f'{late} parcela(s) vencida(s) sem cobrança no Asaas')
     return sale, warnings
 
 

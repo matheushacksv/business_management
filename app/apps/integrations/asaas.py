@@ -128,10 +128,11 @@ def create_charges_service(*, user: User, sale_id: int) -> int:
 
     sale = get_sale_service(user=user, sale_id=sale_id)
     config = _config(sale.company_id)  # type:ignore
-    pending = list(sale.receivables.filter(type=TransactionType.INFLOW, status=TransactionStatus.PLANNED, asaas_id='')
-                   .select_related('series').order_by('date', 'id'))
+    # past due ones are skipped (Asaas refuses past due dates; the dunning charges them): they used to abort them all
+    pending = list(sale.receivables.filter(type=TransactionType.INFLOW, status=TransactionStatus.PLANNED, asaas_id='',
+                                           date__gte=timezone.localdate()).select_related('series').order_by('date', 'id'))
     if not pending:
-        raise ValidationError('Nenhuma parcela a receber sem cobrança')
+        raise ValidationError('Nenhuma parcela a vencer sem cobrança')
     customer = _customer(config, sale.contact)
     with pghistory.context(user=user.pk, source='asaas'):
         for tx in pending:  # saved one by one: a failure halfway keeps what Asaas already has
