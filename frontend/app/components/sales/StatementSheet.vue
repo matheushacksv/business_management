@@ -153,10 +153,7 @@ const rule = (c: Commission) => c.percent != null
           <p>Declaro ainda minha concordância com a sistemática de cálculo e valores aqui descritos, não tendo quaisquer
             ressalvas ou questionamentos a apresentar.</p>
           <p class="st-place">Florianópolis, {{ today }}</p>
-          <div class="st-sign">
-            <div />
-            <p>{{ data.salesperson.name.toUpperCase() }}</p>
-          </div>
+          <p class="st-sign" />
         </section>
       </div>
     </Teleport>
