@@ -134,6 +134,7 @@ def _import_title(company, title: str, rows: list[dict]) -> dict:
             m.save(update_fields=['notes'])
     Movement.objects.bulk_create(movements)
     return {'title': title, 'investment_id': inv.pk, 'created': created, 'movements': len(movements),
+            'applications': [m for m in movements if m.kind == MovementKind.APPLICATION],  # to be told cash or profit
             'matched': len(matched), 'balance': rows[-1]['final'], 'warning': '; '.join(warnings) or None}
 
 

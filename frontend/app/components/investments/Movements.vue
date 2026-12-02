@@ -48,6 +48,18 @@ async function add() {
   }
 }
 
+const manual = ref(false)
+async function setProfit(m: Movement, profit: boolean) {
+  if (m.profit === profit) return
+  try {
+    Object.assign(m, await unwrap(api.PATCH('/api/investment-movement/{movement_id}', { params: { path: { movement_id: m.id! } }, body: { profit } })))
+    emit('changed')
+  } catch (err) {
+    notifyError(err)
+  }
+}
+const said = (m: Movement) => ({ application: 'Aplicou', redemption: 'Resgatou', balance: 'Saldo do extrato' } as Record<string, string>)[m.kind]
+
 async function remove(m: Movement) {
   if (!await confirm({ title: 'Excluir movimento?', description: m.transaction_id ? 'O lançamento no caixa também é excluído.' : undefined })) return
   try {
@@ -63,13 +75,16 @@ async function remove(m: Movement) {
 <template>
   <div class="flex flex-col gap-4">
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      <SStat label="Aplicado" :value="formatMoney(Number(investment.applied) - Number(investment.redeemed))" />
-      <SStat label="Saldo" :value="formatMoney(investment.balance)" tone="primary" />
-      <SStat label="Rendimento" :value="formatMoney(investment.yield_amount)" :tone="Number(investment.yield_amount) < 0 ? 'error' : 'success'" />
-      <SStat label="Rendimento %" :value="investment.yield_percent == null ? '—' : `${Number(investment.yield_percent).toLocaleString('pt-BR')}%`" />
+      <SStat label="Investido" :value="formatMoney(Number(investment.applied) - Number(investment.redeemed))" />
+      <SStat label="Total hoje" :value="formatMoney(investment.balance)" tone="primary" />
+      <SStat label="Rendeu" :value="formatMoney(investment.yield_amount)" :tone="Number(investment.yield_amount) < 0 ? 'error' : 'success'" />
+      <SStat label="Rendeu %" :value="investment.yield_percent == null ? '—' : `${Number(investment.yield_percent).toLocaleString('pt-BR')}%`" />
     </div>
 
-    <form v-if="canChange" class="grid gap-3 sm:grid-cols-6 items-end" @submit.prevent="add">
+    <div v-if="canChange && !manual" class="flex justify-end">
+      <UButton label="Lançar manualmente" icon="i-lucide-plus" size="xs" color="neutral" variant="ghost" @click="manual = true" />
+    </div>
+    <form v-if="canChange && manual" class="grid gap-3 sm:grid-cols-6 items-end" @submit.prevent="add">
       <UFormField label="Data" class="sm:col-span-1">
         <UInput v-model="form.date" type="date" class="w-full" />
       </UFormField>
@@ -89,36 +104,24 @@ async function remove(m: Movement) {
       <UButton type="submit" label="Lançar" icon="i-lucide-plus" :loading="form.saving" :disabled="form.kind !== 'balance' && !form.amount" />
     </form>
 
-    <div class="rounded-xl ring ring-default overflow-hidden">
-      <table class="w-full text-sm">
-        <thead class="text-xs text-muted">
-          <tr>
-            <th class="px-3 py-2 text-left font-medium">Data</th>
-            <th class="px-3 py-2 text-left font-medium">Tipo</th>
-            <th class="px-3 py-2 text-right font-medium">Valor</th>
-            <th class="px-3 py-2 text-left font-medium">Conta</th>
-            <th class="px-3 py-2 text-left font-medium">Observação</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-muted">
-          <tr v-for="m in items" :key="m.id!">
-            <td class="px-3 py-1.5 tabular whitespace-nowrap">{{ formatDate(m.date) }}</td>
-            <td class="px-3 py-1.5">{{ LABELS.movementKind[m.kind] }}</td>
-            <td class="px-3 py-1.5 text-right tabular" :class="{ 'text-success': m.kind === 'application', 'text-error': m.kind === 'redemption' }">
-              {{ formatMoney(m.amount) }}
-            </td>
-            <td class="px-3 py-1.5 text-muted">{{ m.account_name ?? '—' }}</td>
-            <td class="px-3 py-1.5 text-muted">{{ m.notes || '—' }}</td>
-            <td class="px-3 py-1.5 text-right">
-              <UButton v-if="canChange" icon="i-lucide-trash-2" color="neutral" variant="ghost" size="xs" aria-label="Excluir movimento" @click="remove(m)" />
-            </td>
-          </tr>
-          <tr v-if="!items.length">
-            <td colspan="6" class="px-3 py-4 text-center text-muted">Nenhum movimento</td>
-          </tr>
-        </tbody>
-      </table>
+    <div class="rounded-xl ring ring-default divide-y divide-muted text-sm">
+      <div v-for="m in [...items].reverse()" :key="m.id!" class="flex items-center gap-3 px-3 py-2">
+        <span class="w-20 shrink-0 tabular text-muted">{{ formatDate(m.date) }}</span>
+        <div class="min-w-0 flex-1">
+          <p :class="{ 'text-success': m.kind === 'application', 'text-error': m.kind === 'redemption' }">
+            {{ said(m) }} <strong class="tabular">{{ formatMoney(m.amount) }}</strong>
+          </p>
+          <p v-if="m.notes || m.account_name" class="truncate text-xs text-dimmed">{{ [m.account_name, m.notes].filter(Boolean).join(' · ') }}</p>
+        </div>
+        <UFieldGroup v-if="m.kind === 'application'" size="xs">
+          <UButton label="Caixa" :color="m.profit ? 'neutral' : 'primary'" :variant="m.profit ? 'outline' : 'solid'"
+                   :disabled="!canChange" @click="setProfit(m, false)" />
+          <UButton label="Lucros" :color="m.profit ? 'info' : 'neutral'" :variant="m.profit ? 'solid' : 'outline'"
+                   :disabled="!canChange" @click="setProfit(m, true)" />
+        </UFieldGroup>
+        <UButton v-if="canChange" icon="i-lucide-trash-2" color="neutral" variant="ghost" size="xs" aria-label="Excluir movimento" @click="remove(m)" />
+      </div>
+      <p v-if="!items.length" class="px-3 py-4 text-center text-muted">Nenhum movimento</p>
     </div>
   </div>
 </template>

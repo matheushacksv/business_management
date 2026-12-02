@@ -1881,7 +1881,8 @@ export interface paths {
         delete: operations["api_endpoints_investments_delete_movement_endpoint"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Patch Movement Endpoint */
+        patch: operations["api_endpoints_investments_patch_movement_endpoint"];
         trace?: never;
     };
     "/api/dunning/card": {
@@ -5619,6 +5620,8 @@ export interface components {
             yield_percent: string | null;
             /** Balance Date */
             balance_date: string | null;
+            /** Profit Balance */
+            profit_balance: string;
             /** ID */
             id?: number | null;
             /**
@@ -5691,10 +5694,44 @@ export interface components {
             movements: number;
             /** Matched */
             matched: number;
+            /** Applications */
+            applications: components["schemas"]["MovementOut"][];
             /** Balance */
             balance: string;
             /** Warning */
             warning: string | null;
+        };
+        /** MovementOut */
+        MovementOut: {
+            /** Investment Id */
+            investment_id: number;
+            /** Transaction Id */
+            transaction_id: number | null;
+            /** Account Name */
+            account_name?: string | null;
+            /** ID */
+            id?: number | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Kind */
+            kind: string;
+            /** Amount */
+            amount: string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Profit
+             * @default false
+             */
+            profit: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** StatementImportOut */
         StatementImportOut: {
@@ -5722,33 +5759,6 @@ export interface components {
             /** Active */
             active?: boolean | null;
         };
-        /** MovementOut */
-        MovementOut: {
-            /** Investment Id */
-            investment_id: number;
-            /** Transaction Id */
-            transaction_id: number | null;
-            /** Account Name */
-            account_name?: string | null;
-            /** ID */
-            id?: number | null;
-            /**
-             * Date
-             * Format: date
-             */
-            date: string;
-            /** Kind */
-            kind: string;
-            /** Amount */
-            amount: string;
-            /** Notes */
-            notes?: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-        };
         /** CreateMovement */
         CreateMovement: {
             /**
@@ -5772,6 +5782,11 @@ export interface components {
          * @enum {string}
          */
         MovementKind: "application" | "redemption" | "balance";
+        /** PatchMovement */
+        PatchMovement: {
+            /** Profit */
+            profit: boolean;
+        };
         /** CardFilters */
         CardFilters: {
             /**
@@ -10696,6 +10711,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    api_endpoints_investments_patch_movement_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchMovement"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementOut"];
+                };
             };
         };
     };

@@ -9,17 +9,15 @@ const { api, unwrap, download, notifyError } = useApi()
 const lookups = useLookups()
 await lookups.ensure('companies').catch(notifyError)
 const UButton = resolveComponent('UButton')
-const UBadge = resolveComponent('UBadge')
 
 const auth = useAuth()
 const crud = ref<{ reload: () => Promise<void> } | null>(null)
-const filters = reactive({ holder: undefined as string | undefined, company_id: [] as number[], inactive: false })
-const rowFilter = (r: Investment) => (!filters.holder || r.holder === filters.holder)
-  && (!filters.company_id.length || filters.company_id.includes(r.company_id)) && (filters.inactive || r.active)
+const filters = reactive({ company_id: [] as number[], inactive: false })
+const rowFilter = (r: Investment) => (!filters.company_id.length || filters.company_id.includes(r.company_id)) && (filters.inactive || r.active)
 
 const options = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ label, value }))
 const percent = (v: unknown) => v == null ? '—' : `${Number(v).toLocaleString('pt-BR')}%`
-const sum = (rows: Investment[], key: 'balance' | 'yield_amount' | 'applied' | 'redeemed') => rows.reduce((s, r) => s + Number(r[key]), 0)
+const sum = (rows: Investment[], key: 'balance' | 'yield_amount' | 'applied' | 'redeemed' | 'profit_balance') => rows.reduce((s, r) => s + Number(r[key]), 0)
 const balanceBy = (rows: Investment[], key: (r: Investment) => string) => Object.entries(rows.reduce<Record<string, number>>((acc, r) => {
   acc[key(r)] = (acc[key(r)] ?? 0) + Number(r.balance)
   return acc
@@ -36,21 +34,21 @@ const money = (key: keyof Investment) => ({ row }: any) => h('p', { class: 'text
 const columns = [
   { accessorKey: 'institution', header: 'Instituição', cell: ({ row }: any) => h('div', [
     h('p', { class: 'text-highlighted' }, row.original.institution),
-    h('p', { class: 'text-xs text-dimmed' }, [LABELS.investmentKind[row.original.kind], row.original.description].filter(Boolean).join(' · ')),
+    h('p', { class: 'text-xs text-dimmed' }, [LABELS.investmentKind[row.original.kind], row.original.description, row.original.company_name].filter(Boolean).join(' · ')),
   ]) },
-  { accessorKey: 'holder', header: 'Titularidade', cell: ({ row }: any) => h('div', [
-    h(UBadge, { label: LABELS.holder[row.original.holder], color: ({ company: 'primary', profit: 'info' } as Record<string, 'primary' | 'info'>)[row.original.holder] ?? 'neutral', variant: 'subtle' }),
-    h('p', { class: 'text-xs text-dimmed mt-0.5' }, row.original.company_name),
-  ]) },
-  { accessorKey: 'applied', header: right('Aplicado líquido'),
+  { accessorKey: 'applied', header: right('Investido'),
     cell: ({ row }: any) => h('p', { class: 'text-right tabular' }, formatMoney(Number(row.original.applied) - Number(row.original.redeemed))) },
   { accessorKey: 'balance', header: right('Saldo'), cell: ({ row }: any) => h('div', { class: 'text-right' }, [
     h('p', { class: 'tabular text-highlighted' }, formatMoney(row.original.balance)),
     row.original.balance_date ? h('p', { class: 'text-xs text-dimmed' }, `extrato ${formatDate(row.original.balance_date)}`) : null,
   ]) },
-  { accessorKey: 'yield_amount', header: right('Rendimento'), cell: ({ row }: any) => h('div', { class: 'text-right tabular' }, [
+  { accessorKey: 'yield_amount', header: right('Rendeu'), cell: ({ row }: any) => h('div', { class: 'text-right tabular' }, [
     h('p', { class: Number(row.original.yield_amount) < 0 ? 'text-error' : 'text-success' }, formatMoney(row.original.yield_amount)),
     h('p', { class: 'text-xs text-dimmed' }, percent(row.original.yield_percent)),
+  ]) },
+  { id: 'split', header: right('Caixa / Lucros'), cell: ({ row }: any) => h('div', { class: 'text-right tabular text-sm' }, [
+    h('p', `Caixa ${formatMoney(Number(row.original.balance) - Number(row.original.profit_balance))}`),
+    Number(row.original.profit_balance) > 0 ? h('p', { class: 'text-info' }, `Lucros ${formatMoney(row.original.profit_balance)}`) : null,
   ]) },
   { id: 'movements', header: '', cell: ({ row }: any) => h('div', { class: 'flex justify-end' }, h(UButton, {
     label: 'Movimentos', icon: 'i-lucide-arrow-down-up', size: 'xs', color: 'neutral', variant: 'outline',
@@ -60,7 +58,6 @@ const columns = [
 const fields = computed(() => [
   { key: 'institution', label: 'Instituição', required: true },
   { key: 'kind', label: 'Tipo', type: 'select' as const, options: options(LABELS.investmentKind), required: true, default: 'cdb' },
-  { key: 'holder', label: 'Titularidade', type: 'select' as const, options: options(LABELS.holder), required: true, default: 'company' },
   { key: 'company_id', label: 'Empresa', type: 'select' as const, options: lookups.options.companies.value, required: true },
   { key: 'description', label: 'Descrição', span: 2 as const },
   { key: 'notes', label: 'Observações', type: 'textarea' as const },
@@ -85,20 +82,28 @@ const importOpen = ref(false)
                @click="download('/api/investment/export', 'investimentos.xlsx').catch(notifyError)" />
     </template>
     <template #toolbar>
-      <USelect v-model="filters.holder" :items="options(LABELS.holder)" placeholder="Titularidade" class="w-48" />
       <USelectMenu v-model="filters.company_id" :items="lookups.options.companies.value" value-key="value" multiple
                    placeholder="Empresas" class="w-44" />
-      <UButton v-if="filters.holder || filters.company_id.length" icon="i-lucide-x" color="neutral" variant="ghost" aria-label="Limpar filtros"
-               @click="Object.assign(filters, { holder: undefined, company_id: [] })" />
+      <UButton v-if="filters.company_id.length" icon="i-lucide-x" color="neutral" variant="ghost" aria-label="Limpar filtros"
+               @click="filters.company_id = []" />
       <USwitch v-model="filters.inactive" label="Inativos" class="ms-auto" />
     </template>
     <template #summary="{ rows }">
       <div class="grid gap-3 sm:grid-cols-3">
-        <SStat label="Saldo" :value="formatMoney(sum(rows, 'balance'))" tone="primary" icon="i-lucide-piggy-bank" />
-        <SStat label="Aplicado líquido" :value="formatMoney(sum(rows, 'applied') - sum(rows, 'redeemed'))" icon="i-lucide-arrow-down-to-line" />
-        <SStat label="Rendimento" :value="formatMoney(sum(rows, 'yield_amount'))" tone="success" icon="i-lucide-trending-up" />
+        <SStat label="Total hoje" :value="formatMoney(sum(rows, 'balance'))" tone="primary" icon="i-lucide-piggy-bank" />
+        <SStat label="Investido" :value="formatMoney(sum(rows, 'applied') - sum(rows, 'redeemed'))" icon="i-lucide-arrow-down-to-line" />
+        <SStat label="Rendeu" :value="formatMoney(sum(rows, 'yield_amount'))" tone="success" icon="i-lucide-trending-up" />
       </div>
-      <div v-for="(groups, g) in [balanceBy(rows, r => LABELS.holder[r.holder]!), balanceBy(rows, r => r.institution)]" v-show="groups.length > 1"
+      <div v-if="sum(rows, 'profit_balance') > 0" class="space-y-1">
+        <div class="flex h-2 overflow-hidden rounded-full bg-info/70">
+          <div class="bg-primary" :style="{ width: `${(1 - sum(rows, 'profit_balance') / sum(rows, 'balance')) * 100}%` }" />
+        </div>
+        <div class="flex justify-between text-sm text-muted">
+          <span>Caixa <strong class="text-highlighted tabular">{{ formatMoney(sum(rows, 'balance') - sum(rows, 'profit_balance')) }}</strong></span>
+          <span>Lucros <strong class="text-highlighted tabular">{{ formatMoney(sum(rows, 'profit_balance')) }}</strong></span>
+        </div>
+      </div>
+      <div v-for="(groups, g) in [balanceBy(rows, r => r.institution)]" v-show="groups.length > 1"
            :key="g" class="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
         <span v-for="[name, total] in groups" :key="name">{{ name }} <strong class="text-highlighted tabular">{{ formatMoney(total) }}</strong></span>
       </div>

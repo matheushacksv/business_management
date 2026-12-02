@@ -44,6 +44,7 @@ class InvestmentOut(ModelSchema):
     yield_amount: Decimal
     yield_percent: Decimal | None
     balance_date: dt.date | None
+    profit_balance: Decimal  # of the balance: profit share (the rest is company cash)
 
     class Meta:
         model = Investment
@@ -65,7 +66,11 @@ class MovementOut(ModelSchema):
 
     class Meta:
         model = Movement
-        fields = ['id', 'date', 'kind', 'amount', 'notes', 'created_at']
+        fields = ['id', 'date', 'kind', 'amount', 'notes', 'profit', 'created_at']
+
+
+class PatchMovement(Schema):
+    profit: bool
 
 
 class ImportedTitleOut(Schema):
@@ -74,6 +79,7 @@ class ImportedTitleOut(Schema):
     created: bool
     movements: int
     matched: int
+    applications: list[MovementOut]  # new ones, to be told cash or profit
     balance: Decimal
     warning: str | None
 
