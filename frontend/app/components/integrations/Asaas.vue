@@ -67,7 +67,7 @@ async function save(c: State) {
       <UFormField label="ISS (%)">
         <UInputNumber v-model="c.iss_rate" :min="0" :max="100" :step="0.01" class="w-full" />
       </UFormField>
-      <UFormField label="ID do serviço municipal">
+      <UFormField label="Código do serviço">
         <UInput v-model="c.service_id" class="w-full" />
       </UFormField>
       <UFormField label="Serviço municipal" class="md:col-span-3">

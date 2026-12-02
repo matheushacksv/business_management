@@ -56,7 +56,7 @@ class AsaasConfig(models.Model):
     fine_percent = models.DecimalField(max_digits=5, decimal_places=2, default=10)
     interest_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)  # monthly
     invoice_percent = models.DecimalField(max_digits=5, decimal_places=2, default=50)
-    service_id = models.CharField(max_length=20, blank=True)  # municipalServiceId
+    service_id = models.CharField(max_length=20, blank=True)  # national service code, sent as municipalServiceCode (e.g. 08.02.01)
     service_name = models.CharField(max_length=200, blank=True)
     iss_rate = models.DecimalField(max_digits=5, decimal_places=2, default=3)
     description_template = models.TextField(default=DESCRIPTION_TEMPLATE)

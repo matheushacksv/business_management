@@ -173,7 +173,8 @@ class AsaasTests(TestCase):
         self.assertEqual((down.status, down.date, down.account_id), ('realized', date(2026, 11, 24), self.account.pk))
         body = self.fake.made('POST', '/invoices')[0][2]
         self.assertEqual(body['value'], 500.0)
-        self.assertEqual(body['municipalServiceId'], '490881')
+        self.assertEqual(body['municipalServiceCode'], '49.08.81')  # 6 digits get the national dots
+        self.assertNotIn('municipalServiceId', body)
         self.assertTrue(body['serviceDescription'].startswith('50% referente a entrada de ASSESSORIAS'), body)
         self.assertIn('01/11/2026', body['serviceDescription'])
 

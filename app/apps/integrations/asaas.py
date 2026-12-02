@@ -367,8 +367,9 @@ def _invoice_body(config: AsaasConfig, tx: Transaction, value: Decimal, origin: 
         'municipalServiceName': config.service_name,
         'taxes': {'retainIss': False, 'iss': float(config.iss_rate), 'cofins': 0, 'csll': 0, 'inss': 0, 'ir': 0, 'pis': 0},
     }
-    if config.service_id:
-        body['municipalServiceId'] = config.service_id
+    if config.service_id:  # national service code (Portal Nacional has no municipal service list: the id is refused)
+        code = config.service_id.strip()
+        body['municipalServiceCode'] = '.'.join((code[:2], code[2:4], code[4:])) if re.fullmatch(r'\d{6}', code) else code
     return body
 
 
