@@ -9475,6 +9475,51 @@
    }
   },
   "/api/investment-movement/{movement_id}": {
+   "patch": {
+    "operationId": "api_endpoints_investments_patch_movement_endpoint",
+    "summary": "Patch Movement Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "movement_id",
+      "schema": {
+       "title": "Movement Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MovementOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Investments"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PatchMovement"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
    "delete": {
     "operationId": "api_endpoints_investments_delete_movement_endpoint",
     "summary": "Delete Movement Endpoint",
@@ -21359,6 +21404,10 @@
       ],
       "title": "Balance Date"
      },
+     "profit_balance": {
+      "title": "Profit Balance",
+      "type": "string"
+     },
      "id": {
       "anyOf": [
        {
@@ -21430,6 +21479,7 @@
      "yield_amount",
      "yield_percent",
      "balance_date",
+     "profit_balance",
      "institution",
      "created_at"
     ],
@@ -21523,6 +21573,13 @@
       "title": "Matched",
       "type": "integer"
      },
+     "applications": {
+      "items": {
+       "$ref": "#/components/schemas/MovementOut"
+      },
+      "title": "Applications",
+      "type": "array"
+     },
      "balance": {
       "title": "Balance",
       "type": "string"
@@ -21545,10 +21602,98 @@
      "created",
      "movements",
      "matched",
+     "applications",
      "balance",
      "warning"
     ],
     "title": "ImportedTitleOut",
+    "type": "object"
+   },
+   "MovementOut": {
+    "properties": {
+     "investment_id": {
+      "title": "Investment Id",
+      "type": "integer"
+     },
+     "transaction_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Transaction Id"
+     },
+     "account_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account Name"
+     },
+     "id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "ID"
+     },
+     "date": {
+      "format": "date",
+      "title": "Date",
+      "type": "string"
+     },
+     "kind": {
+      "maxLength": 12,
+      "title": "Kind",
+      "type": "string"
+     },
+     "amount": {
+      "title": "Amount",
+      "type": "string"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "profit": {
+      "default": false,
+      "title": "Profit",
+      "type": "boolean"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "investment_id",
+     "transaction_id",
+     "date",
+     "kind",
+     "amount",
+     "created_at"
+    ],
+    "title": "MovementOut",
     "type": "object"
    },
    "StatementImportOut": {
@@ -21680,88 +21825,6 @@
     "title": "PatchInvestment",
     "type": "object"
    },
-   "MovementOut": {
-    "properties": {
-     "investment_id": {
-      "title": "Investment Id",
-      "type": "integer"
-     },
-     "transaction_id": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Transaction Id"
-     },
-     "account_name": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Account Name"
-     },
-     "id": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "ID"
-     },
-     "date": {
-      "format": "date",
-      "title": "Date",
-      "type": "string"
-     },
-     "kind": {
-      "maxLength": 12,
-      "title": "Kind",
-      "type": "string"
-     },
-     "amount": {
-      "title": "Amount",
-      "type": "string"
-     },
-     "notes": {
-      "anyOf": [
-       {
-        "maxLength": 200,
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Notes"
-     },
-     "created_at": {
-      "format": "date-time",
-      "title": "Created At",
-      "type": "string"
-     }
-    },
-    "required": [
-     "investment_id",
-     "transaction_id",
-     "date",
-     "kind",
-     "amount",
-     "created_at"
-    ],
-    "title": "MovementOut",
-    "type": "object"
-   },
    "CreateMovement": {
     "properties": {
      "date": {
@@ -21818,6 +21881,19 @@
     ],
     "title": "MovementKind",
     "type": "string"
+   },
+   "PatchMovement": {
+    "properties": {
+     "profit": {
+      "title": "Profit",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "profit"
+    ],
+    "title": "PatchMovement",
+    "type": "object"
    },
    "CardFilters": {
     "properties": {

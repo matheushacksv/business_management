@@ -79,7 +79,7 @@ export const LABELS = {
   } as Record<string, string>,
   invoiceMode: { split: 'Serviço + produto', service: 'Só serviço' } as Record<string, string>,
   holder: { company: 'Caixa da empresa', profit: 'Distribuição de lucros', personal: 'Pessoal' } as Record<string, string>,
-  movementKind: { application: 'Aplicação', redemption: 'Resgate', balance: 'Saldo atualizado' } as Record<string, string>,
+  movementKind: { application: 'Aplicação', redemption: 'Resgate', balance: 'Saldo do extrato' } as Record<string, string>,
 }
 
 export const TASK_PRIORITY = {

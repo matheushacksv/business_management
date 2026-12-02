@@ -54,6 +54,7 @@ class Movement(models.Model):
     kind = models.CharField(max_length=12, choices=MovementKind.choices)
     amount = models.DecimalField(max_digits=14, decimal_places=2)
     notes = models.CharField(max_length=200, blank=True)
+    profit = models.BooleanField(default=False)  # application of money set aside for the partners (else: company cash)
     # cash leg (company investments moved through an account); deleted with the movement
     transaction = models.OneToOneField('finance.Transaction', on_delete=models.PROTECT, null=True, blank=True,
                                        related_name='investment_movement')

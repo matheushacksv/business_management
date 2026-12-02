@@ -4,7 +4,8 @@ from ninja import File, Query, Router
 from ninja.files import UploadedFile
 
 from api.schemas.investments_dto import (
-    CreateInvestment, CreateMovement, InvestmentFilters, InvestmentOut, MovementOut, PatchInvestment, StatementImportOut,
+    CreateInvestment, CreateMovement, InvestmentFilters, InvestmentOut, MovementOut, PatchInvestment, PatchMovement,
+    StatementImportOut,
 )
 from apps.finance.exporter import XLSX_CONTENT_TYPE
 from apps.investments import services
@@ -74,6 +75,12 @@ def list_movements_endpoint(request, investment_id: int):
 @require_permission('investments', CHANGE)
 def create_movement_endpoint(request, investment_id: int, data: CreateMovement):
     return 201, services.create_movement_service(user=request.user, investment_id=investment_id, **data.dict())
+
+
+@router.patch('/investment-movement/{movement_id}', response=MovementOut)
+@require_permission('investments', CHANGE)
+def patch_movement_endpoint(request, movement_id: int, data: PatchMovement):
+    return services.set_movement_profit_service(user=request.user, movement_id=movement_id, profit=data.profit)
 
 
 @router.delete('/investment-movement/{movement_id}', response={204: None})

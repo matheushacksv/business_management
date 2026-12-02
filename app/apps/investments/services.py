@@ -36,24 +36,29 @@ def _clean(fields: dict) -> dict:
 def position(inv: Investment, as_of: dt.date | None = None) -> dict:
     """Balance = last informed balance + applications − redemptions after it.
     Yield = balance − (applied − redeemed)."""
-    applied = redeemed = balance = ZERO
+    applied = redeemed = balance = profit = ZERO  # profit: the share of the balance that came from profit applications
     balance_date = None
     for m in inv.movements.all():  # prefetched, ordered by date
         if as_of and m.date > as_of:
             break
+        before = balance
         if m.kind == MovementKind.APPLICATION:
             applied += m.amount
             balance += m.amount
-        elif m.kind == MovementKind.REDEMPTION:
+            profit += m.amount if m.profit else ZERO
+            continue
+        if m.kind == MovementKind.REDEMPTION:
             redeemed += m.amount
             balance -= m.amount
         else:
             balance, balance_date = m.amount, m.date
+        # ponytail: yield and redemptions split in proportion to each share
+        profit = profit * balance / before if before > 0 else ZERO
     gain = balance - (applied - redeemed)
     invested = applied - redeemed
     return {'applied': applied, 'redeemed': redeemed, 'balance': balance, 'yield_amount': gain,
             'yield_percent': (gain / invested * 100).quantize(Decimal('0.01')) if invested > 0 else None,
-            'balance_date': balance_date}
+            'balance_date': balance_date, 'profit_balance': profit.quantize(Decimal('0.01'))}
 
 
 def _with_position(inv: Investment, as_of=None) -> Investment:
@@ -142,6 +147,17 @@ def create_movement_service(
             )
         return Movement.objects.create(investment=inv, date=date, kind=kind, amount=amount, notes=notes.strip(),
                                        transaction=tx)
+
+
+def set_movement_profit_service(*, user: User, movement_id: int, profit: bool) -> Movement:
+    m = Movement.objects.select_related('transaction__account').get(
+        pk=movement_id, investment__company__in=list_companies_service(user=user))
+    if m.kind != MovementKind.APPLICATION:
+        raise ValidationError('Só aplicação é de caixa ou de lucros')
+    with pghistory.context(user=user.pk):
+        m.profit = profit
+        m.save(update_fields=['profit'])
+    return m
 
 
 def delete_movement_service(*, user: User, movement_id: int) -> None:

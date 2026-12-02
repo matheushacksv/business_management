@@ -4,7 +4,7 @@ import type { components } from '~/types/api'
 // C6 Bank "Extrato de Aplicações" PDFs (one or many): investments, applications, redemptions and balances
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ imported: [] }>()
-const { raw, notifyError } = useApi()
+const { api, raw, unwrap, notifyError } = useApi()
 
 const files = ref<File[]>([])
 const loading = ref(false)
@@ -24,6 +24,17 @@ async function submit() {
     loading.value = false
   }
 }
+
+// each new application: company cash or profit set aside for the partners
+async function setProfit(m: components['schemas']['MovementOut'], profit: boolean) {
+  if (m.profit === profit) return
+  try {
+    Object.assign(m, await unwrap(api.PATCH('/api/investment-movement/{movement_id}', { params: { path: { movement_id: m.id! } }, body: { profit } })))
+    emit('imported')
+  } catch (e) {
+    notifyError(e)
+  }
+}
 </script>
 
 <template>
@@ -40,6 +51,16 @@ async function submit() {
             <span class="tabular">{{ formatMoney(t.balance) }}</span>
             <p v-if="t.warning" class="w-full text-xs text-warning">{{ t.warning }}</p>
           </div>
+          <template v-for="t in r.titles" :key="`a${t.investment_id}`">
+            <div v-for="m in t.applications" :key="m.id!" class="mt-2 flex items-center gap-3 border-t border-muted pt-2">
+              <span class="w-20 tabular text-muted">{{ formatDate(m.date) }}</span>
+              <span class="flex-1 text-success">Aplicou <strong class="tabular">{{ formatMoney(m.amount) }}</strong></span>
+              <UFieldGroup size="xs">
+                <UButton label="Caixa" :color="m.profit ? 'neutral' : 'primary'" :variant="m.profit ? 'outline' : 'solid'" @click="setProfit(m, false)" />
+                <UButton label="Lucros" :color="m.profit ? 'info' : 'neutral'" :variant="m.profit ? 'solid' : 'outline'" @click="setProfit(m, true)" />
+              </UFieldGroup>
+            </div>
+          </template>
         </li>
       </ul>
       <UFileUpload v-else v-model="files" multiple accept="application/pdf" label="Extratos em PDF" class="min-h-40 w-full" />

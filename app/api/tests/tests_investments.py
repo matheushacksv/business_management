@@ -70,6 +70,19 @@ class InvestmentTests(TestCase):
         self.assertEqual((Decimal(got['balance']), Decimal(got['yield_amount'])), (Decimal('20500'), Decimal('500')))
         self.assertEqual(Transaction.objects.get().subgroup.group, Group.TRANSFER)
 
+    def test_each_application_is_cash_or_profit_and_the_balance_splits(self):
+        inv = self.create()
+        self.move(inv, 'application', '30000', '2026-10-07')
+        profit = self.move(inv, 'application', '10000', '2026-11-04').json()
+        self.assertFalse(profit['profit'])
+        self.assertTrue(self.api('patch', f'/investment-movement/{profit["id"]}', {'profit': True}).json()['profit'])
+        self.move(inv, 'balance', '40800', '2026-11-30')  # +2%: shared by both
+        self.move(inv, 'redemption', '20400', '2026-12-01')  # half of each
+        got = self.api('get', f'/investment/{inv["id"]}').json()
+        self.assertEqual((Decimal(got['balance']), Decimal(got['profit_balance'])), (Decimal('20400'), Decimal('5100')))
+        balance = next(m for m in self.api('get', f'/investment/{inv["id"]}/movements').json() if m['kind'] == 'balance')
+        self.assertEqual(self.api('patch', f'/investment-movement/{balance["id"]}', {'profit': True}).status_code, 400)
+
     def test_scoped_by_company_and_role(self):
         self.create()
         legal = User.objects.create_user(email='j@test.com', password='Str@ngPassw8rd2026', role=Role.LEGAL)
@@ -176,6 +189,8 @@ class InvestmentStatementImportTests(TestCase):
             self.assertEqual(r.status_code, 200, r.content)
             title = r.json()[0]['titles'][0]
             self.assertEqual((r.json()[0]['company'], title['created'], title['movements']), ('A LTDA', True, 5))
+            self.assertEqual([m['kind'] for m in title['applications']], ['application'] * len(title['applications']))
+            self.assertTrue(title['applications'] and all(m['id'] for m in title['applications']))
             got = self.client.get(f'/api/investment/{title["investment_id"]}', headers=auth_for(self.admin)).json()
             # opened with 1000, +500 applied, -300 redeemed: 1215 now, 15 of yield
             self.assertEqual((Decimal(got['balance']), Decimal(got['yield_amount'])), (Decimal('1215'), Decimal('15')))
