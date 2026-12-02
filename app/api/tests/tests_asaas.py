@@ -260,18 +260,59 @@ class AsaasTests(TestCase):
         self.assertEqual(set(moved), {f'/payments/{down.asaas_id}', f'/payments/{late.asaas_id}'})
         down.refresh_from_db(), late.refresh_from_db()
         self.assertEqual((down.date, late.date), (date(2026, 11, 25), date(2026, 12, 10)))  # still late
+        self.assertEqual((down.flex_due, late.flex_due), (date(2026, 12, 18), date(2026, 12, 18)))
+        self.assertEqual(self.client.get(f'/api/dunning/card/{card}/installments', headers=self.auth()).json()[0]['flex_due'],
+                         '2026-12-18')
         self.assertTrue(Activity.objects.filter(card_id=card, title='Verificar pagamento', due_date=date(2026, 12, 18)).exists())
         self.assertTrue(CardNote.objects.get(card_id=card, text__startswith='Vencimento flexibilizado para 18/12/2026'))
         # Asaas echoes the moved deadline: the installment keeps its date, the card stays open
         self.hook({'event': 'PAYMENT_UPDATED', 'payment': {'id': down.asaas_id, 'dueDate': '2026-12-18', 'value': 1000}})
         down.refresh_from_db()
-        self.assertEqual(down.date, date(2026, 11, 25))
+        self.assertEqual((down.date, down.flex_due), (date(2026, 11, 25), date(2026, 12, 18)))
         self.assertEqual([c['id'] for c in self.client.get('/api/dunning/card?outcome=open', headers=self.auth()).json()], [card])
         # paid: resolved as usual
         for tx in (down, late):
             self.hook({'event': 'PAYMENT_RECEIVED', 'payment': {'id': tx.asaas_id, 'value': 1000, 'paymentDate': '2026-12-17'}})
+            tx.refresh_from_db()
+            self.assertIsNone(tx.flex_due)
         self.assertEqual(self.client.get('/api/dunning/card?outcome=open', headers=self.auth()).json(), [])
         self.assertEqual(Card.objects.get(pk=card).outcome, 'resolved')
+
+    @patch('django.utils.timezone.localdate', lambda *a: date(2026, 12, 15))
+    def test_flex_sets_a_different_deadline_per_installment(self):
+        from apps.dunning.models import CardNote
+        self.configure()
+        self.client.post(f'/api/sale/{self.sale.pk}/asaas-charges', headers=self.auth())
+        down, late, _future = Transaction.objects.filter(sale=self.sale).order_by('date')
+        card = self._card()
+        r = self.client.post(f'/api/dunning/card/{card}/flex', data={'installments': [
+            {'transaction_id': down.pk, 'due': '2026-12-18'},
+            {'transaction_id': late.pk, 'due': '2026-12-20'},
+        ]}, content_type='application/json', headers=self.auth())
+        self.assertEqual(r.status_code, 200, r.content)
+        down.refresh_from_db(), late.refresh_from_db()
+        self.assertEqual((down.flex_due, late.flex_due), (date(2026, 12, 18), date(2026, 12, 20)))
+        rows = self.client.get(f'/api/dunning/card/{card}/installments', headers=self.auth()).json()
+        self.assertEqual({row['id']: row['flex_due'] for row in rows},
+                         {down.pk: '2026-12-18', late.pk: '2026-12-20'})
+        self.assertEqual(self.client.get(f'/api/transaction/{down.pk}', headers=self.auth()).json()['flex_due'],
+                         '2026-12-18')
+        moved = {c[1]: c[2]['dueDate'] for c in self.fake.calls if c[0] == 'POST' and c[2] and 'dueDate' in c[2]}
+        self.assertEqual(moved[f'/payments/{down.asaas_id}'], '2026-12-18')
+        self.assertEqual(moved[f'/payments/{late.asaas_id}'], '2026-12-20')
+        self.assertEqual(CardNote.objects.filter(card_id=card, text__startswith='Vencimento flexibilizado').count(), 2)
+        before = len(self.fake.made('POST', '/payments'))
+        r = self.client.post(f'/api/dunning/card/{card}/flex', data={'installments': [
+            {'transaction_id': down.pk, 'due': '2026-12-14'},
+        ]}, content_type='application/json', headers=self.auth())
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(len(self.fake.made('POST', '/payments')), before)
+        r = self.client.post(f'/api/dunning/card/{card}/flex', data={'installments': [
+            {'transaction_id': down.pk, 'due': '2026-12-18'},
+            {'transaction_id': down.pk, 'due': '2026-12-20'},
+        ]}, content_type='application/json', headers=self.auth())
+        self.assertEqual(r.status_code, 422)
+        self.assertEqual(len(self.fake.made('POST', '/payments')), before)
 
     @patch('django.utils.timezone.localdate', lambda *a: date(2026, 12, 15))
     def test_transactions_date_change_of_a_late_installment_in_the_dunning_is_a_flex(self):
@@ -287,12 +328,15 @@ class AsaasTests(TestCase):
         self.assertEqual((r.json()['date'], r.json()['notes']), ('2026-11-25', 'combinado'))
         self.assertEqual(self.fake.calls[-1][1:3], (f'/payments/{down.asaas_id}', {'dueDate': '2026-12-17'}))  # after the value sync
         self.assertTrue(CardNote.objects.filter(card_id=card, text__startswith='Vencimento flexibilizado para 17/12/2026').exists())
+        down.refresh_from_db()
+        self.assertEqual(down.flex_due, date(2026, 12, 17))
         # bulk date change too
         r = self.client.post('/api/transaction/bulk-update', data={'ids': [late.pk], 'date': '2026-12-20'},
                              content_type='application/json', headers=self.auth())
         self.assertEqual(r.status_code, 200, r.content)
         late.refresh_from_db()
         self.assertEqual(late.date, date(2026, 12, 10))
+        self.assertEqual(late.flex_due, date(2026, 12, 20))
         self.assertEqual(self.fake.calls[-1][1:3], (f'/payments/{late.asaas_id}', {'dueDate': '2026-12-20'}))
         self.assertEqual([c['id'] for c in self.client.get('/api/dunning/card?outcome=open', headers=self.auth()).json()], [card])
         # not late: a plain date change
@@ -300,6 +344,8 @@ class AsaasTests(TestCase):
         # late without an open card: a plain date change
         Card.objects.filter(pk=card).update(outcome='dismissed', closed_at=date(2026, 12, 15))
         self.assertEqual(patch_tx(late, {'date': '2026-12-20'}).json()['date'], '2026-12-20')
+        late.refresh_from_db()
+        self.assertIsNone(late.flex_due)
 
     @patch('django.utils.timezone.localdate', lambda *a: date(2026, 12, 15))
     def test_flex_without_asaas_still_logs(self):
@@ -393,4 +439,3 @@ class AsaasReconcileTests(TestCase):
         inst.refresh_from_db()
         self.assertEqual((inst.status, inst.date, inst.asaas_id), ('realized', date(2026, 11, 30), 'pay_n'))
         self.assertEqual(Transaction.objects.filter(status='planned').count(), 1)  # December untouched
-

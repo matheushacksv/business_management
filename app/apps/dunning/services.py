@@ -552,7 +552,8 @@ def add_note_service(*, user: User, card_id: int, text: str, kind: str = Interac
     return note
 
 
-def flex_card_service(*, user: User, card_id: int, due: dt.date, transaction_ids: list[int] | None = None) -> Card:
+def flex_card_service(*, user: User, card_id: int, due: dt.date | None = None,
+                      transaction_ids: list[int] | None = None, installments: list[dict] | None = None) -> Card:
     """More time for a late customer: the installments keep their due dates (still late: the card stays as it is),
     only the Asaas charges move to `due`; a "Verificar pagamento" activity is set for that day. Default: every late
     installment of the card."""
@@ -560,24 +561,47 @@ def flex_card_service(*, user: User, card_id: int, due: dt.date, transaction_ids
     if card.closed_at:
         raise ValidationError('Este card já está fechado')
     late = _overdue_of(card, timezone.localdate()).select_related('contact', 'sale__product', 'series').order_by('date', 'id')
-    txs = list(late.filter(pk__in=transaction_ids) if transaction_ids else late)
-    if not txs or (transaction_ids and len(txs) != len(set(transaction_ids))):
+    ids = [item['transaction_id'] for item in installments] if installments is not None else transaction_ids
+    if ids and len(ids) != len(set(ids)):
+        raise ValidationError('Parcela repetida')
+    txs = list(late.filter(pk__in=ids) if ids else late)
+    if not txs or (ids and len(txs) != len(ids)):
         raise ValidationError('Selecione parcelas em atraso deste card')
-    flex(user, card, txs, due)
+    due_by_transaction = ({item['transaction_id']: item['due'] for item in installments}
+                          if installments is not None else {tx.pk: due for tx in txs})
+    flex(user, card, txs, due_by_transaction=due_by_transaction)
     return get_card_service(user=user, card_id=card_id)
 
 
-def flex(user: User, card: Card, txs: list[Transaction], due: dt.date) -> None:
+def flex(user: User, card: Card, txs: list[Transaction], due: dt.date | None = None, *,
+         due_by_transaction: dict[int, dt.date] | None = None) -> None:
     from apps.integrations.asaas import move_charge
 
-    if due < timezone.localdate():
+    dates = due_by_transaction or {tx.pk: due for tx in txs}
+    if any(dates.get(tx.pk) is None or dates[tx.pk] < timezone.localdate() for tx in txs):
         raise ValidationError('A nova data não pode ser anterior a hoje')
-    for tx in txs:  # ponytail: one Asaas call per installment, saved one by one like create_charges_service
-        move_charge(tx, due)
-    with transaction.atomic(), pghistory.context(user=user.pk):
-        Activity.objects.create(card=card, kind=ActivityKind.TASK, title='Verificar pagamento', due_date=due)
-        CardNote.objects.create(card=card, author=user, text=f'Vencimento flexibilizado para {due:%d/%m/%Y}: ' + '; '.join(
-            f"{t.reference or 'parcela'} de {_brl(t.amount)} (venc. {t.date:%d/%m/%Y})" for t in txs))
+
+    moved = []
+
+    def record_flex(items: list[Transaction]) -> None:
+        for day in sorted({dates[tx.pk] for tx in items}):
+            group = [tx for tx in items if dates[tx.pk] == day]
+            with transaction.atomic(), pghistory.context(user=user.pk):
+                Activity.objects.create(card=card, kind=ActivityKind.TASK, title='Verificar pagamento', due_date=day)
+                CardNote.objects.create(card=card, author=user, text=f'Vencimento flexibilizado para {day:%d/%m/%Y}: ' + '; '.join(
+                    f"{t.reference or 'parcela'} de {_brl(t.amount)} (venc. {t.date:%d/%m/%Y})" for t in group))
+
+    try:
+        for tx in txs:  # one Asaas call per installment, like create_charges_service
+            move_charge(tx, dates[tx.pk])
+            tx.flex_due = dates[tx.pk]
+            with transaction.atomic(), pghistory.context(user=user.pk):
+                tx.save(update_fields=['flex_due', 'updated_at'])
+            moved.append(tx)
+    except Exception:
+        record_flex(moved)
+        raise
+    record_flex(moved)
 
 
 def flex_card_of(tx: Transaction) -> Card | None:

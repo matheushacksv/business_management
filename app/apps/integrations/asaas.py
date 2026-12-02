@@ -286,7 +286,8 @@ def _paid(p: dict) -> tuple[str, str]:
             tx.status = TransactionStatus.REALIZED
             tx.date = dt.date.fromisoformat(p.get('clientPaymentDate') or p.get('paymentDate') or timezone.localdate().isoformat())
             tx.account_id = tx.account_id or config.account_id  # type:ignore
-            tx.save(update_fields=['status', 'date', 'account', 'updated_at'])
+            tx.flex_due = None
+            tx.save(update_fields=['status', 'date', 'account', 'flex_due', 'updated_at'])
             from apps.dunning.services import sync_cards_service
             transaction.on_commit(sync_cards_service)  # paid: the dunning card closes now, not on the next board load
         # Asaas only issues NFS-e; the product NF-e (other half) goes to Bling when the company uses it, else stays pending
@@ -335,14 +336,26 @@ def _updated(p: dict) -> tuple[str, str]:
     date, amount = dt.date.fromisoformat(p['dueDate']), Decimal(str(p['value']))
     today = timezone.localdate()
     if tx.date < today <= date:
+        flex_changed = tx.flex_due != date
+        tx.flex_due = date
         date = tx.date
         if tx.amount == amount:
+            if flex_changed:
+                with pghistory.context(source='asaas'):
+                    tx.save(update_fields=['flex_due', 'updated_at'])
             return EventStatus.IGNORED, 'Prazo da cobrança adiado; vencimento original mantido'
     if (tx.date, tx.amount) == (date, amount):
+        if tx.flex_due is not None:
+            tx.flex_due = None
+            with pghistory.context(source='asaas'):
+                tx.save(update_fields=['flex_due', 'updated_at'])
+            return EventStatus.PROCESSED, 'Vencimento original restaurado'
         return EventStatus.IGNORED, 'Sem mudança'
+    if date != tx.date:
+        tx.flex_due = None
     tx.date, tx.amount = date, amount
     with pghistory.context(source='asaas'):
-        tx.save(update_fields=['date', 'amount', 'updated_at'])
+        tx.save(update_fields=['date', 'amount', 'flex_due', 'updated_at'])
     return EventStatus.PROCESSED, f'Vencimento {date:%d/%m/%Y}, valor {amount}'
 
 

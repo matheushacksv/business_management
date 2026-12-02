@@ -138,8 +138,9 @@ def _settle(tx: Transaction, p: dict, config) -> None:
     """Linked to the charge and settled on the payment date with the amount paid (fine/interest included)."""
     tx.asaas_id, tx.asaas_url = p['id'], p.get('invoiceUrl') or tx.asaas_url
     tx.status, tx.date, tx.amount = TransactionStatus.REALIZED, _paid_on(p), Decimal(str(p['value']))
+    tx.flex_due = None
     tx.account_id = tx.account_id or config.account_id  # type:ignore
-    tx.save(update_fields=['asaas_id', 'asaas_url', 'status', 'date', 'amount', 'account', 'updated_at'])
+    tx.save(update_fields=['asaas_id', 'asaas_url', 'status', 'date', 'amount', 'account', 'flex_due', 'updated_at'])
 
 
 def reconcile_apply_service(*, user: User, company_id: int, items: list[dict]) -> int:

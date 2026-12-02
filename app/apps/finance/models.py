@@ -188,6 +188,7 @@ class Transaction(models.Model):
     agreement_installment = models.BooleanField(default=False)
     asaas_id = models.CharField(max_length=40, blank=True, db_index=True)  # charge (pay_...)
     asaas_url = models.URLField(max_length=300, blank=True)  # charge page for the customer (boleto / Pix)
+    flex_due = models.DateField(null=True, blank=True)  # Asaas deadline temporarily moved by collection
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
