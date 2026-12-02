@@ -19,7 +19,7 @@ class FakeAsaas:
     """Stands in for asaas.request: records calls, answers like the API."""
 
     def __init__(self, cnpj):
-        self.cnpj, self.calls, self.n = cnpj, [], 0
+        self.cnpj, self.calls, self.n, self.invoices = cnpj, [], 0, []  # invoices: already on Asaas
 
     def __call__(self, config, method, path, body=None, **query):
         self.calls.append((method, path, body, query))
@@ -28,7 +28,7 @@ class FakeAsaas:
         if method == 'GET':
             if path.startswith('/payments/'):
                 return {'id': path.rsplit('/', 1)[-1], 'billingType': 'BOLETO', 'value': 1000, 'dueDate': '2026-12-10'}
-            return {'data': []}
+            return {'data': list(self.invoices) if path == '/invoices' else []}
         if method == 'PUT' and path.startswith('/payments/'):
             return {'id': path.rsplit('/', 1)[-1], **(body or {})}
         self.n += 1
@@ -212,6 +212,31 @@ class AsaasTests(TestCase):
         self.assertEqual(urlopen.call_count, 1)  # only the asaas.com link
         self.assertEqual([a.name for a in invoice.attachments.all()], ['NFS-e 123.pdf'])
         self.assertEqual(WebhookEvent.objects.filter(source='asaas').count(), 4)
+
+    def test_nfse_scheduled_on_asaas_for_the_whole_value_is_replaced_by_the_share(self):
+        self.configure()
+        self.client.post(f'/api/sale/{self.sale.pk}/asaas-charges', headers=self.auth())
+        down = Transaction.objects.get(reference='Entrada')
+        self.fake.invoices = [{'id': 'inv_auto', 'status': 'SCHEDULED', 'value': 1000}]  # automatic NF of a plan made on Asaas
+        paid = {'event': 'PAYMENT_RECEIVED', 'payment': {'id': down.asaas_id, 'value': 1000, 'paymentDate': '2026-11-24'}}
+        self.assertEqual(self.hook(paid).json()['status'], 'processed')
+        self.assertEqual(len(self.fake.made('POST', '/invoices/inv_auto/cancel')), 1)
+        self.assertEqual(self.fake.made('POST', '/invoices')[0][2]['value'], 500.0)
+        self.assertTrue(Invoice.objects.filter(transaction=down, kind='product').exists())
+
+    def test_nfse_already_issued_by_asaas_for_the_whole_value_means_no_product_nf(self):
+        self.configure()
+        self.client.post(f'/api/sale/{self.sale.pk}/asaas-charges', headers=self.auth())
+        down = Transaction.objects.get(reference='Entrada')
+        self.fake.invoices = [{'id': 'inv_auto', 'status': 'AUTHORIZED', 'value': 1000}]
+        paid = {'event': 'PAYMENT_RECEIVED', 'payment': {'id': down.asaas_id, 'value': 1000, 'paymentDate': '2026-11-24'}}
+        r = self.hook(paid).json()
+        self.assertIn('sem NF de produto', r['message'])
+        self.assertFalse(self.fake.made('POST', '/invoices') or self.fake.made('POST', '/invoices/inv_auto/cancel'))
+        self.assertFalse(Invoice.objects.filter(transaction=down, kind='product').exists())
+        self.assertEqual(Invoice.objects.get(transaction=down, kind='service').asaas_id, 'inv_auto')
+        self.hook(paid)  # redelivery: still no product NF
+        self.assertFalse(Invoice.objects.filter(transaction=down, kind='product').exists())
 
     def test_settled_in_the_system_is_received_on_asaas(self):
         self.configure()

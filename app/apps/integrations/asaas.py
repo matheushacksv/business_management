@@ -302,28 +302,41 @@ def _paid(p: dict) -> tuple[str, str]:
             tx.save(update_fields=['status', 'date', 'account', 'flex_due', 'updated_at'])
             from apps.dunning.services import sync_cards_service
             transaction.on_commit(sync_cards_service)  # paid: the dunning card closes now, not on the next board load
-        # Asaas only issues NFS-e; the product NF-e (other half) goes to Bling when the company uses it, else stays pending
-        if not service_only(tx):
-            product, _ = Invoice.objects.get_or_create(transaction=tx, kind=InvoiceKind.PRODUCT)
-            from apps.integrations import bling
-            bling.issue_on_payment(product)
         invoice = Invoice.objects.filter(transaction=tx, kind=InvoiceKind.SERVICE).first()
         if invoice and (invoice.asaas_id or invoice.done):
-            return EventStatus.PROCESSED, 'Parcela baixada; NFS-e já existia'
-        request_nfse(config, tx, p)
-    return EventStatus.PROCESSED, 'Parcela baixada; NFS-e solicitada'
+            share_only, message = None, 'Parcela baixada; NFS-e já existia'  # its product NF-e was decided then
+        else:  # before the product NF-e: an NFS-e Asaas already issued for the whole value leaves no room for it
+            share_only, message = request_nfse(config, tx, p), 'Parcela baixada; NFS-e solicitada'
+        # Asaas only issues NFS-e; the product NF-e (other half) goes to Bling when the company uses it, else stays pending
+        if not service_only(tx):
+            if share_only is not False:  # a redelivery only retries a product NF-e already there
+                product = Invoice.objects.get_or_create(transaction=tx, kind=InvoiceKind.PRODUCT)[0] if share_only \
+                    else Invoice.objects.filter(transaction=tx, kind=InvoiceKind.PRODUCT).first()
+                if product:
+                    from apps.integrations import bling
+                    bling.issue_on_payment(product)
+            else:
+                Invoice.objects.filter(transaction=tx, kind=InvoiceKind.PRODUCT, done=False, bling_id='').delete()
+                message += '; NFS-e de 100% já emitida pelo Asaas: sem NF de produto'
+    return EventStatus.PROCESSED, message
 
 
-def request_nfse(config: AsaasConfig, tx: Transaction, p: dict | None) -> None:
+def request_nfse(config: AsaasConfig, tx: Transaction, p: dict | None) -> bool:
     """Asks Asaas for the receivable's NFS-e, linked to its charge `p` or, paid outside Asaas (Pix, cash), standalone
     for the customer. Deduplicated on Asaas (per payment / externalReference), so a retry never issues twice; the
     Asaas id goes to the invoice, done/number come back by webhook (_invoice_update). One in ERROR was never
-    authorized: it is cancelled on Asaas and a new one is requested."""
+    authorized: it is cancelled on Asaas and a new one is requested.
+    A charge made on Asaas may carry its own NFS-e for the whole value (installment plan with automatic NF): still
+    SCHEDULED it is cancelled and ours (the share) requested; already issued it stays, and False comes back: the
+    installment is fully invoiced, a product NF-e on top would pay the taxes twice."""
     origin = {'payment': p['id']} if p else {'externalReference': f'nfse-tx-{tx.pk}'}
+    value = Decimal(str(p['value'])) if p else tx.amount
+    over = lambda i: Decimal(str(i.get('value') or 0)) > _share_value(tx, config, value) + CENT  # noqa: E731
     found = request(config, 'GET', '/invoices', **origin)['data']
     for i in found:
-        if i.get('status') == 'ERROR':
+        if i.get('status') == 'ERROR' or (i.get('status') == 'SCHEDULED' and over(i)):
             request(config, 'POST', f'/invoices/{i["id"]}/cancel')
+            i['status'] = 'CANCELED'
     # ponytail: any other status is reused (SCHEDULED, SYNCHRONIZED, AUTHORIZED...): an unknown one never issues twice
     found = [i for i in found if i.get('status') not in DEAD_NFSE]
     if found:
@@ -333,9 +346,9 @@ def request_nfse(config: AsaasConfig, tx: Transaction, p: dict | None) -> None:
             origin['customer'] = _customer(config, tx.contact)
         elif p.get('customer'):  # customer data fixed in the system since the charge: Reprocess picks it up
             request(config, 'POST', f'/customers/{p["customer"]}', _customer_body(tx.contact))
-        value = Decimal(str(p['value'])) if p else tx.amount
         data = request(config, 'POST', '/invoices', _invoice_body(config, tx, value, origin))
     Invoice.objects.update_or_create(transaction=tx, kind=InvoiceKind.SERVICE, defaults={'asaas_id': data['id'], 'error': ''})
+    return not (found and over(data))
 
 
 def _updated(p: dict) -> tuple[str, str]:
@@ -381,6 +394,12 @@ def check_service_name(config: AsaasConfig) -> None:
         raise ValidationError('Nome do serviço municipal da NFS-e não configurado (Integrações)')
 
 
+def _share_value(tx: Transaction, config: AsaasConfig, value: Decimal) -> Decimal:
+    """The NFS-e's part of a payment: the configured share (the rest is the product NF-e), or all of it."""
+    share = Decimal('100') if service_only(tx) else config.invoice_percent
+    return (value * share / 100).quantize(CENT)
+
+
 def _invoice_body(config: AsaasConfig, tx: Transaction, value: Decimal, origin: dict) -> dict:
     """origin: {'payment': id} or, standalone, {'customer': id, 'externalReference': ref}."""
     sale = tx.sale
@@ -394,7 +413,7 @@ def _invoice_body(config: AsaasConfig, tx: Transaction, value: Decimal, origin: 
     )
     body = {
         **origin, 'serviceDescription': description, 'observations': '',
-        'value': float((value * share / 100).quantize(CENT)),
+        'value': float(_share_value(tx, config, value)),
         'deductions': 0, 'effectiveDate': timezone.localdate().isoformat(),
         'municipalServiceName': config.service_name,
         'taxes': {'retainIss': False, 'iss': float(config.iss_rate), 'cofins': 0, 'csll': 0, 'inss': 0, 'ir': 0, 'pis': 0},
