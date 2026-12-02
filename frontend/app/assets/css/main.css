@@ -180,4 +180,5 @@ body {
   .statement .st-decl p { margin-bottom: 8pt; }
   .statement .st-place { margin-top: 18pt; text-align: left; }
   .statement .st-sign { margin-top: 48pt; width: 62%; height: 0; border: 0; border-bottom: 1px solid #000 !important; }
+  .statement .st-signer { margin-top: 6pt; text-align: left; }
 }

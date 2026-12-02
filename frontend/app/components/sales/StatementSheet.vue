@@ -154,6 +154,7 @@ const rule = (c: Commission) => c.percent != null
             ressalvas ou questionamentos a apresentar.</p>
           <p class="st-place">Florianópolis, {{ today }}</p>
           <p class="st-sign" />
+          <p class="st-signer">{{ data.salesperson.name.toUpperCase() }}</p>
         </section>
       </div>
     </Teleport>
