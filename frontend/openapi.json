@@ -10984,6 +10984,54 @@
     ]
    }
   },
+  "/api/integrations/events/{event_id}": {
+   "put": {
+    "operationId": "api_endpoints_integrations_edit_event",
+    "summary": "Edit Event",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "event_id",
+      "schema": {
+       "title": "Event Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventOut"
+        }
+       }
+      }
+     }
+    },
+    "description": "Fixes a failed Pipedrive deal by hand and reprocesses it.",
+    "tags": [
+     "Integrations"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EventIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/webhooks/asaas": {
    "post": {
     "operationId": "api_endpoints_integrations_asaas_webhook",
@@ -23535,6 +23583,20 @@
      "count"
     ],
     "title": "PagedEventOut",
+    "type": "object"
+   },
+   "EventIn": {
+    "properties": {
+     "payload": {
+      "additionalProperties": true,
+      "title": "Payload",
+      "type": "object"
+     }
+    },
+    "required": [
+     "payload"
+    ],
+    "title": "EventIn",
     "type": "object"
    },
    "AsaasConfigOut": {

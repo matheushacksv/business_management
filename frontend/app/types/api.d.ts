@@ -2303,6 +2303,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/integrations/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit Event
+         * @description Fixes a failed Pipedrive deal by hand and reprocesses it.
+         */
+        put: operations["api_endpoints_integrations_edit_event"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/webhooks/asaas": {
         parameters: {
             query?: never;
@@ -6344,6 +6364,13 @@ export interface components {
             items: components["schemas"]["EventOut"][];
             /** Count */
             count: number;
+        };
+        /** EventIn */
+        EventIn: {
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
         };
         /** AsaasConfigOut */
         AsaasConfigOut: {
@@ -11479,6 +11506,32 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_integrations_edit_event: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventIn"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

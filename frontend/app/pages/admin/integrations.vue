@@ -88,6 +88,24 @@ async function reprocess(e: Event) {
   }
 }
 const viewing = ref<Event | null>(null)
+// failed Pipedrive deal: fields fixed by hand, then reprocessed (the automation does not resend)
+const editable = computed(() => viewing.value?.source === 'pipedrive' && viewing.value.status === 'error')
+const draft = ref<Record<string, string>>({})
+watch(viewing, e => { draft.value = Object.fromEntries(Object.entries(e?.payload ?? {}).map(([k, v]) => [k, v == null ? '' : String(v)])) })
+const saving = ref(false)
+async function saveAndReprocess() {
+  saving.value = true
+  try {
+    const r = await unwrap(api.PUT('/api/integrations/events/{event_id}', { params: { path: { event_id: viewing.value!.id } }, body: { payload: draft.value } }))
+    if (r.status === 'error') notifyError(r.message)
+    else { notifySuccess(LABEL[r.status]!.label); viewing.value = null }
+    load()
+  } catch (err) {
+    notifyError(err)
+  } finally {
+    saving.value = false
+  }
+}
 
 const LABEL: Record<string, { label: string; color: 'success' | 'neutral' | 'error' }> = {
   processed: { label: 'Processado', color: 'success' },
@@ -105,7 +123,8 @@ const columns: TableColumn<Event>[] = [
   { accessorKey: 'status', header: 'Status', cell: ({ row }) => h(UBadge, { ...LABEL[row.original.status], variant: 'subtle' }) },
   { accessorKey: 'message', header: 'Mensagem', cell: ({ row }) => h('p', { class: 'max-w-md whitespace-pre-line text-xs text-muted' }, row.original.message || '—') },
   { id: 'actions', header: '', cell: ({ row }) => h('div', { class: 'flex justify-end gap-1' }, [
-    h(UButton, { icon: 'i-lucide-braces', size: 'xs', color: 'neutral', variant: 'ghost', 'aria-label': 'Ver payload',
+    h(UButton, { icon: row.original.source === 'pipedrive' && row.original.status === 'error' ? 'i-lucide-pencil' : 'i-lucide-braces',
+      size: 'xs', color: 'neutral', variant: 'ghost', 'aria-label': 'Ver payload',
       onClick: () => (viewing.value = row.original) }),
     row.original.status === 'error' && h(UButton, { label: 'Reprocessar', icon: 'i-lucide-rotate-cw', size: 'xs', variant: 'soft',
       onClick: () => reprocess(row.original) }),
@@ -179,9 +198,18 @@ const columns: TableColumn<Event>[] = [
       </template>
     </UModal>
 
-    <UModal :open="!!viewing" title="Payload recebido" @update:open="(v: boolean) => { if (!v) viewing = null }">
+    <UModal :open="!!viewing" :title="editable ? 'Corrigir negócio' : 'Payload recebido'" :ui="{ content: editable ? 'sm:max-w-3xl' : undefined }"
+            @update:open="(v: boolean) => { if (!v) viewing = null }">
       <template #body>
-        <pre class="max-h-[60dvh] overflow-auto rounded-lg bg-elevated p-3 text-xs">{{ JSON.stringify(viewing?.payload, null, 2) }}</pre>
+        <div v-if="editable" class="grid gap-3 sm:grid-cols-2">
+          <UFormField v-for="k in Object.keys(draft)" :key="k" :label="k">
+            <UInput v-model="draft[k]" class="w-full" />
+          </UFormField>
+        </div>
+        <pre v-else class="max-h-[60dvh] overflow-auto rounded-lg bg-elevated p-3 text-xs">{{ JSON.stringify(viewing?.payload, null, 2) }}</pre>
+      </template>
+      <template v-if="editable" #footer>
+        <UButton label="Salvar e reprocessar" icon="i-lucide-rotate-cw" :loading="saving" @click="saveAndReprocess" />
       </template>
     </UModal>
   </AppPage>

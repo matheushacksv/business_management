@@ -71,6 +71,10 @@ class EventOut(Schema):
     processed_at: dt.datetime | None
 
 
+class EventIn(Schema):
+    payload: dict
+
+
 class WebhookResult(Schema):
     status: EventStatus
     message: str
