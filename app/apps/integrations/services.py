@@ -11,7 +11,7 @@ from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import transaction
 from django.utils import timezone
-from pydantic import BaseModel, ValidationError as PydanticError, field_validator
+from pydantic import BaseModel, ValidationError as PydanticError, field_validator, model_validator
 
 from apps.companies.models import Company
 from apps.companies.services import normalize_cnpj
@@ -48,6 +48,18 @@ def authenticate(header: str | None) -> bool:
 
 # Payload: the JSON body built on the automation (all values may come as text)
 
+DATE_FORMATS = ('%d/%m/%Y', '%d/%m/%y', '%d-%m-%Y', '%d-%m-%y', '%d.%m.%Y', '%d.%m.%y', '%Y-%m-%d')
+
+
+def _date(text: str) -> dt.date | None:
+    for fmt in DATE_FORMATS:
+        try:
+            return dt.datetime.strptime(text[:10] if fmt == '%Y-%m-%d' else text, fmt).date()
+        except ValueError:
+            pass
+    return None
+
+
 class DealPayload(BaseModel):
     deal_id: int
     person_id: int | None = None
@@ -79,6 +91,21 @@ class DealPayload(BaseModel):
     scheduler_name: str = ''
     scheduler_amount: Decimal | None = None
     crm: str = ''
+    # free-text date fields ("sem entrada", a typo): never block the sale; field -> text, for the warnings
+    invalid_dates: dict[str, str] = {}
+
+    @model_validator(mode='before')
+    @classmethod
+    def dates(cls, data):
+        if isinstance(data, dict):
+            data, invalid = dict(data), {}
+            for field in ('signed_date', 'down_payment_date', 'first_installment_date'):
+                text = '' if data.get(field) is None else str(data[field]).strip()
+                data[field] = _date(text) if text else None
+                if text and data[field] is None:
+                    invalid[field] = text
+            data['invalid_dates'] = invalid
+        return data
 
     @field_validator('proposal_value', 'down_payment', 'advisor_percent', 'scheduler_amount', mode='before')
     @classmethod
@@ -92,14 +119,11 @@ class DealPayload(BaseModel):
             raise ValueError(f'invalid amount: {v}')
         return value
 
-    @field_validator('person_id', 'installments', 'signed_date', 'down_payment_date', 'first_installment_date', mode='before')
+    @field_validator('person_id', 'installments', mode='before')
     @classmethod
     def blank_is_none(cls, v):
         if isinstance(v, str):
             v = v.strip()
-            if re.fullmatch(r'\d{2}/\d{2}/\d{4}', v):  # 19/11/2026
-                d, m, y = v.split('/')
-                return f'{y}-{m}-{d}'
         return v if v not in ('', None) else None
 
     @field_validator('person_name', 'person_email', 'person_phone', 'client_document', 'company_document',
@@ -153,7 +177,12 @@ def _import_deal(data: DealPayload) -> tuple[Sale, list[str]]:
     if data.proposal_value <= 0:
         raise ValidationError('Valor da proposta vazio')
 
-    warnings = []
+    bad = data.invalid_dates
+    warnings = [f'Data de assinatura inválida ("{bad["signed_date"]}"): usada a data de hoje'] if 'signed_date' in bad else []
+    if 'down_payment_date' in bad and data.down_payment > 0:
+        warnings.append(f'Data da entrada inválida ("{bad["down_payment_date"]}"): usada a data da venda')
+    if 'first_installment_date' in bad:
+        warnings.append(f'Data da 1ª parcela inválida ("{bad["first_installment_date"]}"): parcelas não geradas')
     with transaction.atomic(), pghistory.context(user=user.pk, source='pipedrive'):
         contact = _contact(data)
         product = None
