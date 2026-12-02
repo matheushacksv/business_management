@@ -28,18 +28,7 @@ async function load() {
 }
 watch(filters, load, { deep: true, immediate: true })
 
-const quickTitle = ref('')
-async function quickAdd() {
-  const title = quickTitle.value.trim()
-  if (!title) return
-  try {
-    await unwrap(api.POST('/api/task', { body: { title, description: '', priority: 'medium', checklist: [] } }))
-    quickTitle.value = ''
-    await load()
-  } catch (e) {
-    notifyError(e)
-  }
-}
+watch(useState('tasks-version', () => 0), load)  // created here or by the floating button
 
 async function toggle(t: Task) {
   try {
@@ -68,8 +57,7 @@ useQueryOpen('task', openTask, drawerOpen)
       <USelect v-model="filters.status" :items="STATUS" class="w-36" />
     </template>
 
-    <UInput v-if="auth.can('tasks', 'create')" v-model="quickTitle" icon="i-lucide-plus" placeholder="Nova tarefa" size="lg"
-            class="w-full" @keydown.enter="quickAdd" />
+    <TasksQuickAdd v-if="auth.can('tasks', 'create')" />
 
     <SPanel :padded="false">
       <ul class="divide-y divide-default" :class="{ 'opacity-70': loading }">

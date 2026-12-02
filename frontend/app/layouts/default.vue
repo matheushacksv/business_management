@@ -194,6 +194,7 @@ async function changePassword() {
         </div>
       </template>
     </UModal>
+    <AppFloatingActions />
     <AssistantPanel v-if="auth.me.value?.is_admin" />
   </UDashboardGroup>
 </template>

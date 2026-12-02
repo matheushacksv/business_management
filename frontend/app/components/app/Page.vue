@@ -4,8 +4,6 @@ import type { TabGroup } from '~/composables/usePageTabs'
 const props = defineProps<{ title: string; id?: string; tabs?: TabGroup }>()
 
 const groups = usePageTabs()
-const auth = useAuth()
-const assistantOpen = useState('assistant-open', () => false)  // the panel lives in the layout
 const tabItems = computed(() => props.tabs ? groups.value[props.tabs].items : [])
 </script>
 
@@ -18,8 +16,6 @@ const tabItems = computed(() => props.tabs ? groups.value[props.tabs].items : []
         </template>
         <template #right>
           <slot name="actions" />
-          <UButton v-if="auth.me.value?.is_admin" icon="i-lucide-sparkles" color="neutral" variant="ghost" aria-label="Assistente"
-                   @click="assistantOpen = true" />
           <UColorModeButton color="neutral" variant="ghost" />
         </template>
       </UDashboardNavbar>
@@ -34,7 +30,8 @@ const tabItems = computed(() => props.tabs ? groups.value[props.tabs].items : []
     </template>
 
     <template #body>
-      <div class="s-enter flex flex-col gap-4 sm:gap-6">
+      <!-- pb: room for the floating buttons (layout) over the bottom pagination -->
+      <div class="s-enter flex flex-col gap-4 pb-12 sm:gap-6">
         <slot />
       </div>
     </template>
