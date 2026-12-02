@@ -6,6 +6,8 @@ from api.schemas.invoices_dto import (
     CreateInvoice,
     InvoiceOut,
     InvoiceShareOut,
+    IssueInvoices,
+    IssueResult,
     PatchInvoice,
     PendingInvoiceFilters,
     PendingInvoiceOut,
@@ -14,6 +16,7 @@ from api.schemas.invoices_dto import (
     SharePassword,
 )
 from apps.finance import services
+from apps.integrations.invoices import issue_invoices_service
 from apps.users.permissions import CHANGE, VIEW, require_permission
 
 # An invoice is part of its transaction: same permission module
@@ -46,6 +49,13 @@ def share_invoices_endpoint(request, data: ShareInvoices):
     ids = data.ids or list(services.pending_invoices_service(user=request.user, **filters).values_list('pk', flat=True))
     share, password = services.share_invoices_service(user=request.user, ids=ids)
     return {'token': share.token, 'password': password, 'expires_at': share.expires_at}
+
+
+@router.post('/invoice/issue', response=list[IssueResult])
+@require_permission('transactions', CHANGE)
+def issue_invoices_endpoint(request, data: IssueInvoices):
+    """Revenue NFs via Bling (product) / Asaas (service), each on its own; also issues again one that failed."""
+    return issue_invoices_service(user=request.user, invoice_ids=data.ids, source='invoice_issue')
 
 
 @router.post('/public/invoices/{token}', auth=None, response=list[PublicInvoiceOut])

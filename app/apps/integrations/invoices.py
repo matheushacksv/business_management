@@ -23,7 +23,7 @@ def problem(invoice: Invoice) -> str:
         return 'NF a receber do fornecedor, não a emitir'
     if invoice.done:
         return 'NF já emitida'
-    if invoice.asaas_id or invoice.bling_id:
+    if invoice.asaas_id or (invoice.bling_id and not invoice.error):  # a rejected Bling NF-e keeps its id and is sent again
         return 'NF já enviada para emissão'
     try:
         if invoice.kind == InvoiceKind.PRODUCT:
@@ -52,8 +52,7 @@ def _issue(invoice: Invoice) -> str:
     """'' when sent (or authorized); else why not. Bling answers right away; Asaas confirms by webhook."""
     tx = invoice.transaction
     if invoice.kind == InvoiceKind.PRODUCT:
-        invoice = bling.issue_service(invoice_id=invoice.pk)
-        return '' if invoice.done or invoice.notes == bling.WAITING else invoice.notes
+        return bling.issue_service(invoice_id=invoice.pk).error
     config = asaas._config(tx.company_id)  # type:ignore
     payment = asaas.request(config, 'GET', f'/payments/{tx.asaas_id}') if tx.asaas_id else None
     asaas.request_nfse(config, tx, payment)
@@ -70,12 +69,14 @@ def issue_invoices_service(*, user: User, invoice_ids: list[int], source: str) -
         if not reason and time.monotonic() > deadline:  # ponytail: time budget, a background queue if 50 ever is too slow
             reason = 'não enviada: tempo esgotado, peça de novo'
         if not reason:
-            try:
-                with pghistory.context(user=user.pk, source=source):
+            with pghistory.context(user=user.pk, source=source):
+                try:
                     reason = _issue(invoice)  # type:ignore
-            except ValidationError as e:
-                reason = '; '.join(e.messages)
-            except (KeyError, TypeError) as e:  # odd API answer: this NF fails, the others go on
-                reason = f'resposta inesperada: {e}'
+                except ValidationError as e:
+                    reason = '; '.join(e.messages)
+                except (KeyError, TypeError) as e:  # odd API answer: this NF fails, the others go on
+                    reason = f'resposta inesperada: {e}'
+                if reason:  # on the NF until it goes through (cleared by request_nfse / bling.sync_service)
+                    Invoice.objects.filter(pk=pk).update(error=reason[:1000])
         results.append({'invoice_id': pk, 'ok': not reason, 'message': reason or 'enviada para emissão'})
     return results

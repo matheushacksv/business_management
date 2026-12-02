@@ -757,7 +757,8 @@ def pending_invoices_service(
     contact_id: int | None = None,
 ):
     """NFs by situation. reason: None/'pending' = not received/issued yet or done without the file;
-    'all'; 'issued' = done, with or without the file; or one situation (missing_invoice, missing_attachment, done).
+    'all'; 'issued' = done, with or without the file; 'error' = not done, the last issuing failed;
+    or one situation (missing_invoice, missing_attachment, done).
     The period is the issue date of done NFs, else the transaction's."""
     has_attachment = Attachment.objects.filter(
         content_type=ContentType.objects.get_for_model(Invoice), object_id=OuterRef('pk')
@@ -778,8 +779,9 @@ def pending_invoices_service(
     )
     filters = {
         'transaction__company_id__in': company_id, 'ref_date__gte': date_from, 'ref_date__lte': date_to, 'kind': kind,
-        'pending_reason': None if reason in (None, 'pending', 'all', 'issued') else reason,
-        'done': True if reason == 'issued' else None,
+        'pending_reason': None if reason in (None, 'pending', 'all', 'issued', 'error') else reason,
+        'done': {'issued': True, 'error': False}.get(reason or ''),
+        'error__gt': '' if reason == 'error' else None,
         'transaction__contact_id': contact_id,
         'transaction__type': {'receive': TransactionType.OUTFLOW, 'issue': TransactionType.INFLOW}.get(direction or ''),
     }

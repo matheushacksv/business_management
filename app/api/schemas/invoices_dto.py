@@ -38,7 +38,7 @@ class InvoiceOut(ModelSchema):
 
     class Meta:
         model = Invoice
-        fields = ['id', 'kind', 'done', 'number', 'issue_date', 'notes', 'created_at', 'updated_at']
+        fields = ['id', 'kind', 'done', 'number', 'issue_date', 'notes', 'error', 'created_at', 'updated_at']
 
 
 class PendingInvoiceOut(InvoiceOut):
@@ -61,12 +61,22 @@ class PendingInvoiceFilters(Schema):
     date_to: dt.date | None = None
     direction: Literal['receive', 'issue'] | None = None
     kind: InvoiceKind | None = None
-    reason: Literal['pending', 'all', 'issued', 'missing_invoice', 'missing_attachment', 'done'] | None = None
+    reason: Literal['pending', 'all', 'issued', 'missing_invoice', 'missing_attachment', 'done', 'error'] | None = None
     contact_id: int | None = None
 
 
 class ShareInvoices(PendingInvoiceFilters):
     ids: list[int] | None = Field(None, min_length=1, max_length=1000)  # else every NF matching the filters
+
+
+class IssueInvoices(Schema):
+    ids: list[int] = Field(min_length=1, max_length=50)
+
+
+class IssueResult(Schema):
+    invoice_id: int
+    ok: bool
+    message: str
 
 
 class InvoiceShareOut(Schema):

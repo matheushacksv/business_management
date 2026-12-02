@@ -33,6 +33,7 @@ from apps.users.models import User
 
 BASE_URL = {True: 'https://api-sandbox.asaas.com/v3', False: 'https://api.asaas.com/v3'}
 PAID = {'PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED'}
+DEAD_NFSE = {'ERROR', 'CANCELED', 'PROCESSING_CANCELLATION'}
 CENT = Decimal('0.01')
 
 
@@ -303,9 +304,15 @@ def _paid(p: dict) -> tuple[str, str]:
 def request_nfse(config: AsaasConfig, tx: Transaction, p: dict | None) -> None:
     """Asks Asaas for the receivable's NFS-e, linked to its charge `p` or, paid outside Asaas (Pix, cash), standalone
     for the customer. Deduplicated on Asaas (per payment / externalReference), so a retry never issues twice; the
-    Asaas id goes to the invoice, done/number come back by webhook (_invoice_update)."""
+    Asaas id goes to the invoice, done/number come back by webhook (_invoice_update). One in ERROR was never
+    authorized: it is cancelled on Asaas and a new one is requested."""
     origin = {'payment': p['id']} if p else {'externalReference': f'nfse-tx-{tx.pk}'}
-    found = [i for i in request(config, 'GET', '/invoices', **origin)['data'] if i.get('status') != 'CANCELED']
+    found = request(config, 'GET', '/invoices', **origin)['data']
+    for i in found:
+        if i.get('status') == 'ERROR':
+            request(config, 'POST', f'/invoices/{i["id"]}/cancel')
+    # ponytail: any other status is reused (SCHEDULED, SYNCHRONIZED, AUTHORIZED...): an unknown one never issues twice
+    found = [i for i in found if i.get('status') not in DEAD_NFSE]
     if found:
         data = found[0]
     else:
@@ -315,7 +322,7 @@ def request_nfse(config: AsaasConfig, tx: Transaction, p: dict | None) -> None:
             request(config, 'POST', f'/customers/{p["customer"]}', _customer_body(tx.contact))
         value = Decimal(str(p['value'])) if p else tx.amount
         data = request(config, 'POST', '/invoices', _invoice_body(config, tx, value, origin))
-    Invoice.objects.update_or_create(transaction=tx, kind=InvoiceKind.SERVICE, defaults={'asaas_id': data['id']})
+    Invoice.objects.update_or_create(transaction=tx, kind=InvoiceKind.SERVICE, defaults={'asaas_id': data['id'], 'error': ''})
 
 
 def _updated(p: dict) -> tuple[str, str]:
@@ -406,15 +413,15 @@ def _invoice_update(i: dict) -> tuple[str, str]:
     status = i.get('status', '')
     with pghistory.context(source='asaas'):
         if status == 'AUTHORIZED':
-            invoice.done, invoice.number = True, str(i.get('number') or '')
+            invoice.done, invoice.number, invoice.error = True, str(i.get('number') or ''), ''
             invoice.issue_date = dt.date.fromisoformat(i.get('effectiveDate') or timezone.localdate().isoformat())
             invoice.save()
             errors = attach_files(invoice, [(i.get('pdfUrl'), 'pdf', 'application/pdf'),
                                             (i.get('xmlUrl'), 'xml', 'application/xml')], 'asaas.com')
             if errors:  # NF already marked issued; Reprocess retries the download
                 return EventStatus.ERROR, 'NFS-e emitida, arquivo não baixado: ' + '; '.join(errors)
-        elif status in ('ERROR', 'CANCELED'):
-            invoice.done, invoice.issue_date = False, None
-            invoice.notes = f'Asaas: {i.get("statusDescription") or status}'
+        elif status in ('ERROR', 'CANCELED'):  # pending again, unlinked: issuing again requests a new NFS-e
+            invoice.done, invoice.issue_date, invoice.asaas_id = False, None, ''
+            invoice.error = i.get('statusDescription') or status
         invoice.save()
     return EventStatus.PROCESSED, f'NFS-e {status}'

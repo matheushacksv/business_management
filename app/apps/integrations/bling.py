@@ -206,7 +206,7 @@ def sync_service(*, invoice: Invoice) -> Invoice:
     status = data.get('situacao')
     with pghistory.context(source='bling'):
         if status in AUTHORIZED:
-            invoice.done, invoice.number, invoice.notes = True, str(data.get('numero') or ''), ''
+            invoice.done, invoice.number, invoice.notes, invoice.error = True, str(data.get('numero') or ''), '', ''
             invoice.issue_date = dt.date.fromisoformat((data.get('dataEmissao') or timezone.localdate().isoformat())[:10])
             invoice.save()
             errors = attach_files(invoice, [(data.get('linkPDF'), 'pdf', 'application/pdf'), (data.get('xml'), 'xml', 'application/xml')],
@@ -215,9 +215,11 @@ def sync_service(*, invoice: Invoice) -> Invoice:
                 invoice.notes = 'NF-e autorizada, arquivo não baixado: ' + '; '.join(errors)
         elif status in REFUSED or status == CANCELED:
             invoice.done, invoice.issue_date = False, None
-            invoice.notes = f'Bling: NF-e {REFUSED.get(status, "cancelada")}, veja o motivo no Bling e emita de novo'
+            invoice.error = f'Bling: NF-e {REFUSED.get(status, "cancelada")}, veja o motivo no Bling e emita de novo'
+            if status != 4:  # denied / cancelled: that NF-e is over, issuing again makes a new one (a rejected one is sent again)
+                invoice.bling_id = ''
         else:
-            invoice.notes = WAITING
+            invoice.notes, invoice.error = WAITING, ''
         invoice.save()
     return invoice
 
@@ -229,7 +231,7 @@ def issue_on_payment(invoice: Invoice) -> None:
     try:
         issue_service(invoice_id=invoice.pk)
     except ValidationError as e:
-        Invoice.objects.filter(pk=invoice.pk).update(notes='; '.join(e.messages)[:1000])
+        Invoice.objects.filter(pk=invoice.pk).update(error='; '.join(e.messages)[:1000])
 
 
 def issue_on_realized(transaction_ids: list[int]) -> None:
@@ -270,7 +272,7 @@ def process_event_service(*, event: WebhookEvent, company_id: int | None = None)
     else:
         try:
             invoice = sync_service(invoice=invoice)
-            event.status, event.message = EventStatus.PROCESSED, invoice.notes or f'NF-e {invoice.number} autorizada'
+            event.status, event.message = EventStatus.PROCESSED, invoice.error or invoice.notes or f'NF-e {invoice.number} autorizada'
             event.sale_id = invoice.transaction.sale_id  # type:ignore
         except ValidationError as e:
             event.status, event.message = EventStatus.ERROR, '; '.join(e.messages)

@@ -5209,7 +5209,8 @@
           "issued",
           "missing_invoice",
           "missing_attachment",
-          "done"
+          "done",
+          "error"
          ],
          "type": "string"
         },
@@ -5313,6 +5314,48 @@
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/ShareInvoices"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/invoice/issue": {
+   "post": {
+    "operationId": "api_endpoints_invoices_issue_invoices_endpoint",
+    "summary": "Issue Invoices Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/IssueResult"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "description": "Revenue NFs via Bling (product) / Asaas (service), each on its own; also issues again one that failed.",
+    "tags": [
+     "Invoices"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/IssueInvoices"
        }
       }
      },
@@ -11758,44 +11801,6 @@
     ]
    }
   },
-  "/api/invoice/{invoice_id}/bling": {
-   "post": {
-    "operationId": "api_endpoints_integrations_issue_bling_invoice",
-    "summary": "Issue Bling Invoice",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "invoice_id",
-      "schema": {
-       "title": "Invoice Id",
-       "type": "integer"
-      },
-      "required": true
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/WebhookResult"
-        }
-       }
-      }
-     }
-    },
-    "description": "Product NF-e via Bling (also re-sends a rejected one after it was fixed in Bling).",
-    "tags": [
-     "Invoices"
-    ],
-    "security": [
-     {
-      "CookieJWTAuth": []
-     }
-    ]
-   }
-  },
   "/api/assistant/stream": {
    "post": {
     "operationId": "api_endpoints_assistant_stream_endpoint",
@@ -16973,6 +16978,17 @@
       ],
       "title": "Notes"
      },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
      "created_at": {
       "format": "date-time",
       "title": "Created At",
@@ -17115,7 +17131,8 @@
          "issued",
          "missing_invoice",
          "missing_attachment",
-         "done"
+         "done",
+         "error"
         ],
         "type": "string"
        },
@@ -17231,6 +17248,17 @@
        }
       ],
       "title": "Notes"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
      },
      "created_at": {
       "format": "date-time",
@@ -17392,7 +17420,8 @@
          "issued",
          "missing_invoice",
          "missing_attachment",
-         "done"
+         "done",
+         "error"
         ],
         "type": "string"
        },
@@ -17431,6 +17460,47 @@
      }
     },
     "title": "ShareInvoices",
+    "type": "object"
+   },
+   "IssueResult": {
+    "properties": {
+     "invoice_id": {
+      "title": "Invoice Id",
+      "type": "integer"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     }
+    },
+    "required": [
+     "invoice_id",
+     "ok",
+     "message"
+    ],
+    "title": "IssueResult",
+    "type": "object"
+   },
+   "IssueInvoices": {
+    "properties": {
+     "ids": {
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "ids"
+    ],
+    "title": "IssueInvoices",
     "type": "object"
    },
    "PublicInvoiceOut": {

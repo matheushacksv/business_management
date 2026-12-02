@@ -28,7 +28,7 @@ from apps.tasks.services import list_tasks_service
 from apps.users.models import User
 
 LIMIT = 50  # rows per answer: the link opens the full list
-INVOICE_REASONS = ('pending', 'all', 'issued', 'missing_invoice', 'missing_attachment', 'done')
+INVOICE_REASONS = ('pending', 'all', 'issued', 'missing_invoice', 'missing_attachment', 'done', 'error')
 COMMISSION_STATUSES = ('planned', 'pending', 'paid')
 
 
@@ -249,7 +249,8 @@ def invoices_pending(user: User, company_id: int | None = None, date_from: str |
         'invoices': [{
             'id': inv.pk, 'transaction_id': inv.transaction_id, 'kind': inv.kind, 'direction': inv.direction,  # type:ignore[attr-defined]
             'pending_reason': inv.pending_reason, 'done': inv.done, 'number': inv.number or None,  # type:ignore[attr-defined]
-            'sent': bool(inv.asaas_id or inv.bling_id),  # already sent to Asaas/Bling, awaiting authorization
+            'sent': bool(inv.asaas_id or inv.bling_id) and not inv.error,  # already sent to Asaas/Bling, awaiting authorization
+            'error': inv.error or None,  # the last issuing failed: fix the cause and issue again
             'transaction_ref': _label(inv.transaction),
             'issue_date': inv.issue_date.isoformat() if inv.issue_date else None,
             'transaction_date': inv.transaction.date.isoformat(),
@@ -585,7 +586,8 @@ DEFINITIONS = [
          'status': {'type': 'string', 'enum': list(COMMISSION_STATUSES)}},
          'required': ['month']}},
     {'name': 'invoices_pending', 'description': 'Notas fiscais pendentes ou emitidas: recebimentos sem NF emitida '
-     '(missing_invoice), NFs sem arquivo anexado (missing_attachment), todas pendentes (pending) ou tudo (all). '
+     '(missing_invoice), NFs sem arquivo anexado (missing_attachment), com erro na última emissão (error, motivo em error), '
+     'todas pendentes (pending) ou tudo (all). '
      'direction: issue = a emitir para clientes, receive = a receber de fornecedores. kind: service|product. '
      'sent = já enviada ao Asaas/Bling, aguardando autorização. Datas no formato AAAA-MM-DD.',
      'input_schema': {'type': 'object', 'properties': {

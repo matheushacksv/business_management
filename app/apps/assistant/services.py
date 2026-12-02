@@ -79,7 +79,7 @@ data de início da cobrança; /dunning/stages — etapas.
 comissões (filtros: month=AAAA-MM, salesperson_id, company_id, status planned|pending|paid; botão Regras); \
 /sales/statement — demonstrativo do profissional; /sales/salespeople — equipe; /sales/products, /sales/plans.
 - /invoices — Notas fiscais. Filtros: direction (receive=entrada|issue=saída), kind (service|product), reason \
-(all|issued|missing_invoice|missing_attachment|done|pending), company_id, date_from, date_to. Botão Enviar ao contador.
+(all|issued|missing_invoice|missing_attachment|done|pending|error), company_id, date_from, date_to. Botão Enviar ao contador.
 - /investments — Investimentos (Importar extrato C6, saldo, rendimento).
 - /tasks — Tarefas avulsas da equipe. Filtros: search, sector_id, priority (low|medium|high), status \
 (open|done|all). ?task=ID abre a tarefa (descrição, checklist, prioridade, prazo, setor).

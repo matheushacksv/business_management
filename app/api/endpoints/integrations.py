@@ -12,8 +12,7 @@ from api.schemas.integrations_dto import (
     MapCustomerIn, ReconcileParams, ReconcileRowOut, UrlOut, WebhookResult,
 )
 from apps.companies.models import Company
-from apps.companies.services import list_companies_service
-from apps.finance.models import Invoice, SubGroup
+from apps.finance.models import SubGroup
 from apps.integrations import api4com, asaas, asaas_reconcile, bling, services
 from apps.integrations.models import AsaasConfig, BlingConfig, Call, PhoneLine, PipedriveConfig, WebhookEvent
 from apps.users.permissions import CHANGE, VIEW, check_permission, require_permission
@@ -275,14 +274,3 @@ def authorize_bling(request, company_id: int):
 @require_permission('users', VIEW)
 def bling_natures(request, company_id: int):
     return bling.natures_service(company_id=company_id)
-
-
-@router.post('/invoice/{invoice_id}/bling', response=WebhookResult, tags=['Invoices'])
-@require_permission('transactions', CHANGE)
-def issue_bling_invoice(request, invoice_id: int):
-    """Product NF-e via Bling (also re-sends a rejected one after it was fixed in Bling)."""
-    companies = list_companies_service(user=request.user)
-    Invoice.objects.get(pk=invoice_id, transaction__company__in=companies)
-    invoice = bling.issue_service(invoice_id=invoice_id)
-    return {'status': 'processed' if invoice.done else 'ignored', 'message': invoice.notes or f'NF-e {invoice.number} autorizada',
-            'sale_id': invoice.transaction.sale_id}

@@ -12,6 +12,7 @@ const lookups = useLookups()
 lookups.ensure('companies').catch(notifyError)
 const SStatusBadge = resolveComponent('SStatusBadge')
 const SMoney = resolveComponent('SMoney')
+const UBadge = resolveComponent('UBadge')
 
 const filters = reactive({
   direction: undefined as string | undefined, kind: undefined as string | undefined, reason: 'all',
@@ -54,7 +55,11 @@ const columns: TableColumn<Pending>[] = [
     row.original.issue_date && h('p', { class: 'text-xs text-dimmed' }, formatDate(row.original.issue_date)),
   ]) : '—' },
   { accessorKey: 'pending_reason', header: 'Situação', cell: ({ row }) => h('div', [
-    h(SStatusBadge, { kind: 'invoice', value: row.original.pending_reason }),
+    h('div', { class: 'flex items-center gap-1' }, [
+      h(SStatusBadge, { kind: 'invoice', value: row.original.pending_reason }),
+      row.original.error && !row.original.done && h(UBadge, { label: 'Erro', color: 'error', variant: 'subtle', size: 'sm', title: row.original.error }),
+    ]),
+    row.original.error && !row.original.done && h('p', { class: 'mt-1 max-w-xs truncate text-xs text-error', title: row.original.error }, row.original.error),
     row.original.notes && !row.original.done && h('p', { class: 'mt-1 max-w-xs text-xs text-warning' }, row.original.notes),
   ]) },
   { accessorKey: 'transaction_amount', header: () => h('span', { class: 'block text-right' }, 'Valor'),
@@ -77,29 +82,31 @@ async function bulkPatch(body: (n: Pending) => components['schemas']['PatchInvoi
   load()
 }
 
-// Product NF-e via Bling: one at a time (Bling allows ~3 requests/s); the reason of a failure stays on the note
-const issuable = computed(() => selection.rows.value.filter(n => n.kind === 'product' && n.direction === 'issue' && !n.done))
-async function issueBling() {
+// NF-e via Bling / NFS-e via Asaas, also again after an error; the reason of a failure stays on the note
+const issuable = computed(() => selection.rows.value.filter(n => n.direction === 'issue' && !n.done))
+const failures = ref<string[]>([])
+async function issue() {
   bulk.busy = true
-  let ok = 0
-  for (const n of issuable.value) {
-    try {
-      const r = await unwrap(api.POST('/api/invoice/{invoice_id}/bling', { params: { path: { invoice_id: n.id! } } }))
-      if (r.status === 'processed') ok++
-    } catch (e) {
-      notifyError(e, n.contact_name ?? undefined)
-    }
+  try {
+    const rows = issuable.value
+    const results = await unwrap(api.POST('/api/invoice/issue', { body: { ids: rows.map(n => n.id!) } }))
+    const ok = results.filter(r => r.ok).length
+    if (ok) notifySuccess(`${ok} enviada(s)`)
+    failures.value = results.filter(r => !r.ok)
+      .map(r => `${rows.find(n => n.id === r.invoice_id)?.contact_name ?? `#${r.invoice_id}`}: ${r.message}`)
+    selection.clear()
+    load()
+  } catch (e) {
+    notifyError(e)
+  } finally {
+    bulk.busy = false
   }
-  notifySuccess(`${ok} de ${issuable.value.length} NF-e autorizada(s)`)
-  selection.clear()
-  bulk.busy = false
-  load()
 }
 
 const REASONS = [
   { label: 'Todas', value: 'all' }, { label: 'Emitidas', value: 'issued' }, { label: 'Pendentes de emissão', value: 'missing_invoice' },
   { label: 'Emitidas sem arquivo', value: 'missing_attachment' }, { label: 'Emitidas com arquivo', value: 'done' },
-  { label: 'Sem nota ou sem arquivo', value: 'pending' },
+  { label: 'Sem nota ou sem arquivo', value: 'pending' }, { label: 'Com erro', value: 'error' },
 ]
 
 // Link for the accountant: the selected NFs, or all the filters show
@@ -153,11 +160,18 @@ const drawerOpen = ref(false)
       <UInput v-model="bulk.date" type="date" size="sm" class="w-36" aria-label="Data de emissão" />
       <UButton label="Concluída" icon="i-lucide-check-check" size="sm" variant="soft" :loading="bulk.busy" :disabled="!bulk.date"
                @click="bulkPatch(n => ({ done: true, issue_date: n.issue_date ?? bulk.date }))" />
-      <UButton v-if="issuable.length" label="Emitir no Bling" icon="i-lucide-send" size="sm" variant="soft" :loading="bulk.busy"
-               @click="issueBling" />
+      <UButton v-if="issuable.length" label="Emitir" icon="i-lucide-send" size="sm" variant="soft" :loading="bulk.busy"
+               @click="issue" />
       <UButton label="Serviço" size="sm" color="neutral" variant="soft" :loading="bulk.busy" @click="bulkPatch(() => ({ kind: 'service' }))" />
       <UButton label="Produto" size="sm" color="neutral" variant="soft" :loading="bulk.busy" @click="bulkPatch(() => ({ kind: 'product' }))" />
     </AppBulkBar>
+    <UModal :open="!!failures.length" title="Não enviadas" @update:open="failures = []">
+      <template #body>
+        <ul class="space-y-1 text-sm">
+          <li v-for="f in failures" :key="f">{{ f }}</li>
+        </ul>
+      </template>
+    </UModal>
     <AppShareModal v-model:open="share.open" :url="share.url" :password="share.password" :expires="share.expires" />
     <TransactionsDrawer v-model:open="drawerOpen" :transaction-id="selected" @changed="load" />
   </AppPage>

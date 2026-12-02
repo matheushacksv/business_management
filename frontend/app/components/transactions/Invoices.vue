@@ -69,11 +69,11 @@ async function remove(invoice: Invoice) {
 }
 
 const issuing = ref(false)
-async function issueBling(invoice: Invoice) {
+async function issue(invoice: Invoice) {
   issuing.value = true
   try {
-    const r = await unwrap(api.POST('/api/invoice/{invoice_id}/bling', { params: { path: { invoice_id: invoice.id! } } }))
-    r.status === 'processed' ? notifySuccess(r.message) : notifyError(r.message)
+    const [r] = await unwrap(api.POST('/api/invoice/issue', { body: { ids: [invoice.id!] } }))
+    r!.ok ? notifySuccess(r!.message) : notifyError(r!.message)
     await load()
   } catch (e) {
     notifyError(e)
@@ -98,8 +98,8 @@ watch(() => props.transactionId, load, { immediate: true })
           :label="invoice.done ? (invoice.direction === 'receive' ? 'Recebida' : 'Emitida') : (invoice.direction === 'receive' ? 'A receber' : 'A emitir')"
           :color="invoice.done ? 'success' : 'warning'" variant="subtle" size="sm" />
         <div class="ms-auto flex gap-1" v-if="editable && editing !== invoice.id">
-          <UButton v-if="invoice.kind === 'product' && invoice.direction === 'issue' && !invoice.done" label="Emitir no Bling"
-                   icon="i-lucide-send" size="sm" variant="soft" :loading="issuing" @click="issueBling(invoice)" />
+          <UButton v-if="invoice.direction === 'issue' && !invoice.done" :label="invoice.error ? 'Reemitir' : 'Emitir'"
+                   icon="i-lucide-send" size="sm" variant="soft" :loading="issuing" @click="issue(invoice)" />
           <UButton icon="i-lucide-pencil" color="neutral" variant="ghost" size="sm" aria-label="Editar" @click="edit(invoice)" />
           <UButton icon="i-lucide-trash-2" color="error" variant="ghost" size="sm" aria-label="Remover" @click="remove(invoice)" />
         </div>
@@ -125,6 +125,7 @@ watch(() => props.transactionId, load, { immediate: true })
         Nº {{ invoice.number || '—' }} · {{ formatDate(invoice.issue_date) }}
       </p>
       <p v-else-if="invoice.notes" class="text-xs text-muted">{{ invoice.notes }}</p>
+      <p v-if="invoice.error && !invoice.done && editing !== invoice.id" class="text-xs text-error">{{ invoice.error }}</p>
 
       <AppAttachments target="invoice" :target-id="invoice.id!" :editable="editable" />
     </div>

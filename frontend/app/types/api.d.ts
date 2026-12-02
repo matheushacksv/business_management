@@ -948,6 +948,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invoice/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue Invoices Endpoint
+         * @description Revenue NFs via Bling (product) / Asaas (service), each on its own; also issues again one that failed.
+         */
+        post: operations["api_endpoints_invoices_issue_invoices_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/invoices/{token}": {
         parameters: {
             query?: never;
@@ -2594,26 +2614,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/invoice/{invoice_id}/bling": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Issue Bling Invoice
-         * @description Product NF-e via Bling (also re-sends a rejected one after it was fixed in Bling).
-         */
-        post: operations["api_endpoints_integrations_issue_bling_invoice"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/assistant/stream": {
         parameters: {
             query?: never;
@@ -4237,6 +4237,8 @@ export interface components {
             issue_date?: string | null;
             /** Notes */
             notes?: string | null;
+            /** Error */
+            error?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -4284,7 +4286,7 @@ export interface components {
             direction?: ("receive" | "issue") | null;
             kind?: components["schemas"]["InvoiceKind"] | null;
             /** Reason */
-            reason?: ("pending" | "all" | "issued" | "missing_invoice" | "missing_attachment" | "done") | null;
+            reason?: ("pending" | "all" | "issued" | "missing_invoice" | "missing_attachment" | "done" | "error") | null;
             /** Contact Id */
             contact_id?: number | null;
         };
@@ -4322,6 +4324,8 @@ export interface components {
             issue_date?: string | null;
             /** Notes */
             notes?: string | null;
+            /** Error */
+            error?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -4375,11 +4379,25 @@ export interface components {
             direction?: ("receive" | "issue") | null;
             kind?: components["schemas"]["InvoiceKind"] | null;
             /** Reason */
-            reason?: ("pending" | "all" | "issued" | "missing_invoice" | "missing_attachment" | "done") | null;
+            reason?: ("pending" | "all" | "issued" | "missing_invoice" | "missing_attachment" | "done" | "error") | null;
             /** Contact Id */
             contact_id?: number | null;
             /** Ids */
             ids?: number[] | null;
+        };
+        /** IssueResult */
+        IssueResult: {
+            /** Invoice Id */
+            invoice_id: number;
+            /** Ok */
+            ok: boolean;
+            /** Message */
+            message: string;
+        };
+        /** IssueInvoices */
+        IssueInvoices: {
+            /** Ids */
+            ids: number[];
         };
         /**
          * PublicInvoiceOut
@@ -8678,7 +8696,7 @@ export interface operations {
                 date_to?: string | null;
                 direction?: ("receive" | "issue") | null;
                 kind?: components["schemas"]["InvoiceKind"] | null;
-                reason?: ("pending" | "all" | "issued" | "missing_invoice" | "missing_attachment" | "done") | null;
+                reason?: ("pending" | "all" | "issued" | "missing_invoice" | "missing_attachment" | "done" | "error") | null;
                 contact_id?: number | null;
                 page?: number;
                 page_size?: number | null;
@@ -8720,6 +8738,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceShareOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_invoices_issue_invoices_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueInvoices"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueResult"][];
                 };
             };
         };
@@ -11944,28 +11986,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BlingNatureOut"][];
-                };
-            };
-        };
-    };
-    api_endpoints_integrations_issue_bling_invoice: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                invoice_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WebhookResult"];
                 };
             };
         };

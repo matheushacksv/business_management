@@ -14,6 +14,7 @@ from apps.companies.models import Company
 from apps.finance import services as finance
 from apps.finance.models import Contact, Group, Invoice, InvoiceKind, Transaction
 from apps.integrations import bling
+from apps.integrations.invoices import problem
 from apps.integrations.models import BlingConfig, WebhookEvent
 from apps.sales import services as sales
 from apps.users.models import User
@@ -74,8 +75,8 @@ class BlingTests(TestCase):
         self.assertEqual(self.plan.nfe_skus, ['AP01', 'AP02', 'AP03', 'AP04'])
 
     def test_issue_splits_half_of_installment_among_handouts(self):
-        r = self.client.post(f'/api/invoice/{self.invoice.pk}/bling', headers=self.auth())
-        self.assertEqual(r.status_code, 200, r.content)
+        r = self.client.post('/api/invoice/issue', data={'ids': [self.invoice.pk]}, content_type='application/json', headers=self.auth())
+        self.assertEqual(r.json(), [{'invoice_id': self.invoice.pk, 'ok': True, 'message': 'enviada para emissão'}])
         body = self.fake.made('POST', '/nfe')[0][2]
         self.assertEqual(self.tx.amount, Decimal('2000'))  # 10x 2.000 (the client's example)
         self.assertEqual([(i['codigo'], i['valor']) for i in body['itens']], [('AP01', 250.0), ('AP02', 250.0), ('AP03', 250.0), ('AP04', 250.0)])
@@ -89,13 +90,24 @@ class BlingTests(TestCase):
         bling.issue_service(invoice_id=self.invoice.pk)
         self.invoice.refresh_from_db()
         self.assertFalse(self.invoice.done)
-        self.assertIn('rejeitada', self.invoice.notes)
+        self.assertIn('rejeitada', self.invoice.error)
+        self.assertEqual(problem(self.invoice), '')  # issuable again: the same NF-e, fixed in Bling
         self.fake.status = 5  # fixed in Bling, sent again from the system
         bling.issue_service(invoice_id=self.invoice.pk)
         self.invoice.refresh_from_db()
-        self.assertTrue(self.invoice.done)
+        self.assertEqual((self.invoice.done, self.invoice.error), (True, ''))
         self.assertEqual(len(self.fake.made('POST', '/nfe')), 1)
         self.assertEqual(len(self.fake.made('POST', '/nfe/99/enviar')), 1)  # authorized by then: not sent again
+
+    def test_denied_is_unlinked_and_issued_as_a_new_nfe(self):
+        self.fake.status = 9
+        bling.issue_service(invoice_id=self.invoice.pk)
+        self.invoice.refresh_from_db()
+        self.assertEqual((self.invoice.done, self.invoice.bling_id), (False, ''))
+        self.assertIn('denegada', self.invoice.error)
+        self.fake.status = 5
+        bling.issue_service(invoice_id=self.invoice.pk)
+        self.assertEqual(len(self.fake.made('POST', '/nfe')), 2)
 
     def test_payment_without_plan_items_leaves_reason(self):
         self.plan.nfe_skus = []
@@ -103,7 +115,7 @@ class BlingTests(TestCase):
         bling.issue_on_payment(self.invoice)  # never raises (called from the Asaas webhook)
         self.invoice.refresh_from_db()
         self.assertFalse(self.invoice.done)
-        self.assertIn('sem itens de NF-e', self.invoice.notes)
+        self.assertIn('sem itens de NF-e', self.invoice.error)
         self.assertFalse(self.fake.made('POST', '/nfe'))
 
     def test_realized_by_hand_issues_product_nfe(self):
