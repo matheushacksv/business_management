@@ -1,5 +1,6 @@
 import base64
 import binascii
+import calendar
 import datetime as dt
 import hmac
 import re
@@ -164,6 +165,12 @@ def process_event_service(*, event: WebhookEvent) -> WebhookEvent:
     return event
 
 
+def _month_after(day: dt.date, keep_day: int) -> dt.date:
+    """The month after `day`, on `keep_day` (clamped to that month's last day)."""
+    year, month = (day.year + 1, 1) if day.month == 12 else (day.year, day.month + 1)
+    return dt.date(year, month, min(keep_day, calendar.monthrange(year, month)[1]))
+
+
 def _import_deal(data: DealPayload) -> tuple[Sale, list[str]]:
     config = PipedriveConfig.get()
     user = config.user
@@ -183,6 +190,13 @@ def _import_deal(data: DealPayload) -> tuple[Sale, list[str]]:
         warnings.append(f'Data da entrada inválida ("{bad["down_payment_date"]}"): usada a data da venda')
     if 'first_installment_date' in bad:
         warnings.append(f'Data da 1ª parcela inválida ("{bad["first_installment_date"]}"): parcelas não geradas')
+    # same rule as generate_receivables_service: the entrada falls on its date, else on the sale date
+    entry_date = data.down_payment_date or data.signed_date or timezone.localdate()
+    if data.down_payment > 0 and data.first_installment_date and data.first_installment_date <= entry_date:
+        moved = _month_after(entry_date, data.first_installment_date.day)
+        warnings.append(f'1ª parcela ({data.first_installment_date:%d/%m/%Y}) não pode ser no dia da entrada ou antes: '
+                        f'movida para {moved:%d/%m/%Y}')
+        data.first_installment_date = moved
     with transaction.atomic(), pghistory.context(user=user.pk, source='pipedrive'):
         contact = _contact(data)
         product = None
