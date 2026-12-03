@@ -71,6 +71,8 @@ def receive_event_service(payload: dict) -> dict:
     signature = StatementSignature.objects.filter(doc_token=token).first() if token else None
     if signature is None:
         return {'status': 'ignored', 'message': 'Documento desconhecido'}
+    if signature.status == SignatureStatus.REVOKED:  # a late event of a revoked document changes nothing
+        return {'status': 'ignored', 'message': 'Documento revogado'}
     event = payload.get('event_type')
     with transaction.atomic(), pghistory.context(source='zapsign'):
         if event == 'doc_signed' and payload.get('status') == 'signed':

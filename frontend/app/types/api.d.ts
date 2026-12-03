@@ -1321,6 +1321,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commission/statement/signature/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke Statement Signature Endpoint */
+        post: operations["api_endpoints_sales_revoke_statement_signature_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commission/statement/signature/file": {
         parameters: {
             query?: never;
@@ -4691,6 +4708,8 @@ export interface components {
             id?: number | null;
             /** Name */
             name: string;
+            /** Email */
+            email?: string | null;
             /**
              * Active
              * @default true
@@ -4713,6 +4732,11 @@ export interface components {
         SalespersonCreate: {
             /** Name */
             name: string;
+            /**
+             * Email
+             * @default
+             */
+            email: string | "";
             /** User Id */
             user_id?: number | null;
             /**
@@ -4734,6 +4758,8 @@ export interface components {
             name?: string | null;
             /** Active */
             active?: boolean | null;
+            /** Email */
+            email?: string | "" | null;
             /** User Id */
             user_id?: number | null;
             /** Monthly Salary */
@@ -5077,7 +5103,7 @@ export interface components {
          * SignatureStatus
          * @enum {string}
          */
-        SignatureStatus: "pending" | "signed" | "refused";
+        SignatureStatus: "pending" | "signed" | "refused" | "revoked";
         /** StatementOut */
         StatementOut: {
             salesperson: components["schemas"]["SalespersonOut"];
@@ -6573,6 +6599,12 @@ export interface components {
             has_token: boolean;
             /** Sandbox */
             sandbox: boolean;
+            /** Require Selfie */
+            require_selfie: boolean;
+            /** Send Email */
+            send_email: boolean;
+            /** Email Code */
+            email_code: boolean;
             /** Webhook Url */
             webhook_url: string;
         };
@@ -6582,6 +6614,12 @@ export interface components {
             api_token?: string | null;
             /** Sandbox */
             sandbox: boolean;
+            /** Require Selfie */
+            require_selfie: boolean;
+            /** Send Email */
+            send_email: boolean;
+            /** Email Code */
+            email_code: boolean;
         };
         /** AsaasConfigOut */
         AsaasConfigOut: {
@@ -9914,6 +9952,30 @@ export interface operations {
         };
     };
     api_endpoints_sales_send_statement_signature_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareStatement"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_revoke_statement_signature_endpoint: {
         parameters: {
             query?: never;
             header?: never;

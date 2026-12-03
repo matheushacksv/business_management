@@ -76,14 +76,20 @@ class ProductAndSalespersonTests(SalesBase):
         self.assertEqual(self.req('post', '/api/product', {'name': ''}).status_code, 422)
 
     def test_salesperson_crud_with_user_link(self):
-        created = self.req('post', '/api/salesperson', {'name': 'Henrique', 'user_id': self.finance.pk})
+        created = self.req('post', '/api/salesperson', {'name': 'Henrique', 'user_id': self.finance.pk, 'email': 'henrique@test.com'})
         self.assertEqual(created.status_code, 201)
         self.assertEqual(created.json()['user_id'], self.finance.pk)
+        self.assertEqual(created.json()['email'], 'henrique@test.com')
         sid = created.json()['id']
+        self.assertEqual(Salesperson.objects.get(pk=sid).email, 'henrique@test.com')
 
-        unlinked = self.req('patch', f'/api/salesperson/{sid}', {'user_id': None, 'name': None})
+        unlinked = self.req('patch', f'/api/salesperson/{sid}', {'user_id': None, 'name': None, 'email': ''})
         self.assertEqual(unlinked.json()['user_id'], None)
         self.assertEqual(unlinked.json()['name'], 'Henrique')
+        self.assertEqual(unlinked.json()['email'], '')
+
+    def test_salesperson_invalid_email_returns_422(self):
+        self.assertEqual(self.req('post', '/api/salesperson', {'name': 'Henrique', 'email': 'nope'}).status_code, 422)
 
     def test_salesperson_name_unique(self):
         self.assertEqual(self.req('post', '/api/salesperson', {'name': 'amanda'}).status_code, 400)

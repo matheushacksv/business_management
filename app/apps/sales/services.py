@@ -16,6 +16,7 @@ from apps.companies.services import list_companies_service
 from apps.finance.models import Contact, SubGroup, Transaction, TransactionSeries, TransactionStatus, TransactionType
 from apps.finance.services import create_contact_service, create_series_service, create_transaction_service
 from apps.integrations import zapsign
+from apps.integrations.models import ZapSignConfig
 from apps.sales.models import PERCENT_KINDS, Adjustment, Commission, CommissionDue, CommissionKind, Plan, Product, SalaryPayment, Sale, Salesperson, SaleStatus, SalesConfig, SignatureStatus, StatementShare, StatementSignature
 from apps.users.models import User
 
@@ -97,10 +98,10 @@ def delete_plan_service(*, plan_id: int) -> None:
     _delete_protected(Plan.objects.get(pk=plan_id))
 
 
-def create_salesperson_service(*, name: str, user_id: int | None = None, monthly_salary=Decimal('0'), crm_amount=None,
-                               earns_commission: bool = True) -> Salesperson:
-    return _create_named(Salesperson, name=name, user_id=user_id, monthly_salary=monthly_salary, crm_amount=crm_amount,
-                         earns_commission=earns_commission)
+def create_salesperson_service(*, name: str, email: str = '', user_id: int | None = None, monthly_salary=Decimal('0'),
+                               crm_amount=None, earns_commission: bool = True) -> Salesperson:
+    return _create_named(Salesperson, name=name, email=email, user_id=user_id, monthly_salary=monthly_salary,
+                         crm_amount=crm_amount, earns_commission=earns_commission)
 
 
 def list_salespeople_service(*, active: bool | None = None):
@@ -520,27 +521,41 @@ def pay_salary_service(*, user: User, salesperson_id: int, month: dt.date, date:
 
 # Statement signature (ZapSign): one document per salesperson + month
 
+def _delete_on_zapsign(signature: StatementSignature) -> None:
+    """Removes a pending document; one already gone there (404) is fine."""
+    try:
+        zapsign.request('DELETE', f'/docs/{signature.doc_token}/')
+    except ValidationError as e:
+        if e.code != 404:  # already gone on ZapSign
+            raise
+
+
 def send_statement_signature_service(*, user: User, salesperson_id: int, month: dt.date) -> StatementSignature:
-    zapsign.check_configured()
-    person = Salesperson.objects.get(pk=salesperson_id)
+    config = ZapSignConfig.get()
+    zapsign.check_configured(config)
+    person = Salesperson.objects.select_related('user').get(pk=salesperson_id)
+    email = person.email or (person.user.email if person.user_id else '')
+    if config.send_email and not email:
+        raise ValidationError(f'Cadastre o e-mail de {person.name} na Equipe')
     month = month.replace(day=1)
     statement = salary_statement_service(user=user, salesperson_id=person.pk, month=month)
     from apps.sales.statement_pdf import statement_pdf  # it imports this module
     pdf = statement_pdf(statement)
     previous = StatementSignature.objects.filter(salesperson=person, month=month).first()
     if previous and previous.status == SignatureStatus.PENDING:  # a signed one is kept on ZapSign
-        try:
-            zapsign.request('DELETE', f'/docs/{previous.doc_token}/')
-        except ValidationError as e:
-            if e.code != 404:  # already gone on ZapSign
-                raise
+        _delete_on_zapsign(previous)
+    # Screen signature, plus a code sent to the email when enabled and there is an email to send it to
+    auth_mode = 'assinaturaTela-tokenEmail' if config.email_code and email else 'assinaturaTela'
+    signer = {'name': person.name, 'lock_name': True, 'auth_mode': auth_mode,
+              'send_automatic_email': config.send_email, 'require_selfie_photo': config.require_selfie,
+              'send_automatic_whatsapp': False, 'signature_placement': '<<assinatura>>'}
+    if email:
+        signer.update(email=email, lock_email=True)
     doc = zapsign.request('POST', '/docs/', {
         'name': f"Demonstrativo de comissões - {person.name} - {statement['sales_month']:%m/%Y}"[:255],
-        'base64_pdf': base64.b64encode(pdf).decode(), 'lang': 'pt-br', 'disable_signer_emails': True,
+        'base64_pdf': base64.b64encode(pdf).decode(), 'lang': 'pt-br', 'disable_signer_emails': not config.send_email,
         'external_id': f'statement-{person.pk}-{month:%Y-%m}',
-        'signers': [{'name': person.name, 'lock_name': True, 'auth_mode': 'assinaturaTela',
-                     'send_automatic_email': False, 'send_automatic_whatsapp': False,
-                     'signature_placement': '<<assinatura>>'}],
+        'signers': [signer],
     })
     with transaction.atomic(), pghistory.context(user=user.pk):
         signature, _ = StatementSignature.objects.update_or_create(
@@ -548,6 +563,19 @@ def send_statement_signature_service(*, user: User, salesperson_id: int, month: 
             defaults={'doc_token': doc['token'], 'sign_url': doc['signers'][0]['sign_url'],
                       'status': SignatureStatus.PENDING, 'signed_at': None, 'created_by': user},
         )
+    return signature
+
+
+def revoke_statement_signature_service(*, user: User, salesperson_id: int, month: dt.date) -> StatementSignature:
+    """Pending or signed only. A pending document is deleted on ZapSign; a signed one stays there as a record."""
+    signature = StatementSignature.objects.filter(salesperson_id=salesperson_id, month=month.replace(day=1)).first()
+    if signature is None or signature.status not in (SignatureStatus.PENDING, SignatureStatus.SIGNED):
+        raise ValidationError('Nada para revogar')
+    if signature.status == SignatureStatus.PENDING:
+        _delete_on_zapsign(signature)
+    with transaction.atomic(), pghistory.context(user=user.pk):
+        signature.status = SignatureStatus.REVOKED
+        signature.save(update_fields=['status'])
     return signature
 
 

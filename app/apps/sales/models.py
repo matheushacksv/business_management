@@ -45,6 +45,7 @@ class Salesperson(models.Model):
     """Seller or delivery/advisory professional. May or may not have a login (user)."""
 
     name = models.CharField(max_length=120)
+    email = models.EmailField(blank=True)  # receives the statement signing link (ZapSign)
     user = models.OneToOneField(
         'users.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='salesperson'
     )
@@ -205,6 +206,7 @@ class SignatureStatus(models.TextChoices):
     PENDING = 'pending', 'Aguardando assinatura'
     SIGNED = 'signed', 'Assinado'
     REFUSED = 'refused', 'Recusado'
+    REVOKED = 'revoked', 'Revogado'
 
 
 @pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())

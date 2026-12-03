@@ -53,12 +53,18 @@ class AsaasConfigIn(Schema):
 class ZapSignConfigOut(Schema):
     has_token: bool
     sandbox: bool
+    require_selfie: bool
+    send_email: bool
+    email_code: bool
     webhook_url: str
 
 
 class ZapSignConfigIn(Schema):
     api_token: str | None = None  # write-only; empty keeps the current one
     sandbox: bool
+    require_selfie: bool
+    send_email: bool
+    email_code: bool
 
 
 class ChargesOut(Schema):

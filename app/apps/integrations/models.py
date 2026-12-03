@@ -74,6 +74,9 @@ class ZapSignConfig(models.Model):
     # ponytail: plain text in the DB like the Asaas key, never returned by the API
     api_token = models.CharField(max_length=200, blank=True)
     sandbox = models.BooleanField(default=True)
+    require_selfie = models.BooleanField(default=True)  # signer must take a selfie when signing
+    send_email = models.BooleanField(default=True)      # ZapSign emails the signing link to the salesperson
+    email_code = models.BooleanField(default=True)      # signer confirms with a code sent to the email
     webhook_token = models.CharField(max_length=64, default=zapsign_webhook_token)
     updated_at = models.DateTimeField(auto_now=True)
 

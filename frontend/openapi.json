@@ -7005,6 +7005,43 @@
     ]
    }
   },
+  "/api/commission/statement/signature/revoke": {
+   "post": {
+    "operationId": "api_endpoints_sales_revoke_statement_signature_endpoint",
+    "summary": "Revoke Statement Signature Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignatureOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShareStatement"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/commission/statement/signature/file": {
    "get": {
     "operationId": "api_endpoints_sales_statement_signature_file_endpoint",
@@ -18532,6 +18569,18 @@
       "title": "Name",
       "type": "string"
      },
+     "email": {
+      "anyOf": [
+       {
+        "maxLength": 254,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
+     },
      "active": {
       "default": true,
       "title": "Active",
@@ -18572,6 +18621,20 @@
       "minLength": 1,
       "title": "Name",
       "type": "string"
+     },
+     "email": {
+      "anyOf": [
+       {
+        "format": "email",
+        "type": "string"
+       },
+       {
+        "const": "",
+        "type": "string"
+       }
+      ],
+      "default": "",
+      "title": "Email"
      },
      "user_id": {
       "anyOf": [
@@ -18648,6 +18711,22 @@
        }
       ],
       "title": "Active"
+     },
+     "email": {
+      "anyOf": [
+       {
+        "format": "email",
+        "type": "string"
+       },
+       {
+        "const": "",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
      },
      "user_id": {
       "anyOf": [
@@ -19901,7 +19980,8 @@
     "enum": [
      "pending",
      "signed",
-     "refused"
+     "refused",
+     "revoked"
     ],
     "title": "SignatureStatus",
     "type": "string"
@@ -24290,6 +24370,18 @@
       "title": "Sandbox",
       "type": "boolean"
      },
+     "require_selfie": {
+      "title": "Require Selfie",
+      "type": "boolean"
+     },
+     "send_email": {
+      "title": "Send Email",
+      "type": "boolean"
+     },
+     "email_code": {
+      "title": "Email Code",
+      "type": "boolean"
+     },
      "webhook_url": {
       "title": "Webhook Url",
       "type": "string"
@@ -24298,6 +24390,9 @@
     "required": [
      "has_token",
      "sandbox",
+     "require_selfie",
+     "send_email",
+     "email_code",
      "webhook_url"
     ],
     "title": "ZapSignConfigOut",
@@ -24319,10 +24414,25 @@
      "sandbox": {
       "title": "Sandbox",
       "type": "boolean"
+     },
+     "require_selfie": {
+      "title": "Require Selfie",
+      "type": "boolean"
+     },
+     "send_email": {
+      "title": "Send Email",
+      "type": "boolean"
+     },
+     "email_code": {
+      "title": "Email Code",
+      "type": "boolean"
      }
     },
     "required": [
-     "sandbox"
+     "sandbox",
+     "require_selfie",
+     "send_email",
+     "email_code"
     ],
     "title": "ZapSignConfigIn",
     "type": "object"
