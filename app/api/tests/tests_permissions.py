@@ -86,15 +86,17 @@ class PermissionMatrixTest(TestCase):
     def test_expected_matrix(self):
         expected = {
             Role.ADMIN: {'users': 'vcud', 'companies': 'vcud', 'subgroups': 'vcud', 'contacts': 'vcud',
-                         'accounts': 'vcud', 'transactions': 'vcud', 'reports': 'vcud', 'sales': 'vcud', 'legal': 'vcud', 'dunning': 'vcud', 'investments': 'vcud', 'tasks': 'vcud', 'assets': 'vcud'},
+                         'accounts': 'vcud', 'transactions': 'vcud', 'reports': 'vcud', 'sales': 'vcud', 'legal': 'vcud', 'dunning': 'vcud', 'investments': 'vcud', 'tasks': 'vcud', 'assets': 'vcud', 'proposals': 'vcud'},
             Role.FINANCE: {'users': '', 'companies': 'v', 'subgroups': 'v', 'contacts': 'vcud',
-                           'accounts': 'vcud', 'transactions': 'vcud', 'reports': 'v', 'sales': 'vcud', 'legal': 'vcud', 'dunning': 'vcud', 'investments': 'vcud', 'tasks': 'vcud', 'assets': 'vcud'},
+                           'accounts': 'vcud', 'transactions': 'vcud', 'reports': 'v', 'sales': 'vcud', 'legal': 'vcud', 'dunning': 'vcud', 'investments': 'vcud', 'tasks': 'vcud', 'assets': 'vcud', 'proposals': 'vcud'},
             Role.ACCOUNTANT: {'users': '', 'companies': 'v', 'subgroups': 'v', 'contacts': 'v',
-                              'accounts': 'v', 'transactions': 'v', 'reports': 'v', 'sales': 'v', 'legal': '', 'dunning': '', 'investments': 'v', 'tasks': '', 'assets': ''},
+                              'accounts': 'v', 'transactions': 'v', 'reports': 'v', 'sales': 'v', 'legal': '', 'dunning': '', 'investments': 'v', 'tasks': '', 'assets': '', 'proposals': ''},
             Role.MANAGER: {'users': '', 'companies': 'v', 'subgroups': 'v', 'contacts': '',
-                           'accounts': '', 'transactions': '', 'reports': 'v', 'sales': 'v', 'legal': 'v', 'dunning': 'v', 'investments': 'v', 'tasks': 'vcud', 'assets': 'v'},
+                           'accounts': '', 'transactions': '', 'reports': 'v', 'sales': 'v', 'legal': 'v', 'dunning': 'v', 'investments': 'v', 'tasks': 'vcud', 'assets': 'v', 'proposals': 'vcud'},
             Role.LEGAL: {'users': '', 'companies': 'v', 'subgroups': '', 'contacts': 'v',
-                         'accounts': '', 'transactions': '', 'reports': '', 'sales': 'v', 'legal': 'vcud', 'dunning': '', 'investments': '', 'tasks': 'vcud', 'assets': ''},
+                         'accounts': '', 'transactions': '', 'reports': '', 'sales': 'v', 'legal': 'vcud', 'dunning': '', 'investments': '', 'tasks': 'vcud', 'assets': '', 'proposals': ''},
+            Role.SELLER: {'users': '', 'companies': '', 'subgroups': '', 'contacts': '',
+                          'accounts': '', 'transactions': '', 'reports': '', 'sales': '', 'legal': '', 'dunning': '', 'investments': '', 'tasks': '', 'assets': '', 'proposals': 'v'},
         }
         letters = {'view': 'v', 'create': 'c', 'change': 'u', 'delete': 'd'}
         for role, modules in expected.items():

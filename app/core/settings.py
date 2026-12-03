@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     'apps.assistant',
     'apps.tasks',
     'apps.assets',
+    'apps.proposals',
 ]
 
 AUTH_USER_MODEL = 'users.User'
@@ -152,6 +153,9 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+# Presentation autosave PUTs a JSON body up to 3 MB (Django's default limit is 2.5 MB)
+DATA_UPLOAD_MAX_MEMORY_SIZE = 4 * 1024 * 1024
+
 MEDIA_ROOT = 'media/'
 MEDIA_URL = 'media/'
 

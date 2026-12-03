@@ -16,20 +16,21 @@ VIEW, CREATE, CHANGE, DELETE = 'view', 'create', 'change', 'delete'
 ALL = frozenset({VIEW, CREATE, CHANGE, DELETE})
 READ = frozenset({VIEW})
 
-MODULES = ('users', 'companies', 'subgroups', 'contacts', 'accounts', 'transactions', 'reports', 'sales', 'legal', 'dunning', 'investments', 'tasks', 'assets')
+MODULES = ('users', 'companies', 'subgroups', 'contacts', 'accounts', 'transactions', 'reports', 'sales', 'legal', 'dunning', 'investments', 'tasks', 'assets', 'proposals')
 
 # ponytail: fixed matrix in code; move to DB (Django Groups) if the client needs custom roles
 PERMISSIONS: dict[str, dict[str, frozenset[str]]] = {
     Role.FINANCE: {
         'companies': READ, 'subgroups': READ, 'contacts': ALL, 'accounts': ALL,
         'transactions': ALL, 'reports': READ, 'sales': ALL, 'legal': ALL, 'dunning': ALL,
-        'investments': ALL, 'tasks': ALL, 'assets': ALL,
+        'investments': ALL, 'tasks': ALL, 'assets': ALL, 'proposals': ALL,
     },
     Role.ACCOUNTANT: {
         'companies': READ, 'subgroups': READ, 'contacts': READ, 'accounts': READ,
         'transactions': READ, 'reports': READ, 'sales': READ, 'investments': READ,
     },
-    Role.MANAGER: {'companies': READ, 'subgroups': READ, 'reports': READ, 'sales': READ, 'legal': READ, 'dunning': READ, 'investments': READ, 'tasks': ALL, 'assets': READ},
+    Role.MANAGER: {'companies': READ, 'subgroups': READ, 'reports': READ, 'sales': READ, 'legal': READ, 'dunning': READ, 'investments': READ, 'tasks': ALL, 'assets': READ, 'proposals': ALL},
+    Role.SELLER: {'proposals': READ},  # presents and exports proposals, never edits
     Role.LEGAL: {'companies': READ, 'contacts': READ, 'sales': READ, 'legal': ALL, 'tasks': ALL},  # contracts of their cases
 }
 

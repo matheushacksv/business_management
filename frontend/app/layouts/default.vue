@@ -20,7 +20,7 @@ const parent = (item: NavigationMenuItem, prefixes: string[], children: (Navigat
 const items = computed<NavigationMenuItem[][]>(() => {
   const can = auth.can
   const finance = [
-    { label: 'Início', icon: 'i-lucide-layout-dashboard', to: '/' },
+    ...keep<NavigationMenuItem>([auth.landing() === '/' && { label: 'Início', icon: 'i-lucide-layout-dashboard', to: '/' }]),
     ...keep<NavigationMenuItem>([can('tasks') && { label: 'Tarefas', icon: 'i-lucide-list-todo', to: '/tasks' }]),
     ...section('Financeiro', [
       can('transactions') && { label: 'Lançamentos', icon: 'i-lucide-arrow-left-right', to: '/transactions' },
@@ -41,6 +41,7 @@ const items = computed<NavigationMenuItem[][]>(() => {
     can('sales') && { label: 'Vendas e contratos', icon: 'i-lucide-handshake', to: '/sales', exact: true },
     can('sales') && { label: 'Catálogo', icon: 'i-lucide-package', to: '/sales/products', active: ['/sales/products', '/sales/plans'].includes(route.path) },
     can('sales') && { label: 'Equipe', icon: 'i-lucide-users-round', to: '/sales/salespeople', active: ['/sales/salespeople', '/sales/commissions'].includes(route.path) },
+    can('proposals') && { label: 'Propostas', icon: 'i-lucide-presentation', to: '/proposals' },
   ])
 
   const dunning = section('Cobrança', [

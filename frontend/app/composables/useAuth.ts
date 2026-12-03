@@ -8,6 +8,13 @@ export type Action = 'view' | 'create' | 'change' | 'delete'
 
 let refreshing: Promise<boolean> | null = null
 
+// The home dashboard only has content for these modules; other roles land on their first page, in menu order
+const HOME_MODULES = ['reports', 'investments', 'transactions', 'sales', 'dunning']
+const LANDING_PAGES: [string, string][] = [
+  ['tasks', '/tasks'], ['transactions', '/transactions'], ['assets', '/assets'], ['sales', '/sales'],
+  ['dunning', '/dunning'], ['legal', '/legal'], ['proposals', '/proposals'],
+]
+
 export function useAuth() {
   const me = useState<Me | null>('me', () => null)
   const base = useRuntimeConfig().public.apiBase
@@ -47,5 +54,11 @@ export function useAuth() {
     return !!me.value?.permissions?.[module]?.includes(action)
   }
 
-  return { me, login, logout, refresh, loadMe, can }
+  /** Where `/` should lead this user: the home itself, or the first page they can open. */
+  function landing(): string {
+    if (HOME_MODULES.some(module => can(module))) return '/'
+    return LANDING_PAGES.find(([module]) => can(module))?.[1] ?? '/'
+  }
+
+  return { me, login, logout, refresh, loadMe, can, landing }
 }

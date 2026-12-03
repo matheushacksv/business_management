@@ -11,6 +11,7 @@ class Role(models.TextChoices):
     LEGAL = 'legal', 'Jurídico'
     ACCOUNTANT = 'accountant', 'Contador'
     MANAGER = 'manager', 'Gestor'
+    SELLER = 'seller', 'Vendedor'
 
 
 class UserManager(BaseUserManager):
