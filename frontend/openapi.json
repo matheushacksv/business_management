@@ -12833,6 +12833,308 @@
      }
     ]
    }
+  },
+  "/api/assets": {
+   "get": {
+    "operationId": "api_endpoints_assets_list_assets_endpoint",
+    "summary": "List Assets Endpoint",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "category",
+      "schema": {
+       "default": "",
+       "title": "Category",
+       "type": "string"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "responsible_id",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Responsible Id"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "location",
+      "schema": {
+       "default": "",
+       "title": "Location",
+       "type": "string"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "status",
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/AssetStatus"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "page",
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "page_size",
+      "schema": {
+       "anyOf": [
+        {
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Page Size"
+      },
+      "required": false
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PagedAssetOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Assets"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "post": {
+    "operationId": "api_endpoints_assets_create_asset_endpoint",
+    "summary": "Create Asset Endpoint",
+    "parameters": [],
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AssetOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Assets"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AssetIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/assets/facets": {
+   "get": {
+    "operationId": "api_endpoints_assets_asset_facets_endpoint",
+    "summary": "Asset Facets Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AssetFacetsOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Assets"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/assets/import": {
+   "post": {
+    "operationId": "api_endpoints_assets_import_assets_endpoint",
+    "summary": "Import Assets Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AssetImportOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Assets"
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "properties": {
+         "file": {
+          "format": "binary",
+          "title": "File",
+          "type": "string"
+         }
+        },
+        "required": [
+         "file"
+        ],
+        "title": "FileParams",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/assets/{asset_id}": {
+   "put": {
+    "operationId": "api_endpoints_assets_update_asset_endpoint",
+    "summary": "Update Asset Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "asset_id",
+      "schema": {
+       "title": "Asset Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AssetOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Assets"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AssetIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "delete": {
+    "operationId": "api_endpoints_assets_delete_asset_endpoint",
+    "summary": "Delete Asset Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "asset_id",
+      "schema": {
+       "title": "Asset Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No Content"
+     }
+    },
+    "tags": [
+     "Assets"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
   }
  },
  "components": {
@@ -25484,6 +25786,372 @@
      }
     },
     "title": "PatchTaskChecklistItem",
+    "type": "object"
+   },
+   "AssetFilters": {
+    "properties": {
+     "q": {
+      "default": "",
+      "title": "Q",
+      "type": "string"
+     },
+     "category": {
+      "default": "",
+      "title": "Category",
+      "type": "string"
+     },
+     "responsible_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Responsible Id"
+     },
+     "location": {
+      "default": "",
+      "title": "Location",
+      "type": "string"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AssetStatus"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "title": "AssetFilters",
+    "type": "object"
+   },
+   "AssetStatus": {
+    "enum": [
+     "active",
+     "inactive",
+     "discarded"
+    ],
+    "title": "AssetStatus",
+    "type": "string"
+   },
+   "AssetOut": {
+    "properties": {
+     "responsible_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Responsible Id"
+     },
+     "responsible_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Responsible Name"
+     },
+     "id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "ID"
+     },
+     "code": {
+      "maxLength": 12,
+      "title": "Code",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 120,
+      "title": "Name",
+      "type": "string"
+     },
+     "category": {
+      "anyOf": [
+       {
+        "maxLength": 60,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "purchase_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Purchase Date"
+     },
+     "value": {
+      "default": 0,
+      "title": "Value",
+      "type": "string"
+     },
+     "location": {
+      "anyOf": [
+       {
+        "maxLength": 80,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Location"
+     },
+     "status": {
+      "default": "active",
+      "maxLength": 10,
+      "title": "Status",
+      "type": "string"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "responsible_id",
+     "code",
+     "name",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "AssetOut",
+    "type": "object"
+   },
+   "PagedAssetOut": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/AssetOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "count"
+    ],
+    "title": "PagedAssetOut",
+    "type": "object"
+   },
+   "AssetIn": {
+    "properties": {
+     "name": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "category": {
+      "default": "",
+      "maxLength": 60,
+      "title": "Category",
+      "type": "string"
+     },
+     "model": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Model",
+      "type": "string"
+     },
+     "purchase_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Purchase Date"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "default": "0",
+      "title": "Value"
+     },
+     "responsible_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Responsible Id"
+     },
+     "location": {
+      "default": "",
+      "maxLength": 80,
+      "title": "Location",
+      "type": "string"
+     },
+     "status": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/AssetStatus"
+       }
+      ],
+      "default": "active"
+     },
+     "notes": {
+      "default": "",
+      "title": "Notes",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "AssetIn",
+    "type": "object"
+   },
+   "AssetFacetsOut": {
+    "properties": {
+     "categories": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Categories",
+      "type": "array"
+     },
+     "locations": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Locations",
+      "type": "array"
+     }
+    },
+    "required": [
+     "categories",
+     "locations"
+    ],
+    "title": "AssetFacetsOut",
+    "type": "object"
+   },
+   "AssetImportMessage": {
+    "properties": {
+     "row": {
+      "title": "Row",
+      "type": "integer"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     }
+    },
+    "required": [
+     "row",
+     "message"
+    ],
+    "title": "AssetImportMessage",
+    "type": "object"
+   },
+   "AssetImportOut": {
+    "properties": {
+     "created": {
+      "title": "Created",
+      "type": "integer"
+     },
+     "updated": {
+      "title": "Updated",
+      "type": "integer"
+     },
+     "warnings": {
+      "items": {
+       "$ref": "#/components/schemas/AssetImportMessage"
+      },
+      "title": "Warnings",
+      "type": "array"
+     },
+     "errors": {
+      "items": {
+       "$ref": "#/components/schemas/AssetImportMessage"
+      },
+      "title": "Errors",
+      "type": "array"
+     }
+    },
+    "required": [
+     "created",
+     "updated",
+     "warnings",
+     "errors"
+    ],
+    "title": "AssetImportOut",
     "type": "object"
    }
   },

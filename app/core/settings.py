@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     'apps.investments',
     'apps.assistant',
     'apps.tasks',
+    'apps.assets',
 ]
 
 AUTH_USER_MODEL = 'users.User'

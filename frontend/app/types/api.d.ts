@@ -2921,6 +2921,76 @@ export interface paths {
         patch: operations["api_endpoints_tasks_update_checklist_item_endpoint"];
         trace?: never;
     };
+    "/api/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Assets Endpoint */
+        get: operations["api_endpoints_assets_list_assets_endpoint"];
+        put?: never;
+        /** Create Asset Endpoint */
+        post: operations["api_endpoints_assets_create_asset_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Asset Facets Endpoint */
+        get: operations["api_endpoints_assets_asset_facets_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Assets Endpoint */
+        post: operations["api_endpoints_assets_import_assets_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{asset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Asset Endpoint */
+        put: operations["api_endpoints_assets_update_asset_endpoint"];
+        post?: never;
+        /** Delete Asset Endpoint */
+        delete: operations["api_endpoints_assets_delete_asset_endpoint"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7002,6 +7072,143 @@ export interface components {
             done?: boolean | null;
             /** Order */
             order?: number | null;
+        };
+        /** AssetFilters */
+        AssetFilters: {
+            /**
+             * Q
+             * @default
+             */
+            q: string;
+            /**
+             * Category
+             * @default
+             */
+            category: string;
+            /** Responsible Id */
+            responsible_id?: number | null;
+            /**
+             * Location
+             * @default
+             */
+            location: string;
+            status?: components["schemas"]["AssetStatus"] | null;
+        };
+        /**
+         * AssetStatus
+         * @enum {string}
+         */
+        AssetStatus: "active" | "inactive" | "discarded";
+        /** AssetOut */
+        AssetOut: {
+            /** Responsible Id */
+            responsible_id: number | null;
+            /** Responsible Name */
+            responsible_name?: string | null;
+            /** ID */
+            id?: number | null;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Category */
+            category?: string | null;
+            /** Model */
+            model?: string | null;
+            /** Purchase Date */
+            purchase_date?: string | null;
+            /**
+             * Value
+             * @default 0
+             */
+            value: string;
+            /** Location */
+            location?: string | null;
+            /**
+             * Status
+             * @default active
+             */
+            status: string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** PagedAssetOut */
+        PagedAssetOut: {
+            /** Items */
+            items: components["schemas"]["AssetOut"][];
+            /** Count */
+            count: number;
+        };
+        /** AssetIn */
+        AssetIn: {
+            /** Name */
+            name: string;
+            /**
+             * Category
+             * @default
+             */
+            category: string;
+            /**
+             * Model
+             * @default
+             */
+            model: string;
+            /** Purchase Date */
+            purchase_date?: string | null;
+            /**
+             * Value
+             * @default 0
+             */
+            value: number | string;
+            /** Responsible Id */
+            responsible_id?: number | null;
+            /**
+             * Location
+             * @default
+             */
+            location: string;
+            /** @default active */
+            status: components["schemas"]["AssetStatus"];
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+        };
+        /** AssetFacetsOut */
+        AssetFacetsOut: {
+            /** Categories */
+            categories: string[];
+            /** Locations */
+            locations: string[];
+        };
+        /** AssetImportMessage */
+        AssetImportMessage: {
+            /** Row */
+            row: number;
+            /** Message */
+            message: string;
+        };
+        /** AssetImportOut */
+        AssetImportOut: {
+            /** Created */
+            created: number;
+            /** Updated */
+            updated: number;
+            /** Warnings */
+            warnings: components["schemas"]["AssetImportMessage"][];
+            /** Errors */
+            errors: components["schemas"]["AssetImportMessage"][];
         };
     };
     responses: never;
@@ -12764,6 +12971,154 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TaskChecklistItemOut"];
                 };
+            };
+        };
+    };
+    api_endpoints_assets_list_assets_endpoint: {
+        parameters: {
+            query?: {
+                q?: string;
+                category?: string;
+                responsible_id?: number | null;
+                location?: string;
+                status?: components["schemas"]["AssetStatus"] | null;
+                page?: number;
+                page_size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedAssetOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_assets_create_asset_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_assets_asset_facets_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetFacetsOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_assets_import_assets_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetImportOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_assets_update_asset_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_assets_delete_asset_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -65,6 +65,7 @@ export const LABELS = {
   type: { inflow: 'Entrada', outflow: 'Saída' } as Record<string, string>,
   status: { planned: 'Previsto', realized: 'Realizado' } as Record<string, string>,
   saleStatus: { active: 'Ativa', completed: 'Concluída', canceled: 'Cancelada' } as Record<string, string>,
+  assetStatus: { active: 'Ativo', inactive: 'Inativo', discarded: 'Descartado' } as Record<string, string>,
   role: {
     admin: 'Administrador', finance: 'Financeiro', legal: 'Jurídico', accountant: 'Contador', manager: 'Gestor',
   } as Record<string, string>,
@@ -81,6 +82,8 @@ export const LABELS = {
   holder: { company: 'Caixa da empresa', profit: 'Distribuição de lucros', personal: 'Pessoal' } as Record<string, string>,
   movementKind: { application: 'Aplicação', redemption: 'Resgate', balance: 'Saldo do extrato' } as Record<string, string>,
 }
+
+export const ASSET_STATUS_OPTIONS = Object.entries(LABELS.assetStatus).map(([value, label]) => ({ value, label }))
 
 export const TASK_PRIORITY = {
   high: { label: 'Alta', color: 'error' },
