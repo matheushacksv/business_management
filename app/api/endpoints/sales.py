@@ -1,5 +1,6 @@
 from django.http import HttpResponse
 from django.utils import timezone
+from django.utils.text import slugify
 from ninja import Query, Router
 from ninja.pagination import PageNumberPagination, paginate
 
@@ -14,6 +15,8 @@ from api.schemas.sales_dto import (
     PayCommissions,
     PaySalary,
     ShareStatement,
+    SignatureOut,
+    SignedFileOut,
     StatementPassword,
     StatementShareOut,
     StatementOut,
@@ -44,6 +47,7 @@ from apps.finance.exporter import XLSX_CONTENT_TYPE
 from apps.sales import selectors, services
 from apps.sales.models import SalesConfig
 from apps.sales.exporter import commissions_xlsx, sales_report_xlsx
+from apps.sales.statement_pdf import statement_pdf
 from apps.users.permissions import CHANGE, CREATE, DELETE, VIEW, check_permission, require_permission
 
 router = Router(tags=['Sales'])
@@ -227,11 +231,33 @@ def commission_statement_endpoint(request, params: Query[StatementParams]):
     return services.salary_statement_service(user=request.user, **params.dict())
 
 
+@router.get('/commission/statement/pdf')
+@require_permission('sales', VIEW)
+def commission_statement_pdf_endpoint(request, params: Query[StatementParams]):
+    statement = services.salary_statement_service(user=request.user, **params.dict())
+    response = HttpResponse(statement_pdf(statement), content_type='application/pdf')
+    response['Content-Disposition'] = (
+        f'inline; filename="demonstrativo-{slugify(statement["salesperson"].name)}-{statement["month"]:%Y-%m}.pdf"')
+    return response
+
+
 @router.post('/commission/statement/share', response=StatementShareOut)
 @require_permission('sales', CHANGE)
 def share_statement_endpoint(request, data: ShareStatement):
     share, password = services.share_statement_service(user=request.user, **data.dict())
     return {'token': share.token, 'password': password, 'expires_at': share.expires_at}
+
+
+@router.post('/commission/statement/signature', response=SignatureOut)
+@require_permission('sales', CHANGE)
+def send_statement_signature_endpoint(request, data: ShareStatement):
+    return services.send_statement_signature_service(user=request.user, **data.dict())
+
+
+@router.get('/commission/statement/signature/file', response=SignedFileOut)
+@require_permission('sales', VIEW)
+def statement_signature_file_endpoint(request, params: Query[StatementParams]):
+    return {'url': services.statement_signed_file_service(user=request.user, **params.dict())}
 
 
 @router.post('/public/statement/{token}', auth=None, response=StatementOut)

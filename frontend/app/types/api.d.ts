@@ -1270,6 +1270,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commission/statement/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Commission Statement Pdf Endpoint */
+        get: operations["api_endpoints_sales_commission_statement_pdf_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commission/statement/share": {
         parameters: {
             query?: never;
@@ -1281,6 +1298,40 @@ export interface paths {
         put?: never;
         /** Share Statement Endpoint */
         post: operations["api_endpoints_sales_share_statement_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commission/statement/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Statement Signature Endpoint */
+        post: operations["api_endpoints_sales_send_statement_signature_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commission/statement/signature/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Statement Signature File Endpoint */
+        get: operations["api_endpoints_sales_statement_signature_file_endpoint"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2335,6 +2386,23 @@ export interface paths {
         put?: never;
         /** Asaas Webhook */
         post: operations["api_endpoints_integrations_asaas_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/webhooks/zapsign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Zapsign Webhook */
+        post: operations["api_endpoints_integrations_zapsign_webhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4904,6 +4972,24 @@ export interface components {
             /** Paid On */
             paid_on?: string | null;
         };
+        /** SignatureOut */
+        SignatureOut: {
+            status: components["schemas"]["SignatureStatus"];
+            /** Sign Url */
+            sign_url: string;
+            /** Signed At */
+            signed_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * SignatureStatus
+         * @enum {string}
+         */
+        SignatureStatus: "pending" | "signed" | "refused";
         /** StatementOut */
         StatementOut: {
             salesperson: components["schemas"]["SalespersonOut"];
@@ -4927,6 +5013,7 @@ export interface components {
             adjustments: components["schemas"]["AdjustmentOut"][];
             /** Commissions */
             commissions: components["schemas"]["CommissionOut"][];
+            signature: components["schemas"]["SignatureOut"] | null;
         };
         /** StatementShareOut */
         StatementShareOut: {
@@ -4949,6 +5036,11 @@ export interface components {
              * Format: date
              */
             month: string;
+        };
+        /** SignedFileOut */
+        SignedFileOut: {
+            /** Url */
+            url: string;
         };
         /** StatementPassword */
         StatementPassword: {
@@ -9535,6 +9627,27 @@ export interface operations {
             };
         };
     };
+    api_endpoints_sales_commission_statement_pdf_endpoint: {
+        parameters: {
+            query: {
+                salesperson_id: number;
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_endpoints_sales_share_statement_endpoint: {
         parameters: {
             query?: never;
@@ -9555,6 +9668,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatementShareOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_send_statement_signature_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareStatement"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_statement_signature_file_endpoint: {
+        parameters: {
+            query: {
+                salesperson_id: number;
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedFileOut"];
                 };
             };
         };
@@ -11601,6 +11761,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    api_endpoints_integrations_zapsign_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Bad Request */

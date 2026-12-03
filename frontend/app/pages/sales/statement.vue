@@ -4,7 +4,7 @@ import type { components } from '~/types/api'
 type Statement = components['schemas']['StatementOut']
 definePageMeta({ permission: ['sales', 'view'] })
 
-const { api, unwrap, notifyError, notifySuccess } = useApi()
+const { api, unwrap, raw, notifyError, notifySuccess } = useApi()
 const auth = useAuth()
 const confirm = useConfirm()
 const route = useRoute()
@@ -54,6 +54,38 @@ async function createShare() {
     share.loading = false
   }
 }
+
+// Electronic signature (ZapSign): a new send replaces the previous link of the month
+const signing = reactive({ open: false, sending: false })
+async function sendSignature() {
+  if (data.value?.signature && !await confirm({ title: 'Reenviar para assinatura?', description: 'O link anterior deixa de valer.', confirmLabel: 'Reenviar' })) return
+  signing.sending = true
+  try {
+    await unwrap(api.POST('/api/commission/statement/signature', {
+      body: { salesperson_id: filters.salesperson!, month: `${filters.month}-01` },
+    }))
+    await load()
+    signing.open = !!data.value?.signature
+  } catch (e) {
+    notifyError(e)
+  } finally {
+    signing.sending = false
+  }
+}
+const copySignUrl = () => navigator.clipboard.writeText(data.value?.signature?.sign_url ?? '').then(() => notifySuccess('Copiado'))
+// The tab opens on the click itself (a window.open after an await is blocked as a pop-up), then gets the file
+async function openInTab(url: () => Promise<string>) {
+  const tab = window.open('', '_blank')
+  try {
+    tab!.location.href = await url()
+  } catch (e) {
+    tab?.close()
+    notifyError(e)
+  }
+}
+const downloadSigned = () => openInTab(async () => (await unwrap(api.GET('/api/commission/statement/signature/file', {
+  params: { query: { salesperson_id: filters.salesperson!, month: `${filters.month}-01` } },
+}))).url)
 
 // Pay what is still open: fixed pay (one outflow) + pending commissions (one outflow per company)
 const pendingCommissions = computed(() => (data.value?.commissions ?? []).filter(c => !c.payment_id))
@@ -115,7 +147,8 @@ async function confirmPay() {
 const openTotal = computed(() => (salaryOpen.value ? salary.value : 0)
   + pendingAdjustments.value.reduce((s, a) => s + Number(a.amount), 0)
   + pendingCommissions.value.reduce((s, c) => s + Number(c.amount), 0))
-const printPage = () => window.print()
+const printPage = () => openInTab(async () => URL.createObjectURL(await (await raw(
+  `/api/commission/statement/pdf?salesperson_id=${filters.salesperson}&month=${filters.month}-01`)).blob()))
 
 // Adjustments: bonus (+) or deduction (−) of the month
 const adj = reactive({ open: false, saving: false, description: '', amount: 0, deduction: false })
@@ -151,8 +184,16 @@ async function removeAdjustment(a: { id: number; description: string }) {
 <template>
   <AppPage title="Demonstrativo">
     <template #actions>
+      <UBadge v-if="data?.signature?.status === 'pending'" label="Aguardando assinatura" color="warning" variant="subtle" size="sm" />
+      <UBadge v-else-if="data?.signature?.status === 'signed'" :label="`Assinado ${formatDate(data.signature.signed_at)}`" color="success" variant="subtle" size="sm" />
+      <UBadge v-else-if="data?.signature?.status === 'refused'" label="Recusado" color="error" variant="subtle" size="sm" />
       <UButton v-if="auth.can('sales', 'change')" label="Link público" icon="i-lucide-link" color="neutral" variant="outline"
                :disabled="!data" :loading="share.loading" @click="createShare" />
+      <UButton v-if="auth.can('sales', 'change')" :label="data?.signature ? 'Reenviar para assinatura' : 'Enviar para assinatura'"
+               icon="i-lucide-file-signature" color="neutral" variant="outline" :disabled="!data" :loading="signing.sending" @click="sendSignature" />
+      <UButton v-if="auth.can('sales', 'change') && data?.signature?.status === 'pending'" label="Link de assinatura" icon="i-lucide-link"
+               color="neutral" variant="outline" @click="signing.open = true" />
+      <UButton v-if="data?.signature?.status === 'signed'" label="Baixar assinado" icon="i-lucide-download" color="neutral" variant="outline" @click="downloadSigned" />
       <UButton label="Imprimir" icon="i-lucide-printer" color="neutral" variant="outline" :disabled="!data" @click="printPage" />
       <UButton v-if="canPay && (salaryOpen || pendingAdjustments.length || pendingCommissions.length)" :label="`Pagar ${formatMoney(openTotal)}`" icon="i-lucide-banknote" @click="openPay" />
     </template>
@@ -217,5 +258,22 @@ async function removeAdjustment(a: { id: number; description: string }) {
       </template>
     </UModal>
     <AppShareModal v-model:open="share.open" :url="share.url" :password="share.password" :expires="share.expires" />
+
+    <UModal v-model:open="signing.open" title="Assinatura">
+      <template #body>
+        <UFormField label="Link">
+          <UInput :model-value="data?.signature?.sign_url" readonly class="w-full">
+            <template #trailing>
+              <UButton icon="i-lucide-copy" color="neutral" variant="link" size="sm" aria-label="Copiar link" @click="copySignUrl" />
+            </template>
+          </UInput>
+        </UFormField>
+      </template>
+      <template #footer>
+        <div class="flex w-full justify-end gap-2">
+          <UButton label="Fechar" color="neutral" variant="ghost" @click="signing.open = false" />
+        </div>
+      </template>
+    </UModal>
   </AppPage>
 </template>

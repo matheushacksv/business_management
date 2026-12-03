@@ -1,14 +1,18 @@
+import io
 from datetime import date
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.test import TestCase
 from ninja_jwt.tokens import AccessToken
+from pypdf import PdfReader
 
 from apps.companies.models import Company
 from apps.finance import services as finance
 from apps.finance.models import Contact, Group, Transaction, TransactionStatus, TransactionType
 from apps.sales.models import Commission, CommissionDue, Sale, SalesConfig, Salesperson, SaleStatus, StatementShare
 from apps.users.models import Role, User
+from apps.users.permissions import PERMISSIONS
 
 
 def auth_for(user):
@@ -231,3 +235,32 @@ class MonthlyTaxTests(Base):
         self.api('post', '/commission/pay', {'ids': [c['id']], 'date': '2026-11-10', 'subgroup_id': self.subgroup.pk})
         self.api('put', '/commission/tax', {'company_id': self.company.pk, 'month': '2026-10-01', 'rate': '20'})
         self.assertEqual(Decimal(self.api('get', '/commission').json()[0]['amount']), Decimal('1800.00'))
+
+
+class StatementPdfTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.add(self.matheus, 'seller', percent='10')
+        self.api('post', '/adjustment', {'salesperson_id': self.matheus.pk, 'month': '2026-11-01',
+                                         'description': 'Bônus meta', 'amount': '800'})
+
+    def pdf(self, user=None):
+        return self.api('get', f'/commission/statement/pdf?salesperson_id={self.matheus.pk}&month=2026-11-01', user=user)
+
+    def test_pdf_has_statement_and_signature_anchor(self):
+        r = self.pdf()
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r['Content-Type'], 'application/pdf')
+        self.assertEqual(r['Content-Disposition'], 'inline; filename="demonstrativo-matheus-2026-11.pdf"')
+        self.assertTrue(r.content.startswith(b'%PDF'))
+        text = ''.join(page.extract_text() for page in PdfReader(io.BytesIO(r.content)).pages)
+        for expected in ('MATHEUS', 'Demonstrativo de comissões', 'Total a receber', '<<assinatura>>'):
+            self.assertIn(expected, text)
+
+    def test_without_permission_denied_like_json(self):
+        manager = User.objects.create_user(email='manager@test.com', password='Str@ngPassw8rd2026', role=Role.MANAGER)
+        with patch.dict(PERMISSIONS[Role.MANAGER], {'sales': frozenset()}):
+            json_status = self.api('get', f'/commission/statement?salesperson_id={self.matheus.pk}&month=2026-11-01',
+                                   user=manager).status_code
+            self.assertEqual(self.pdf(user=manager).status_code, json_status)
+        self.assertEqual(json_status, 403)

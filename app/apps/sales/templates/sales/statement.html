@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Demonstrativo de comissões · {{ name }}</title>
+<style>
+  @page { size: A4; margin: 14mm 16mm; }
+  body { color: #111; font: 10pt/1.45 "DejaVu Sans", sans-serif; }
+  h1 { font-size: 18pt; margin: 2pt 0 0; }
+  h2 { font-size: 9pt; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #555; margin: 16pt 0 6pt; }
+  p { margin: 0; }
+  table { width: 100%; border-collapse: collapse; }
+  small { display: block; color: #777; font-size: 8.5pt; }
+  .st-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16pt;
+    padding-bottom: 10pt; border-bottom: 2pt solid #1f5132; margin-bottom: 14pt; }
+  .st-brand { color: #1f5132; font-weight: 700; font-size: 9pt; letter-spacing: .12em; text-transform: uppercase; }
+  .st-who { text-align: right; color: #555; font-size: 9pt; }
+  .st-name { color: #111; font-size: 12pt; font-weight: 700; }
+  .st-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8pt; margin-bottom: 6pt; }
+  .st-cards > div { border: 1px solid #e3e6e4; border-radius: 6pt; padding: 7pt 9pt; }
+  .st-cards span { display: block; color: #666; font-size: 8pt; text-transform: uppercase; letter-spacing: .06em; }
+  .st-cards b { font-size: 12pt; font-variant-numeric: tabular-nums; }
+  .st-cards .st-total { background: #1f5132; border-color: #1f5132; color: #fff; }
+  .st-cards .st-total span { color: #d6e8dc; }
+  .st-table { break-inside: auto; }
+  .st-cols { table-layout: fixed; }
+  .st-table th:nth-child(1) { width: 36%; } .st-table th:nth-child(2) { width: 14%; }
+  .st-table th:nth-child(3) { width: 32%; }
+  .st-table tr { break-inside: avoid; }
+  .st-table th { text-align: left; font-size: 8pt; font-weight: 600; color: #666; text-transform: uppercase;
+    letter-spacing: .05em; padding: 0 6pt 4pt 0; border-bottom: 1px solid #bbb; }
+  .st-table th:last-child, .st-table td:last-child { text-align: right; padding-right: 0; }
+  .st-table td { padding: 5pt 6pt 5pt 0; border-bottom: 1px solid #eee; text-align: left; white-space: normal; }
+  .st-table td:nth-child(2), .st-table td:nth-child(3) { color: #555; font-size: 9pt; white-space: nowrap; }
+  .st-table td:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .st-sub td { font-weight: 700; border-bottom: none; color: #111; }
+  .st-grand { display: flex; justify-content: space-between; align-items: center; margin-top: 14pt;
+    padding: 9pt 12pt; border-radius: 6pt; background: #eef5f0; font-size: 13pt; font-weight: 700; color: #1f5132; }
+  .st-decl { margin-top: 22pt; break-inside: avoid; text-align: justify; }
+  .st-decl p { margin-bottom: 8pt; }
+  .st-place { margin-top: 18pt; text-align: left; }
+  /* invisible anchor: ZapSign places the signature where it finds this text */
+  .st-decl .st-anchor { margin: 40pt 0 0; font-size: 8pt; color: #fff; }
+  .st-decl .st-sign { margin-top: 2pt; margin-bottom: 0; width: 62%; height: 0; border-bottom: 1px solid #000; }
+  .st-signer { margin-top: 6pt; text-align: left; }
+</style>
+</head>
+<body>
+<header class="st-head">
+  <div>
+    <p class="st-brand">Grupo Enriquecedor</p>
+    <h1>Demonstrativo de comissões</h1>
+  </div>
+  <div class="st-who">
+    <p class="st-name">{{ name }}</p>
+    <p>Pagamento {{ month_label }} · referência {{ sales_month_label }}</p>
+  </div>
+</header>
+
+<div class="st-cards">
+  <div><span>Fixo</span><b>{{ salary }}</b></div>
+  <div><span>Ajustes</span><b>{{ adjustments_total }}</b></div>
+  <div><span>Comissões</span><b>{{ commissions_total }}</b></div>
+  <div class="st-total"><span>Total a receber</span><b>{{ total }}</b></div>
+</div>
+
+{% if adjustments %}
+<h2>Ajustes</h2>
+<table class="st-table">
+  <tbody>
+    {% for a in adjustments %}<tr><td>{{ a.description }}</td><td>{{ a.amount }}</td></tr>{% endfor %}
+    <tr class="st-sub"><td>Subtotal</td><td>{{ adjustments_total }}</td></tr>
+  </tbody>
+</table>
+{% endif %}
+
+{% for g in groups %}
+<h2>{{ g.label }}</h2>
+<table class="st-table st-cols">
+  <thead><tr><th>Cliente</th><th>Venda</th><th>Regra</th><th>Valor</th></tr></thead>
+  <tbody>
+    {% for c in g.rows %}
+    <tr>
+      <td>{{ c.title }}<small>{{ c.company_name }}</small></td>
+      <td>{{ c.sale_date }}</td>
+      <td>{{ c.rule }}</td>
+      <td>{{ c.amount }}</td>
+    </tr>
+    {% endfor %}
+    <tr class="st-sub"><td colspan="3">Subtotal</td><td>{{ g.total }}</td></tr>
+  </tbody>
+</table>
+{% endfor %}
+
+<div class="st-grand"><span>Total a receber</span><b>{{ total }}</b></div>
+
+<section class="st-decl">
+  <p>Declaro que revisei as informações constantes neste relatório de comissões referente ao período de
+    <b>{{ long_sales_month }}</b>, estando ciente dos valores apurados, critérios aplicados e condições
+    consideradas para o cálculo.</p>
+  <p>Reconheço que os valores apresentados refletem as regras previamente acordadas para comissionamento, incluindo
+    eventuais ajustes decorrentes de inadimplência, cancelamentos, estornos ou políticas internas vigentes.</p>
+  <p>Declaro ainda minha concordância com a sistemática de cálculo e valores aqui descritos, não tendo quaisquer
+    ressalvas ou questionamentos a apresentar.</p>
+  <p class="st-place">Florianópolis, {{ today }}</p>
+  <p class="st-anchor">&lt;&lt;assinatura&gt;&gt;</p>
+  <p class="st-sign"></p>
+  <p class="st-signer">{{ name_upper }}</p>
+</section>
+</body>
+</html>

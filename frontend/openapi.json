@@ -6891,6 +6891,46 @@
     ]
    }
   },
+  "/api/commission/statement/pdf": {
+   "get": {
+    "operationId": "api_endpoints_sales_commission_statement_pdf_endpoint",
+    "summary": "Commission Statement Pdf Endpoint",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "salesperson_id",
+      "schema": {
+       "title": "Salesperson Id",
+       "type": "integer"
+      },
+      "required": true
+     },
+     {
+      "in": "query",
+      "name": "month",
+      "schema": {
+       "format": "date",
+       "title": "Month",
+       "type": "string"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/commission/statement/share": {
    "post": {
     "operationId": "api_endpoints_sales_share_statement_endpoint",
@@ -6921,6 +6961,90 @@
      },
      "required": true
     },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/commission/statement/signature": {
+   "post": {
+    "operationId": "api_endpoints_sales_send_statement_signature_endpoint",
+    "summary": "Send Statement Signature Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignatureOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShareStatement"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/commission/statement/signature/file": {
+   "get": {
+    "operationId": "api_endpoints_sales_statement_signature_file_endpoint",
+    "summary": "Statement Signature File Endpoint",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "salesperson_id",
+      "schema": {
+       "title": "Salesperson Id",
+       "type": "integer"
+      },
+      "required": true
+     },
+     {
+      "in": "query",
+      "name": "month",
+      "schema": {
+       "format": "date",
+       "title": "Month",
+       "type": "string"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignedFileOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
     "security": [
      {
       "CookieJWTAuth": []
@@ -11089,6 +11213,54 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/WebhookResult"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response",
+         "type": "object"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response",
+         "type": "object"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Integrations"
+    ]
+   }
+  },
+  "/api/webhooks/zapsign": {
+   "post": {
+    "operationId": "api_endpoints_integrations_zapsign_webhook",
+    "summary": "Zapsign Webhook",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response",
+         "type": "object"
         }
        }
       }
@@ -19325,6 +19497,51 @@
     "title": "AdjustmentOut",
     "type": "object"
    },
+   "SignatureOut": {
+    "properties": {
+     "status": {
+      "$ref": "#/components/schemas/SignatureStatus"
+     },
+     "sign_url": {
+      "title": "Sign Url",
+      "type": "string"
+     },
+     "signed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signed At"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "sign_url",
+     "signed_at",
+     "created_at"
+    ],
+    "title": "SignatureOut",
+    "type": "object"
+   },
+   "SignatureStatus": {
+    "enum": [
+     "pending",
+     "signed",
+     "refused"
+    ],
+    "title": "SignatureStatus",
+    "type": "string"
+   },
    "StatementOut": {
     "properties": {
      "salesperson": {
@@ -19380,6 +19597,16 @@
       },
       "title": "Commissions",
       "type": "array"
+     },
+     "signature": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SignatureOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "required": [
@@ -19390,7 +19617,8 @@
      "salary_payment_id",
      "salary_paid_on",
      "adjustments",
-     "commissions"
+     "commissions",
+     "signature"
     ],
     "title": "StatementOut",
     "type": "object"
@@ -19436,6 +19664,19 @@
      "month"
     ],
     "title": "ShareStatement",
+    "type": "object"
+   },
+   "SignedFileOut": {
+    "properties": {
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url"
+    ],
+    "title": "SignedFileOut",
     "type": "object"
    },
    "StatementPassword": {
