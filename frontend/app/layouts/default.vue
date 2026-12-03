@@ -26,6 +26,7 @@ const items = computed<NavigationMenuItem[][]>(() => {
       can('transactions') && { label: 'Lançamentos', icon: 'i-lucide-arrow-left-right', to: '/transactions' },
       can('transactions') && { label: 'Notas fiscais', icon: 'i-lucide-receipt-text', to: '/invoices' },
       can('investments') && { label: 'Investimentos', icon: 'i-lucide-piggy-bank', to: '/investments' },
+      can('assets') && { label: 'Patrimônio', icon: 'i-lucide-package', to: '/assets' },
       parent({ label: 'Relatórios', icon: 'i-lucide-chart-column' }, ['/reports', '/sales/report'], [
         can('reports') && { label: 'DRE', to: '/reports/dre' },
         can('reports') && { label: 'Fluxo de caixa', to: '/reports/cash-flow' },

@@ -2,6 +2,7 @@ from django.db import connection
 from django.db.utils import OperationalError
 from ninja_extra import NinjaExtraAPI
 
+from api.endpoints.assets import router as asset_router
 from api.endpoints.assistant import router as assistant_router
 from api.endpoints.assistant_actions import router as assistant_actions_router
 from api.endpoints.accounts import router as account_router
@@ -60,3 +61,4 @@ api.add_router('/', integrations_router)
 api.add_router('/', assistant_router)
 api.add_router('/', assistant_actions_router)
 api.add_router('/', task_router)
+api.add_router('/', asset_router)
