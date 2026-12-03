@@ -105,7 +105,8 @@ def asaas_webhook(request):
 
 @router.post('/webhooks/zapsign', auth=None, response={200: dict, 400: dict, 401: dict})
 def zapsign_webhook(request):
-    if not zapsign.authenticate(request.headers.get('X-Zapsign-Secret')):
+    # ZapSign's panel has no custom headers: the secret also comes as ?token= (the API-created webhook can send the header)
+    if not zapsign.authenticate(request.headers.get('X-Zapsign-Secret') or request.GET.get('token')):
         return 401, {'detail': 'Invalid token'}
     try:
         payload = json.loads(request.body or b'{}')
