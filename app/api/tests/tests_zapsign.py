@@ -5,9 +5,8 @@ import urllib.error
 from datetime import UTC, datetime
 from unittest.mock import patch
 
-from django.test import override_settings
-
 from api.tests.tests_commissions import Base
+from apps.integrations.models import ZapSignConfig
 from apps.sales.models import SignatureStatus, StatementSignature
 
 
@@ -29,11 +28,13 @@ class FakeZapSign:
     """Records the ZapSign calls (method, path, body) and answers like the API; `missing`: docs already gone."""
 
     def __init__(self):
-        self.calls, self.n, self.missing = [], 0, set()
+        self.calls, self.n, self.missing, self.error = [], 0, set(), None
 
     def __call__(self, req, timeout=None):
         method, path = req.get_method(), req.full_url.split('/api/v1', 1)[1]
         self.calls.append((method, path, json.loads(req.data) if req.data else None))
+        if self.error:
+            raise urllib.error.HTTPError(req.full_url, self.error, 'Error', {}, io.BytesIO(b'{"detail": "Error"}'))
         if method == 'POST':
             self.n += 1
             return Response({'token': f'doc{self.n}', 'status': 'pending', 'signers': [
@@ -46,10 +47,10 @@ class FakeZapSign:
         return Response({'token': doc, 'status': 'signed', 'signed_file': f'https://files.zapsign.com.br/{doc}.pdf'})
 
 
-@override_settings(ZAPSIGN_TOKEN='t', ZAPSIGN_WEBHOOK_SECRET='s')
 class ZapSignStatementTests(Base):
     def setUp(self):
         super().setUp()
+        ZapSignConfig.objects.create(pk=1, api_token='t', webhook_token='s')
         self.add(self.matheus, 'seller', percent='10')
         self.zapsign = FakeZapSign()
         for patcher in (patch('urllib.request.urlopen', self.zapsign),
@@ -60,6 +61,9 @@ class ZapSignStatementTests(Base):
 
     def send(self):
         return self.api('post', '/commission/statement/signature', {'salesperson_id': self.matheus.pk, 'month': '2026-11-01'})
+
+    def configure(self, **body):
+        return self.api('put', '/integrations/zapsign', {'api_token': None, 'sandbox': True, **body})
 
     def webhook(self, payload, secret='s'):
         headers = {'X-Zapsign-Secret': secret} if secret else {}
@@ -95,12 +99,41 @@ class ZapSignStatementTests(Base):
         self.assertEqual(self.send().status_code, 200)
         self.assertEqual(StatementSignature.objects.get().doc_token, 'doc2')
 
-    @override_settings(ZAPSIGN_TOKEN='')
     def test_without_token_refused(self):
+        ZapSignConfig.objects.update(api_token='')
         r = self.send()
         self.assertEqual(r.status_code, 400)
         self.assertEqual(r.json(), {'detail': ['ZapSign não configurado']})
         self.assertEqual(self.zapsign.calls, [])
+
+    def test_get_config_hides_token(self):
+        r = self.api('get', '/integrations/zapsign')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual((r.json()['has_token'], r.json()['sandbox']), (True, True))
+        self.assertNotIn('api_token', r.json())
+        self.assertTrue(r.json()['webhook_url'].endswith('?token=s'))
+
+    def test_blank_token_keeps_saved_one(self):
+        r = self.configure(api_token='', sandbox=False)
+        self.assertEqual(r.status_code, 200, r.content)
+        config = ZapSignConfig.get()
+        self.assertEqual((config.api_token, config.sandbox), ('t', False))
+        self.assertEqual(self.zapsign.calls, [])
+
+    def test_new_token_is_validated_and_saved(self):
+        r = self.configure(api_token='new', sandbox=False)
+        self.assertEqual(r.status_code, 200, r.content)
+        config = ZapSignConfig.get()
+        self.assertEqual((config.api_token, config.sandbox), ('new', False))
+        self.assertEqual(self.zapsign.calls, [('GET', '/docs/', None)])
+
+    def test_invalid_new_token_is_not_saved(self):
+        self.zapsign.error = 401
+        r = self.configure(api_token='bad', sandbox=False)
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.json(), {'detail': ['Token do ZapSign inválido']})
+        config = ZapSignConfig.get()
+        self.assertEqual((config.api_token, config.sandbox), ('t', True))
 
     def test_webhook_rejects_missing_or_wrong_secret(self):
         self.send()

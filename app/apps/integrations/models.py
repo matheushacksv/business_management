@@ -1,6 +1,12 @@
 """Inbound integrations. Pipedrive: an automation posts the signed deal (person + deal fields) as JSON."""
 
+import secrets
+
 from django.db import models
+
+
+def zapsign_webhook_token() -> str:
+    return secrets.token_hex(32)
 
 
 class PipedriveConfig(models.Model):
@@ -60,6 +66,20 @@ class AsaasConfig(models.Model):
     service_name = models.CharField(max_length=200, blank=True)
     iss_rate = models.DecimalField(max_digits=5, decimal_places=2, default=3)
     description_template = models.TextField(default=DESCRIPTION_TEMPLATE)
+
+
+class ZapSignConfig(models.Model):
+    """Single row: e-signature of the monthly commission statements."""
+
+    # ponytail: plain text in the DB like the Asaas key, never returned by the API
+    api_token = models.CharField(max_length=200, blank=True)
+    sandbox = models.BooleanField(default=True)
+    webhook_token = models.CharField(max_length=64, default=zapsign_webhook_token)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @classmethod
+    def get(cls) -> 'ZapSignConfig':
+        return cls.objects.get_or_create(pk=1)[0]
 
 
 class PhoneLine(models.Model):

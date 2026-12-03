@@ -11295,6 +11295,68 @@
     ]
    }
   },
+  "/api/integrations/zapsign": {
+   "get": {
+    "operationId": "api_endpoints_integrations_get_zapsign_config",
+    "summary": "Get Zapsign Config",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ZapSignConfigOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Integrations"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "put": {
+    "operationId": "api_endpoints_integrations_update_zapsign_config",
+    "summary": "Update Zapsign Config",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ZapSignConfigOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Integrations"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ZapSignConfigIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/integrations/asaas": {
    "get": {
     "operationId": "api_endpoints_integrations_list_asaas_configs",
@@ -23914,6 +23976,53 @@
      "payload"
     ],
     "title": "EventIn",
+    "type": "object"
+   },
+   "ZapSignConfigOut": {
+    "properties": {
+     "has_token": {
+      "title": "Has Token",
+      "type": "boolean"
+     },
+     "sandbox": {
+      "title": "Sandbox",
+      "type": "boolean"
+     },
+     "webhook_url": {
+      "title": "Webhook Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "has_token",
+     "sandbox",
+     "webhook_url"
+    ],
+    "title": "ZapSignConfigOut",
+    "type": "object"
+   },
+   "ZapSignConfigIn": {
+    "properties": {
+     "api_token": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Api Token"
+     },
+     "sandbox": {
+      "title": "Sandbox",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "sandbox"
+    ],
+    "title": "ZapSignConfigIn",
     "type": "object"
    },
    "AsaasConfigOut": {
