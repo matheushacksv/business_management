@@ -3025,6 +3025,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Presentations Endpoint */
+        get: operations["api_endpoints_proposals_list_presentations_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/proposals/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Presentation Endpoint */
+        post: operations["api_endpoints_proposals_import_presentation_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/proposals/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload Media Endpoint */
+        post: operations["api_endpoints_proposals_upload_media_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/proposals/media/{media_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Media Endpoint */
+        get: operations["api_endpoints_proposals_download_media_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/proposals/{presentation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Presentation Endpoint */
+        get: operations["api_endpoints_proposals_get_presentation_endpoint"];
+        /** Update Presentation Endpoint */
+        put: operations["api_endpoints_proposals_update_presentation_endpoint"];
+        post?: never;
+        /** Delete Presentation Endpoint */
+        delete: operations["api_endpoints_proposals_delete_presentation_endpoint"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/proposals/{presentation_id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duplicate Presentation Endpoint */
+        post: operations["api_endpoints_proposals_duplicate_presentation_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3149,7 +3253,7 @@ export interface components {
          * Role
          * @enum {string}
          */
-        Role: "admin" | "finance" | "legal" | "accountant" | "manager";
+        Role: "admin" | "finance" | "legal" | "accountant" | "manager" | "seller";
         /** PatchUserDTO */
         PatchUserDTO: {
             /** Name */
@@ -7279,6 +7383,52 @@ export interface components {
             warnings: components["schemas"]["AssetImportMessage"][];
             /** Errors */
             errors: components["schemas"]["AssetImportMessage"][];
+        };
+        /** PresentationListOut */
+        PresentationListOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** PresentationImportOut */
+        PresentationImportOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+        };
+        /** MediaOut */
+        MediaOut: {
+            /** Url */
+            url: string;
+        };
+        /** PresentationOut */
+        PresentationOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** State */
+            state: {
+                [key: string]: unknown;
+            };
+            /** Can Edit */
+            can_edit: boolean;
+        };
+        /** PresentationIn */
+        PresentationIn: {
+            /** Title */
+            title?: string | null;
+            /** State */
+            state?: {
+                [key: string]: unknown;
+            } | null;
         };
     };
     responses: never;
@@ -13239,6 +13389,196 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    api_endpoints_proposals_list_presentations_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresentationListOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_proposals_import_presentation_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresentationImportOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_proposals_upload_media_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_proposals_download_media_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_endpoints_proposals_get_presentation_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                presentation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresentationOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_proposals_update_presentation_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                presentation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresentationIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresentationListOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_proposals_delete_presentation_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                presentation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_endpoints_proposals_duplicate_presentation_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                presentation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresentationListOut"];
+                };
             };
         };
     };

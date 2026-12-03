@@ -67,7 +67,7 @@ export const LABELS = {
   saleStatus: { active: 'Ativa', completed: 'Concluída', canceled: 'Cancelada' } as Record<string, string>,
   assetStatus: { active: 'Ativo', inactive: 'Inativo', discarded: 'Descartado' } as Record<string, string>,
   role: {
-    admin: 'Administrador', finance: 'Financeiro', legal: 'Jurídico', accountant: 'Contador', manager: 'Gestor',
+    admin: 'Administrador', finance: 'Financeiro', legal: 'Jurídico', accountant: 'Contador', manager: 'Gestor', seller: 'Vendedor',
   } as Record<string, string>,
   invoiceKind: { service: 'NF de Serviço', product: 'NF de Produto' } as Record<string, string>,
   action: { insert: 'Criou', update: 'Alterou', delete: 'Excluiu' } as Record<string, string>,

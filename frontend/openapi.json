@@ -13261,6 +13261,310 @@
      }
     ]
    }
+  },
+  "/api/proposals": {
+   "get": {
+    "operationId": "api_endpoints_proposals_list_presentations_endpoint",
+    "summary": "List Presentations Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PresentationListOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Proposals"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/proposals/import": {
+   "post": {
+    "operationId": "api_endpoints_proposals_import_presentation_endpoint",
+    "summary": "Import Presentation Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PresentationImportOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Proposals"
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "properties": {
+         "file": {
+          "format": "binary",
+          "title": "File",
+          "type": "string"
+         }
+        },
+        "required": [
+         "file"
+        ],
+        "title": "FileParams",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/proposals/media": {
+   "post": {
+    "operationId": "api_endpoints_proposals_upload_media_endpoint",
+    "summary": "Upload Media Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MediaOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Proposals"
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "properties": {
+         "file": {
+          "format": "binary",
+          "title": "File",
+          "type": "string"
+         }
+        },
+        "required": [
+         "file"
+        ],
+        "title": "FileParams",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/proposals/media/{media_id}": {
+   "get": {
+    "operationId": "api_endpoints_proposals_download_media_endpoint",
+    "summary": "Download Media Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "media_id",
+      "schema": {
+       "title": "Media Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    },
+    "tags": [
+     "Proposals"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/proposals/{presentation_id}": {
+   "get": {
+    "operationId": "api_endpoints_proposals_get_presentation_endpoint",
+    "summary": "Get Presentation Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "presentation_id",
+      "schema": {
+       "title": "Presentation Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PresentationOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Proposals"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "put": {
+    "operationId": "api_endpoints_proposals_update_presentation_endpoint",
+    "summary": "Update Presentation Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "presentation_id",
+      "schema": {
+       "title": "Presentation Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PresentationListOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Proposals"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PresentationIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "delete": {
+    "operationId": "api_endpoints_proposals_delete_presentation_endpoint",
+    "summary": "Delete Presentation Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "presentation_id",
+      "schema": {
+       "title": "Presentation Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No Content"
+     }
+    },
+    "tags": [
+     "Proposals"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/proposals/{presentation_id}/duplicate": {
+   "post": {
+    "operationId": "api_endpoints_proposals_duplicate_presentation_endpoint",
+    "summary": "Duplicate Presentation Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "presentation_id",
+      "schema": {
+       "title": "Presentation Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PresentationListOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Proposals"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
   }
  },
  "components": {
@@ -13538,7 +13842,8 @@
      "finance",
      "legal",
      "accountant",
-     "manager"
+     "manager",
+     "seller"
     ],
     "title": "Role",
     "type": "string"
@@ -26369,6 +26674,121 @@
      "errors"
     ],
     "title": "AssetImportOut",
+    "type": "object"
+   },
+   "PresentationListOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "updated_at"
+    ],
+    "title": "PresentationListOut",
+    "type": "object"
+   },
+   "PresentationImportOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title"
+    ],
+    "title": "PresentationImportOut",
+    "type": "object"
+   },
+   "MediaOut": {
+    "properties": {
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url"
+    ],
+    "title": "MediaOut",
+    "type": "object"
+   },
+   "PresentationOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "state": {
+      "additionalProperties": true,
+      "title": "State",
+      "type": "object"
+     },
+     "can_edit": {
+      "title": "Can Edit",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "state",
+     "can_edit"
+    ],
+    "title": "PresentationOut",
+    "type": "object"
+   },
+   "PresentationIn": {
+    "properties": {
+     "title": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "state": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "State"
+     }
+    },
+    "title": "PresentationIn",
     "type": "object"
    }
   },

@@ -21,4 +21,5 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (permission && !auth.can(permission[0], permission[1] ?? 'view')) {
     return navigateTo('/')
   }
+  if (to.path === '/' && auth.landing() !== '/') return navigateTo(auth.landing())
 })
