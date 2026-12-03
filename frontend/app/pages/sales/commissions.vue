@@ -128,7 +128,7 @@ const costSubgroups = computed(() => (lookups.cache.value.subgroups ?? [])
   .filter(s => !INFLOW_GROUPS.includes(s.group) && s.group !== 'transfer')
   .map(s => ({ label: s.name, value: s.id!, description: lookups.groupLabel(s.group) })))
 function openPay() {
-  pay.date = today()
+  pay.date = previousMonthEnd(filters.month)
   pay.subgroup_id ??= (lookups.cache.value.subgroups ?? []).find(s => /comiss/i.test(s.name))?.id ?? undefined
   pay.open = true
 }
