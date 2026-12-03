@@ -24,18 +24,28 @@ const responsibleItems = computed(() => lookups.options.salespeople.value.map(it
 const facets = ref<Facets>({ categories: [], locations: [] })
 const items = ref<Asset[]>([])
 const count = ref(0)
+const total = ref('0')
 const page = ref(1)
 const loading = ref(false)
-const PAGE_SIZE = 50
+const PAGE_SIZE = 100
+
+function filterQuery() {
+  const query: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(filters)) if (value) query[key] = value
+  return query
+}
 
 async function load() {
   loading.value = true
   try {
-    const query: Record<string, unknown> = { page: page.value }
-    for (const [key, value] of Object.entries(filters)) if (value) query[key] = value
-    const data = await unwrap(api.GET('/api/assets', { params: { query: query as any } }))
+    const query = { page: page.value, ...filterQuery() }
+    const [data, summary] = await Promise.all([
+      unwrap(api.GET('/api/assets', { params: { query: query as any } })),
+      unwrap(api.GET('/api/assets/summary', { params: { query: filterQuery() as any } })),
+    ])
     items.value = data.items
-    count.value = data.count
+    count.value = summary.count
+    total.value = summary.total
   } catch (e) {
     notifyError(e)
   } finally {
@@ -89,16 +99,21 @@ async function destroy(asset: Asset) {
 }
 
 const statusColors = { active: 'success', inactive: 'neutral', discarded: 'error' } as const
+const nowrap = 'whitespace-nowrap'
 const baseColumns: TableColumn<Asset>[] = [
-  { accessorKey: 'code', header: 'Código', cell: ({ row }) => h('span', { class: 'font-medium text-highlighted' }, row.original.code) },
-  { accessorKey: 'name', header: 'Item' },
+  { accessorKey: 'code', header: 'Código', cell: ({ row }) => h('span', { class: `font-medium text-highlighted ${nowrap}` }, row.original.code) },
+  { accessorKey: 'name', header: 'Item', cell: ({ row }) => h('div', { class: 'min-w-40' }, [
+    h('p', { class: 'font-medium text-highlighted' }, row.original.name),
+    row.original.model && h('p', { class: 'text-xs text-muted' }, row.original.model),
+    row.original.notes && h('p', { class: 'line-clamp-2 text-xs text-dimmed', title: row.original.notes }, row.original.notes),
+  ]) },
   { accessorKey: 'category', header: 'Categoria', cell: ({ row }) => row.original.category || '—' },
-  { accessorKey: 'model', header: 'Marca/Modelo', cell: ({ row }) => row.original.model || '—' },
-  { accessorKey: 'purchase_date', header: 'Data de compra', cell: ({ row }) => formatDate(row.original.purchase_date) },
-  { accessorKey: 'value', header: () => h('span', { class: 'block text-right' }, 'Valor'),
-    cell: ({ row }) => h('span', { class: 'block text-right tabular' }, formatMoney(row.original.value)) },
-  { accessorKey: 'responsible_name', header: 'Responsável', cell: ({ row }) => row.original.responsible_name || '—' },
+  { id: 'responsibles', header: 'Responsável', cell: ({ row }) => row.original.responsibles.length
+    ? h('span', { class: 'text-xs' }, row.original.responsibles.map(person => person.name).join(', ')) : '—' },
   { accessorKey: 'location', header: 'Localização', cell: ({ row }) => row.original.location || '—' },
+  { accessorKey: 'purchase_date', header: 'Compra', cell: ({ row }) => h('span', { class: nowrap }, formatDate(row.original.purchase_date)) },
+  { accessorKey: 'value', header: () => h('span', { class: 'block text-right' }, 'Valor'),
+    cell: ({ row }) => h('span', { class: `block text-right tabular ${nowrap}` }, formatMoney(row.original.value)) },
   { accessorKey: 'status', header: 'Status', cell: ({ row }) => h(UBadge, {
     label: LABELS.assetStatus[row.original.status] ?? row.original.status,
     color: statusColors[row.original.status as keyof typeof statusColors] ?? 'neutral', variant: 'subtle', size: 'sm',
@@ -139,10 +154,11 @@ const columns = computed<TableColumn<Asset>[]>(() => {
 
     <div class="s-panel overflow-hidden" :class="{ 'opacity-70': loading }">
       <UTable :data="items" :columns="columns" :loading="loading" sticky empty="Nenhum item encontrado"
+              :ui="{ th: 'px-2 py-2', td: 'px-2 py-1.5 whitespace-normal align-top' }"
               class="max-h-[calc(100dvh-16rem)]" @select="(_: Event, row: any) => openEdit(row.original)" />
     </div>
     <div class="flex items-center justify-between text-sm text-muted">
-      <span>{{ count.toLocaleString('pt-BR') }} item(s)</span>
+      <span>{{ count.toLocaleString('pt-BR') }} item(s) · {{ formatMoney(total) }}</span>
       <UPagination v-if="count > PAGE_SIZE" v-model:page="page" :total="count" :items-per-page="PAGE_SIZE" />
     </div>
 

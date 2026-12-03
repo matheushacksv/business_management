@@ -12,7 +12,7 @@ lookups.ensure('salespeople').catch(notifyError)
 
 const state = reactive({
   name: '', category: '', model: '', purchase_date: '', value: 0,
-  responsible_id: undefined as number | undefined, location: '', status: 'active' as AssetStatus, notes: '',
+  responsible_ids: [] as number[], location: '', status: 'active' as AssetStatus, notes: '',
 })
 const saving = ref(false)
 const title = computed(() => props.asset ? `Editar ${props.asset.code}` : 'Novo item')
@@ -22,7 +22,7 @@ watch(open, (value) => {
   Object.assign(state, {
     name: props.asset?.name ?? '', category: props.asset?.category ?? '', model: props.asset?.model ?? '',
     purchase_date: props.asset?.purchase_date ?? '', value: Number(props.asset?.value ?? 0),
-    responsible_id: props.asset?.responsible_id ?? undefined, location: props.asset?.location ?? '',
+    responsible_ids: props.asset?.responsibles.map(person => person.id) ?? [], location: props.asset?.location ?? '',
     status: (props.asset?.status ?? 'active') as AssetStatus, notes: props.asset?.notes ?? '',
   })
 })
@@ -36,7 +36,7 @@ async function save() {
   const body = {
     name: state.name.trim(), category: state.category.trim(), model: state.model.trim(),
     purchase_date: state.purchase_date || null, value: Number(state.value || 0).toFixed(2),
-    responsible_id: state.responsible_id ?? null, location: state.location.trim(), status: state.status, notes: state.notes.trim(),
+    responsible_ids: state.responsible_ids, location: state.location.trim(), status: state.status, notes: state.notes.trim(),
   }
   try {
     if (props.asset) {
@@ -78,8 +78,9 @@ async function save() {
           <UInputNumber v-model="state.value" :min="0" :step="0.01" :increment="false" :decrement="false"
                         :format-options="{ style: 'currency', currency: 'BRL' }" locale="pt-BR" class="w-full" />
         </UFormField>
-        <UFormField label="Responsável" name="responsible_id">
-          <USelect v-model="state.responsible_id" :items="lookups.options.salespeople.value" clear class="w-full" />
+        <UFormField label="Responsáveis" name="responsible_ids">
+          <USelectMenu v-model="state.responsible_ids" :items="lookups.options.salespeople.value" value-key="value" multiple
+                       class="w-full" />
         </UFormField>
         <UFormField label="Status" name="status" required>
           <USelect v-model="state.status" :items="ASSET_STATUS_OPTIONS" class="w-full" />

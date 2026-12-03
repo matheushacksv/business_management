@@ -30,6 +30,7 @@ HEADERS = {
     'observacoes': 'notes',
 }
 TEXT_FIELDS = ('name', 'category', 'model', 'location', 'notes')
+RESPONSIBLE_SEPARATOR = re.compile(r'[,/;]|\s+e\s+', re.IGNORECASE)
 FIELD_LIMITS = {'name': (120, 'Item'), 'category': (60, 'Categoria'), 'model': (200, 'Marca/Modelo'),
                 'location': (80, 'Localização')}
 
@@ -185,11 +186,17 @@ def parse_asset_file(file) -> dict:
                 warnings.append({'row': number, 'message': 'Valor inválido; definido como zero'})
             fields['value'] = Decimal('0')
 
-        responsible_name = _text(cell(row, 'responsible'))
-        responsible = salespeople.get(normalize(responsible_name))
-        fields['responsible_id'] = responsible.pk if responsible else None
-        if responsible_name and not responsible:
-            warnings.append({'row': number, 'message': f'Responsável "{responsible_name}" não está na equipe'})
+        responsible_cell = _text(cell(row, 'responsible'))
+        # a full-cell match wins, so a name containing a separator still resolves
+        names = [responsible_cell] if normalize(responsible_cell) in salespeople else RESPONSIBLE_SEPARATOR.split(responsible_cell)
+        fields['responsible_ids'] = []
+        for name in filter(None, (name.strip() for name in names)):
+            responsible = salespeople.get(normalize(name))
+            if responsible:
+                if responsible.pk not in fields['responsible_ids']:
+                    fields['responsible_ids'].append(responsible.pk)
+            else:
+                warnings.append({'row': number, 'message': f'Responsável "{name}" não está na equipe'})
 
         status_name = _text(cell(row, 'status'))
         fields['status'] = statuses.get(normalize(status_name), AssetStatus.ACTIVE)

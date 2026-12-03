@@ -2956,6 +2956,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assets/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Asset Summary Endpoint */
+        get: operations["api_endpoints_assets_asset_summary_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assets/facets": {
         parameters: {
             query?: never;
@@ -7139,10 +7156,8 @@ export interface components {
         AssetStatus: "active" | "inactive" | "discarded";
         /** AssetOut */
         AssetOut: {
-            /** Responsible Id */
-            responsible_id: number | null;
-            /** Responsible Name */
-            responsible_name?: string | null;
+            /** Responsibles */
+            responsibles: components["schemas"]["AssetResponsibleOut"][];
             /** ID */
             id?: number | null;
             /** Code */
@@ -7180,6 +7195,13 @@ export interface components {
              */
             updated_at: string;
         };
+        /** AssetResponsibleOut */
+        AssetResponsibleOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
         /** PagedAssetOut */
         PagedAssetOut: {
             /** Items */
@@ -7208,8 +7230,11 @@ export interface components {
              * @default 0
              */
             value: number | string;
-            /** Responsible Id */
-            responsible_id?: number | null;
+            /**
+             * Responsible Ids
+             * @default []
+             */
+            responsible_ids: number[];
             /**
              * Location
              * @default
@@ -7222,6 +7247,13 @@ export interface components {
              * @default
              */
             notes: string;
+        };
+        /** AssetSummaryOut */
+        AssetSummaryOut: {
+            /** Count */
+            count: number;
+            /** Total */
+            total: string;
         };
         /** AssetFacetsOut */
         AssetFacetsOut: {
@@ -13084,6 +13116,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_assets_asset_summary_endpoint: {
+        parameters: {
+            query?: {
+                q?: string;
+                category?: string;
+                responsible_id?: number | null;
+                location?: string;
+                status?: components["schemas"]["AssetStatus"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetSummaryOut"];
                 };
             };
         };
