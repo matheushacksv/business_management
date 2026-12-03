@@ -45,6 +45,8 @@ const campaignColumns: TableColumn<Campaign>[] = [
   { accessorKey: 'leads', header: right('Leads'), cell: ({ row }) => cell(int(row.original.leads)) },
   { accessorKey: 'conversations', header: right('Conversas'), cell: ({ row }) => cell(int(row.original.conversations)) },
   { accessorKey: 'cost_per_lead', header: right('Custo por lead'), cell: ({ row }) => cell(formatMoney(row.original.cost_per_lead)) },
+  { accessorKey: 'sales_count', header: right('Vendas'), cell: ({ row }) => cell(int(row.original.sales_count)) },
+  { accessorKey: 'sales_amount', header: right('Faturamento'), cell: ({ row }) => cell(formatMoney(row.original.sales_amount)) },
 ]
 const monthColumns: TableColumn<Month>[] = [
   { accessorKey: 'month', header: 'Mês', cell: ({ row }) => formatMonth(row.original.month) },
@@ -74,6 +76,7 @@ const monthColumns: TableColumn<Month>[] = [
       <SStat label="Conversas" :value="int(totals?.conversations)" :loading="loading" icon="i-lucide-message-circle" />
       <SStat label="Custo por lead" :value="formatMoney(totals?.cost_per_lead)" :loading="loading" icon="i-lucide-target" />
       <SStat label="Vendas" :value="int(totals?.sales_count)" :hint="formatMoney(totals?.sales_amount)" :loading="loading" icon="i-lucide-handshake" />
+      <SStat label="Vendas (geral)" :value="int(totals?.all_sales_count)" :hint="formatMoney(totals?.all_sales_amount)" :loading="loading" icon="i-lucide-shopping-bag" />
       <SStat label="ROAS" :value="roas(totals?.roas)" tone="primary" :loading="loading" icon="i-lucide-trending-up" />
       <SStat label="Custo por venda" :value="formatMoney(totals?.cost_per_sale)" :loading="loading" icon="i-lucide-receipt" />
     </div>

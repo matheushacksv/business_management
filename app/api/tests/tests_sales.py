@@ -124,6 +124,13 @@ class SaleCrudTests(SalesBase):
         self.assertEqual(D(data['received_amount']), D('0'))
         self.assertEqual(D(data['pending_amount']), D('9138.80'))
 
+    def test_is_traffic_marks_sales_from_ads(self):
+        organic, clicked, from_ad = self.sale(), self.sale(fbclid='IwAR1'), self.sale(ad_id='120212345678901234')
+
+        flags = {s.pk: self.req('get', f'/api/sale/{s.pk}').json()['is_traffic'] for s in (organic, clicked, from_ad)}
+
+        self.assertEqual(flags, {organic.pk: False, clicked.pk: True, from_ad.pk: True})
+
     def test_roles_create_their_commissions(self):
         config = SalesConfig.get()
         config.scheduling_amount = D('300')

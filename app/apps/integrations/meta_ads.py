@@ -5,11 +5,13 @@ runs `sync_meta_ads`); the campaign insights feed the "Tráfego" page.
 import datetime as dt
 import json
 import logging
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
 from decimal import ROUND_HALF_UP, Decimal
 
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -31,6 +33,15 @@ ACTION_MAP = {
     'conversations': ('onsite_conversion.messaging_conversation_started_7d',),  # click-to-WhatsApp
 }
 ATTRIBUTION_WINDOWS = ('7d_click', '1d_view')
+AD_CAMPAIGN_CACHE_SECONDS = 24 * 60 * 60  # an ad never changes campaign
+AD_MISS_CACHE_SECONDS = 15 * 60  # a deleted ad may come back as a typo fixed in the UTM: look again later
+AD_BATCH = 50  # ids per call (Graph API limit)
+
+# The ads' UTM is `utm_content={{ad.name}}--{{ad.id}}`: people read the name, the machine takes the id after `--`
+_UTM_ID = re.compile(r'--(\d{6,32})\s*$')
+# A hand-typed UTM comes out in any order ("<id>-<name>"): a lone 15+ digit number is an ad id; the digits of an ad
+# name ("Criativo 03", "2026") never get that long
+_LOOSE_ID = re.compile(r'\d{15,32}')
 
 
 def has_credentials(config: MetaAdsConfig) -> bool:
@@ -176,3 +187,46 @@ def fetch_insights(since: dt.date, until: dt.date, monthly: bool = False, config
         'clicks': int(row.get('clicks') or 0),
         **{key: _pick(row.get('actions') or [], types) for key, types in ACTION_MAP.items()},
     } for row in _paged(f'{account_path(config)}/insights', params, config)]
+
+
+# Ads
+
+def extract_ad_id(utm_content: str) -> str:
+    """The ad id inside the `utm_content` ('' when there is none): the `--<id>` suffix, else a lone long number."""
+    utm = urllib.parse.unquote_plus(utm_content or '').strip()
+    if suffix := _UTM_ID.search(utm):
+        return suffix.group(1)
+    loose = _LOOSE_ID.search(utm)
+    return loose.group(0) if loose else ''
+
+
+def _read_ads(ids: list[str], config: MetaAdsConfig | None) -> dict:
+    """`{ad_id: {campaign}}` of one call. Meta fails the whole call on an unknown id: a failed batch is asked one by
+    one, and an ad that fails alone is missing."""
+    try:
+        return request('', {'ids': ','.join(ids), 'fields': 'campaign{id,name}'}, config)
+    except ValidationError as e:
+        if e.code is None:  # not an answer from Meta (network, not configured)
+            raise
+        if len(ids) == 1:
+            logger.warning('Meta Ads ad %s not read: %s', ids[0], '; '.join(e.messages))
+            return {}
+        return {ad_id: ad for one in ids for ad_id, ad in _read_ads([one], config).items()}
+
+
+def fetch_ad_campaigns(ad_ids, config: MetaAdsConfig | None = None) -> dict[str, dict]:
+    """`{ad_id: {id, name}}` of the ads' campaigns. Ads Meta does not return (deleted, from another account) are
+    missing from the answer."""
+    keys = {ad_id: f'meta_ad_campaign:{ad_id}' for ad_id in set(ad_ids)}
+    cached = cache.get_many(keys.values())
+    found = {ad_id: cached[key] for ad_id, key in keys.items() if cached.get(key)}
+    missing = sorted(ad_id for ad_id, key in keys.items() if key not in cached)  # {} = known to be missing
+    for i in range(0, len(missing), AD_BATCH):
+        for ad_id, ad in _read_ads(missing[i:i + AD_BATCH], config).items():
+            campaign = ad.get('campaign') if isinstance(ad, dict) else None
+            if ad_id in keys and campaign and campaign.get('id'):
+                found[ad_id] = {'id': campaign['id'], 'name': campaign.get('name', '')}
+                cache.set(keys[ad_id], found[ad_id], AD_CAMPAIGN_CACHE_SECONDS)
+    for ad_id in set(missing) - set(found):
+        cache.set(keys[ad_id], {}, AD_MISS_CACHE_SECONDS)
+    return found

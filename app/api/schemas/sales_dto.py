@@ -118,6 +118,7 @@ class SaleOut(ModelSchema):
     received_amount: Decimal   # realized receivables
     scheduled_amount: Decimal  # planned receivables
     pending_amount: Decimal    # sale amount - received
+    is_traffic: bool           # came from a Meta ad click
 
     class Meta:
         model = Sale
@@ -127,6 +128,10 @@ class SaleOut(ModelSchema):
     @staticmethod
     def resolve_pending_amount(obj: Sale) -> Decimal:
         return obj.amount - obj.received_amount  # type:ignore
+
+    @staticmethod
+    def resolve_is_traffic(obj: Sale) -> bool:
+        return bool(obj.fbclid or obj.ad_id)
 
 
 class SaleFilters(Schema):

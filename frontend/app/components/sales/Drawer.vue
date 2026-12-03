@@ -141,7 +141,10 @@ async function saved() {
               <p class="font-display text-2xl font-semibold tracking-tight">{{ formatMoney(sale.amount) }}</p>
               <p class="text-xs text-muted">{{ formatDate(sale.date) }} · {{ sale.product_name ?? 'Sem produto' }}{{ sale.plan_name ? ` · ${sale.plan_name}` : '' }}</p>
             </div>
-            <SStatusBadge kind="sale" :value="sale.status" />
+            <div class="flex items-center gap-1.5">
+              <UBadge v-if="sale.is_traffic" label="Tráfego pago" color="info" variant="subtle" size="sm" />
+              <SStatusBadge kind="sale" :value="sale.status" />
+            </div>
           </div>
           <UProgress :model-value="received" color="success" size="sm" />
           <div class="grid grid-cols-3 gap-2 text-xs">

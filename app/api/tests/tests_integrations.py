@@ -99,6 +99,33 @@ class PipedriveWebhookTests(TestCase):
         self.assertEqual((txs[0].amount, txs[0].date), (Decimal('2996.98'), date(2026, 11, 20)))
         self.assertEqual(sum(t.amount for t in txs), Decimal('28996.98'))
 
+    def test_saves_the_ad_attribution(self):
+        for deal_id, utm, ad_id in ((1, 'Criativo 03--120212345678901234', '120212345678901234'),
+                                    (2, '120212345678901234-video', '120212345678901234'), (3, 'Criativo 2026', '')):
+            r = self.post({**DEAL, 'deal_id': deal_id, 'fbclid': f' IwAR{deal_id} ', 'utm_content': utm}).json()
+            self.assertEqual(r['status'], 'processed', r)
+            sale = Sale.objects.get(pipedrive_id=deal_id)
+            self.assertEqual((sale.fbclid, sale.utm_content, sale.ad_id), (f'IwAR{deal_id}', utm, ad_id))
+        r = self.post({**DEAL, 'deal_id': 4, 'fbclid': 'x' * 600, 'utm_content': None}).json()
+        self.assertEqual(r['status'], 'processed', r)
+        self.assertEqual(len(Sale.objects.get(pipedrive_id=4).fbclid), 500)
+
+    def test_resent_deal_fills_only_the_missing_attribution(self):
+        self.post(DEAL)
+        sale = Sale.objects.get()
+        Sale.objects.filter(pk=sale.pk).update(notes='edited')
+
+        r = self.post({**DEAL, 'notes': 'other', 'proposal_value': '1', 'fbclid': 'IwAR1', 'utm_content': 'A--120212345678901234'}).json()
+
+        self.assertEqual((r['status'], r['message']), ('ignored', 'Negócio já importado'))
+        sale.refresh_from_db()
+        self.assertEqual((sale.fbclid, sale.utm_content, sale.ad_id), ('IwAR1', 'A--120212345678901234', '120212345678901234'))
+        self.assertEqual((sale.notes, sale.amount), ('edited', Decimal('28996.98')))
+
+        self.post({**DEAL, 'fbclid': 'new', 'utm_content': 'B--999999999999999999'})  # never overwrites
+        sale.refresh_from_db()
+        self.assertEqual((sale.fbclid, sale.utm_content, sale.ad_id), ('IwAR1', 'A--120212345678901234', '120212345678901234'))
+
     def test_first_installment_on_down_payment_day_moves_to_next_month(self):
         PipedriveConfig.objects.update(subgroup=self.subgroup)
         r = self.post({**DEAL, 'down_payment': '2.996,98', 'down_payment_date': '2026-11-30', 'first_installment_date': '2026-11-30'}).json()
