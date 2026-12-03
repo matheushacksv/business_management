@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from api.tests.tests_commissions import Base
 from apps.integrations.models import ZapSignConfig
-from apps.sales.models import SignatureStatus, StatementSignature
+from apps.sales.models import Salesperson, SignatureStatus, StatementSignature
 
 
 class Response:
@@ -62,8 +62,12 @@ class ZapSignStatementTests(Base):
     def send(self):
         return self.api('post', '/commission/statement/signature', {'salesperson_id': self.matheus.pk, 'month': '2026-11-01'})
 
+    def revoke(self):
+        return self.api('post', '/commission/statement/signature/revoke', {'salesperson_id': self.matheus.pk, 'month': '2026-11-01'})
+
     def configure(self, **body):
-        return self.api('put', '/integrations/zapsign', {'api_token': None, 'sandbox': True, **body})
+        return self.api('put', '/integrations/zapsign',
+                        {'api_token': None, 'sandbox': True, 'require_selfie': True, 'send_email': True, 'email_code': True, **body})
 
     def webhook(self, payload, secret='s'):
         headers = {'X-Zapsign-Secret': secret} if secret else {}
@@ -78,14 +82,48 @@ class ZapSignStatementTests(Base):
         self.assertEqual((method, path), ('POST', '/docs/'))
         self.assertEqual(base64.b64decode(body['base64_pdf']), b'%PDF-1.4 fake')
         self.assertEqual(body['external_id'], f'statement-{self.matheus.pk}-2026-11')
-        signer = body['signers'][0]
-        self.assertEqual((signer['name'], signer['signature_placement'], signer['send_automatic_email']),
-                         ('Matheus', '<<assinatura>>', False))
+        self.assertFalse(body['disable_signer_emails'])
+        self.assertEqual(body['signers'], [{
+            'name': 'Matheus', 'email': 'matheus@test.com', 'lock_email': True, 'lock_name': True,
+            'auth_mode': 'assinaturaTela-tokenEmail', 'send_automatic_email': True, 'require_selfie_photo': True, 'send_automatic_whatsapp': False,
+            'signature_placement': '<<assinatura>>'}])
         sig = StatementSignature.objects.get()
-        self.assertEqual((sig.status, sig.doc_token, sig.signed_at), (SignatureStatus.PENDING, 'doc1', None))
+        self.assertEqual((sig.status, sig.doc_token, sig.sign_url, sig.signed_at),
+                         (SignatureStatus.PENDING, 'doc1', 'https://app.zapsign.com.br/verificar/sig1', None))
         st = self.api('get', f'/commission/statement?{self.params}').json()
         self.assertEqual((st['signature']['status'], st['signature']['sign_url']),
                          ('pending', 'https://app.zapsign.com.br/verificar/sig1'))
+
+    def test_email_falls_back_to_linked_user(self):
+        Salesperson.objects.filter(pk=self.matheus.pk).update(email='', user=self.admin)
+        self.assertEqual(self.send().status_code, 200)
+        self.assertEqual(self.zapsign.calls[0][2]['signers'][0]['email'], self.admin.email)
+
+    def test_without_email_refused_before_pdf_and_zapsign(self):
+        Salesperson.objects.filter(pk=self.matheus.pk).update(email='')
+        with patch('apps.sales.statement_pdf.statement_pdf') as pdf:
+            r = self.send()
+        self.assertEqual((r.status_code, r.json()), (400, {'detail': ['Cadastre o e-mail de Matheus na Equipe']}))
+        self.assertEqual(self.zapsign.calls, [])
+        pdf.assert_not_called()
+
+    def test_options_off_need_no_email(self):
+        self.configure(require_selfie=False, send_email=False)
+        Salesperson.objects.filter(pk=self.matheus.pk).update(email='')
+        r = self.send()
+        self.assertEqual(r.status_code, 200, r.content)
+        method, path, body = self.zapsign.calls[0]
+        self.assertEqual((method, path), ('POST', '/docs/'))
+        self.assertTrue(body['disable_signer_emails'])
+        self.assertEqual(body['signers'], [{
+            'name': 'Matheus', 'lock_name': True, 'auth_mode': 'assinaturaTela',
+            'send_automatic_email': False, 'require_selfie_photo': False, 'send_automatic_whatsapp': False,
+            'signature_placement': '<<assinatura>>'}])
+
+    def test_email_code_off_signs_on_screen_only(self):
+        self.configure(email_code=False)
+        self.assertEqual(self.send().status_code, 200)
+        self.assertEqual(self.zapsign.calls[0][2]['signers'][0]['auth_mode'], 'assinaturaTela')
 
     def test_resend_while_pending_deletes_old_doc(self):
         self.send()
@@ -98,6 +136,41 @@ class ZapSignStatementTests(Base):
         self.zapsign.missing = {'doc1'}
         self.assertEqual(self.send().status_code, 200)
         self.assertEqual(StatementSignature.objects.get().doc_token, 'doc2')
+
+    def test_revoke_pending_deletes_doc_on_zapsign(self):
+        self.send()
+        r = self.revoke()
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['status'], 'revoked')
+        self.assertEqual([c[:2] for c in self.zapsign.calls], [('POST', '/docs/'), ('DELETE', '/docs/doc1/')])
+        self.assertEqual(StatementSignature.objects.get().status, SignatureStatus.REVOKED)
+
+    def test_revoke_signed_keeps_doc_on_zapsign(self):
+        self.send()
+        self.webhook({'event_type': 'doc_signed', 'token': 'doc1', 'status': 'signed', 'signers': []})
+        self.assertEqual(self.revoke().status_code, 200)
+        self.assertEqual([c[:2] for c in self.zapsign.calls], [('POST', '/docs/')])
+        sig = StatementSignature.objects.get()
+        self.assertEqual((sig.status, sig.signed_at is None), (SignatureStatus.REVOKED, False))
+
+    def test_revoke_nothing_to_revoke(self):
+        refused = (400, {'detail': ['Nada para revogar']})
+        self.assertEqual((self.revoke().status_code, self.revoke().json()), refused)
+        self.send()
+        self.assertEqual(self.revoke().status_code, 200)
+        self.assertEqual((self.revoke().status_code, self.revoke().json()), refused)  # already revoked
+        self.assertEqual([c[:2] for c in self.zapsign.calls], [('POST', '/docs/'), ('DELETE', '/docs/doc1/')])
+
+    def test_send_after_revoke_creates_new_doc(self):
+        self.send()
+        self.revoke()
+        r = self.send()
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual([c[:2] for c in self.zapsign.calls],
+                         [('POST', '/docs/'), ('DELETE', '/docs/doc1/'), ('POST', '/docs/')])
+        sig = StatementSignature.objects.get()
+        self.assertEqual((sig.status, sig.doc_token, sig.sign_url),
+                         (SignatureStatus.PENDING, 'doc2', 'https://app.zapsign.com.br/verificar/sig2'))
 
     def test_without_token_refused(self):
         ZapSignConfig.objects.update(api_token='')
@@ -112,6 +185,18 @@ class ZapSignStatementTests(Base):
         self.assertEqual((r.json()['has_token'], r.json()['sandbox']), (True, True))
         self.assertNotIn('api_token', r.json())
         self.assertTrue(r.json()['webhook_url'].endswith('?token=s'))
+
+    def test_signer_options_round_trip(self):
+        r = self.configure(require_selfie=False, send_email=False)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual((r.json()['require_selfie'], r.json()['send_email']), (False, False))
+        got = self.api('get', '/integrations/zapsign').json()
+        self.assertEqual((got['require_selfie'], got['send_email']), (False, False))
+        config = ZapSignConfig.get()
+        self.assertEqual((config.require_selfie, config.send_email), (False, False))
+        r = self.configure()
+        self.assertEqual((r.json()['require_selfie'], r.json()['send_email']), (True, True))
+        self.assertEqual(self.api('put', '/integrations/zapsign', {'api_token': None, 'sandbox': True}).status_code, 422)
 
     def test_blank_token_keeps_saved_one(self):
         r = self.configure(api_token='', sandbox=False)
@@ -165,6 +250,15 @@ class ZapSignStatementTests(Base):
         self.send()
         self.webhook({'event_type': 'doc_refused', 'token': 'doc1', 'status': 'pending'})
         self.assertEqual(StatementSignature.objects.get().status, SignatureStatus.REFUSED)
+
+    def test_webhook_after_revoke_is_ignored(self):
+        self.send()
+        self.revoke()
+        for event in ('doc_signed', 'doc_refused'):
+            r = self.webhook({'event_type': event, 'token': 'doc1', 'status': 'signed'})
+            self.assertEqual((r.status_code, r.json()['status']), (200, 'ignored'))
+        sig = StatementSignature.objects.get()
+        self.assertEqual((sig.status, sig.signed_at), (SignatureStatus.REVOKED, None))
 
     def test_webhook_deleted_removes_only_pending_row(self):
         self.send()

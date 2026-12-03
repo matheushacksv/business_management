@@ -24,7 +24,7 @@ class Base(TestCase):
         self.admin = User.objects.create_superuser(email='admin@test.com', password='Str@ngPassw8rd2026')
         self.company = Company.objects.create(name='A', cnpj='81585365000127', tax_rate=Decimal('10'))
         self.subgroup = finance.create_subgroup_service(name='Comissões sobre Vendas', group=Group.VARIABLE_COSTS)
-        self.matheus = Salesperson.objects.create(name='Matheus')
+        self.matheus = Salesperson.objects.create(name='Matheus', email='matheus@test.com')
         self.amanda = Salesperson.objects.create(name='Amanda')
         self.wagner = Salesperson.objects.create(name='Wagner')
         self.sale = Sale.objects.create(company=self.company, date=date(2026, 10, 15), amount=Decimal('20000'))

@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Literal
 
 from ninja import ModelSchema, Schema
-from pydantic import Field, model_validator
+from pydantic import EmailStr, Field, model_validator
 
 from apps.sales.models import CommissionDue, CommissionKind, InvoiceMode, Plan, Product, Sale, Salesperson, SaleStatus, SignatureStatus
 
@@ -26,6 +26,7 @@ class PlanPatch(ProductPatch):
 
 
 class SalespersonCreate(NamedCreate):
+    email: EmailStr | Literal[''] = ''
     user_id: int | None = None
     monthly_salary: Decimal = Field(Decimal('0'), ge=0, max_digits=14, decimal_places=2)
     crm_amount: Decimal | None = Field(None, ge=0, max_digits=14, decimal_places=2)
@@ -33,6 +34,7 @@ class SalespersonCreate(NamedCreate):
 
 
 class SalespersonPatch(ProductPatch):
+    email: EmailStr | Literal[''] | None = None
     user_id: int | None = None
     monthly_salary: Decimal | None = Field(None, ge=0, max_digits=14, decimal_places=2)
     crm_amount: Decimal | None = Field(None, ge=0, max_digits=14, decimal_places=2)
@@ -56,7 +58,7 @@ class SalespersonOut(ModelSchema):
 
     class Meta:
         model = Salesperson
-        fields = ['id', 'name', 'active', 'monthly_salary', 'crm_amount', 'earns_commission']
+        fields = ['id', 'name', 'email', 'active', 'monthly_salary', 'crm_amount', 'earns_commission']
 
 
 class CreateSale(Schema):

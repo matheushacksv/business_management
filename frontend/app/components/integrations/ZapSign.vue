@@ -21,7 +21,7 @@ async function save() {
   c.saving = true
   try {
     const saved = await unwrap(api.PUT('/api/integrations/zapsign', {
-      body: { api_token: c.api_token || null, sandbox: c.sandbox },
+      body: { api_token: c.api_token || null, sandbox: c.sandbox, require_selfie: c.require_selfie, send_email: c.send_email, email_code: c.email_code },
     }))
     config.value = toState(saved)
     notifySuccess('Salvo')
@@ -39,8 +39,11 @@ async function save() {
       <UFormField label="Token da API">
         <UInput v-model="config.api_token" type="password" autocomplete="off" :placeholder="config.has_token ? '••••••••' : ''" class="w-full" />
       </UFormField>
-      <div class="flex items-end pb-2">
+      <div class="flex flex-wrap items-end gap-6 pb-2">
         <USwitch v-model="config.sandbox" label="Sandbox" />
+        <USwitch v-model="config.require_selfie" label="Exigir selfie" />
+        <USwitch v-model="config.send_email" label="Enviar link por e-mail" />
+        <USwitch v-model="config.email_code" label="Código por e-mail" />
       </div>
       <UFormField label="Webhook" class="md:col-span-2">
         <UInput :model-value="config.webhook_url" readonly class="w-full">

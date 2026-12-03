@@ -120,6 +120,7 @@ def zapsign_webhook(request):
 def _zapsign_out(request, config: ZapSignConfig) -> dict:
     return {
         'has_token': bool(config.api_token), 'sandbox': config.sandbox,
+        'require_selfie': config.require_selfie, 'send_email': config.send_email, 'email_code': config.email_code,
         'webhook_url': request.build_absolute_uri('/api/webhooks/zapsign') + '?token=' + config.webhook_token,
     }
 
@@ -136,6 +137,9 @@ def update_zapsign_config(request, data: ZapSignConfigIn):
     config = ZapSignConfig.get()
     api_token = (data.api_token or '').strip()
     config.sandbox = data.sandbox
+    config.require_selfie = data.require_selfie
+    config.send_email = data.send_email
+    config.email_code = data.email_code
     if api_token:
         config.api_token = api_token
         try:

@@ -56,9 +56,13 @@ async function createShare() {
 }
 
 // Electronic signature (ZapSign): a new send replaces the previous link of the month
-const signing = reactive({ open: false, sending: false })
+const signing = reactive({ open: false, sending: false, revoking: false })
+const signatureStatus = computed(() => data.value?.signature?.status)
+// A revoked one counts as no signature: the next send is a first send, without the resend confirmation
+const resend = computed(() => !!signatureStatus.value && signatureStatus.value !== 'revoked')
+const revocable = computed(() => signatureStatus.value === 'pending' || signatureStatus.value === 'signed')
 async function sendSignature() {
-  if (data.value?.signature && !await confirm({ title: 'Reenviar para assinatura?', description: 'O link anterior deixa de valer.', confirmLabel: 'Reenviar' })) return
+  if (resend.value && !await confirm({ title: 'Reenviar para assinatura?', description: 'O link anterior deixa de valer.', confirmLabel: 'Reenviar' })) return
   signing.sending = true
   try {
     await unwrap(api.POST('/api/commission/statement/signature', {
@@ -70,6 +74,20 @@ async function sendSignature() {
     notifyError(e)
   } finally {
     signing.sending = false
+  }
+}
+async function revokeSignature() {
+  if (!await confirm({ title: 'Revogar assinatura?', confirmLabel: 'Revogar' })) return
+  signing.revoking = true
+  try {
+    await unwrap(api.POST('/api/commission/statement/signature/revoke', {
+      body: { salesperson_id: filters.salesperson!, month: `${filters.month}-01` },
+    }))
+    await load()
+  } catch (e) {
+    notifyError(e)
+  } finally {
+    signing.revoking = false
   }
 }
 const copySignUrl = () => navigator.clipboard.writeText(data.value?.signature?.sign_url ?? '').then(() => notifySuccess('Copiado'))
@@ -187,10 +205,13 @@ async function removeAdjustment(a: { id: number; description: string }) {
       <UBadge v-if="data?.signature?.status === 'pending'" label="Aguardando assinatura" color="warning" variant="subtle" size="sm" />
       <UBadge v-else-if="data?.signature?.status === 'signed'" :label="`Assinado ${formatDate(data.signature.signed_at)}`" color="success" variant="subtle" size="sm" />
       <UBadge v-else-if="data?.signature?.status === 'refused'" label="Recusado" color="error" variant="subtle" size="sm" />
+      <UBadge v-else-if="data?.signature?.status === 'revoked'" label="Revogado" color="neutral" variant="subtle" size="sm" />
       <UButton v-if="auth.can('sales', 'change')" label="Link público" icon="i-lucide-link" color="neutral" variant="outline"
                :disabled="!data" :loading="share.loading" @click="createShare" />
-      <UButton v-if="auth.can('sales', 'change')" :label="data?.signature ? 'Reenviar para assinatura' : 'Enviar para assinatura'"
+      <UButton v-if="auth.can('sales', 'change')" :label="resend ? 'Reenviar para assinatura' : 'Enviar para assinatura'"
                icon="i-lucide-file-signature" color="neutral" variant="outline" :disabled="!data" :loading="signing.sending" @click="sendSignature" />
+      <UButton v-if="auth.can('sales', 'change') && revocable" label="Revogar assinatura" icon="i-lucide-undo-2"
+               color="error" variant="outline" :loading="signing.revoking" @click="revokeSignature" />
       <UButton v-if="auth.can('sales', 'change') && data?.signature?.status === 'pending'" label="Link de assinatura" icon="i-lucide-link"
                color="neutral" variant="outline" @click="signing.open = true" />
       <UButton v-if="data?.signature?.status === 'signed'" label="Baixar assinado" icon="i-lucide-download" color="neutral" variant="outline" @click="downloadSigned" />

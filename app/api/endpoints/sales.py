@@ -125,7 +125,7 @@ def create_salesperson_endpoint(request, data: SalespersonCreate):
 @require_permission('sales', CHANGE)
 def update_salesperson_endpoint(request, salesperson_id: int, data: SalespersonPatch):
     fields = data.dict(exclude_unset=True)
-    for field in ('name', 'active', 'monthly_salary', 'earns_commission'):  # only user_id may be nulled (unlink login)
+    for field in ('name', 'email', 'active', 'monthly_salary', 'earns_commission'):  # only user_id may be nulled (unlink login)
         if fields.get(field, ...) is None:
             fields.pop(field)
     return services.update_salesperson_service(salesperson_id=salesperson_id, **fields)
@@ -252,6 +252,12 @@ def share_statement_endpoint(request, data: ShareStatement):
 @require_permission('sales', CHANGE)
 def send_statement_signature_endpoint(request, data: ShareStatement):
     return services.send_statement_signature_service(user=request.user, **data.dict())
+
+
+@router.post('/commission/statement/signature/revoke', response=SignatureOut)
+@require_permission('sales', CHANGE)
+def revoke_statement_signature_endpoint(request, data: ShareStatement):
+    return services.revoke_statement_signature_service(user=request.user, **data.dict())
 
 
 @router.get('/commission/statement/signature/file', response=SignedFileOut)
