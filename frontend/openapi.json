@@ -19473,6 +19473,10 @@
       "title": "Pending Amount",
       "type": "string"
      },
+     "is_traffic": {
+      "title": "Is Traffic",
+      "type": "boolean"
+     },
      "id": {
       "anyOf": [
        {
@@ -19573,6 +19577,7 @@
      "received_amount",
      "scheduled_amount",
      "pending_amount",
+     "is_traffic",
      "date",
      "amount",
      "created_at",
@@ -27281,6 +27286,14 @@
        }
       ],
       "title": "Cost Per Lead"
+     },
+     "sales_count": {
+      "title": "Sales Count",
+      "type": "integer"
+     },
+     "sales_amount": {
+      "title": "Sales Amount",
+      "type": "string"
      }
     },
     "required": [
@@ -27291,7 +27304,9 @@
      "clicks",
      "leads",
      "conversations",
-     "cost_per_lead"
+     "cost_per_lead",
+     "sales_count",
+     "sales_amount"
     ],
     "title": "TrafficCampaignOut",
     "type": "object"
@@ -27440,6 +27455,25 @@
      "charged": {
       "title": "Charged",
       "type": "string"
+     },
+     "all_sales_count": {
+      "title": "All Sales Count",
+      "type": "integer"
+     },
+     "all_sales_amount": {
+      "title": "All Sales Amount",
+      "type": "string"
+     },
+     "all_roas": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "All Roas"
      }
     },
     "required": [
@@ -27453,7 +27487,10 @@
      "sales_amount",
      "roas",
      "cost_per_sale",
-     "charged"
+     "charged",
+     "all_sales_count",
+     "all_sales_amount",
+     "all_roas"
     ],
     "title": "TrafficTotalsOut",
     "type": "object"

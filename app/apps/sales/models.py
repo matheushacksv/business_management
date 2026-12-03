@@ -74,6 +74,9 @@ class SaleStatus(models.TextChoices):
     CANCELED = 'canceled', 'Cancelada'
 
 
+TRAFFIC_SALE = ~models.Q(fbclid='') | ~models.Q(ad_id='')  # came from a Meta ad click
+
+
 @pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
 class Sale(models.Model):
     """A closed deal/contract. Selling is not receiving: receivables are linked Transactions."""
@@ -102,6 +105,10 @@ class Sale(models.Model):
     status = models.CharField(max_length=10, choices=SaleStatus.choices, default=SaleStatus.ACTIVE)
     notes = models.TextField(blank=True)
     pipedrive_id = models.PositiveBigIntegerField(null=True, blank=True, unique=True)  # deal id (import dedupe)
+    # Meta ad click that generated the lead (sent by the deal webhook); `ad_id` comes from the utm_content
+    fbclid = models.CharField(max_length=500, blank=True)
+    utm_content = models.CharField(max_length=255, blank=True)
+    ad_id = models.CharField(max_length=32, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

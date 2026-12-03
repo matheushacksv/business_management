@@ -18,6 +18,7 @@ from apps.companies.models import Company
 from apps.companies.services import normalize_cnpj
 from apps.finance.models import Contact, ContactKind, TransactionStatus
 from apps.finance.services import check_customer, parse_amount
+from apps.integrations.meta_ads import extract_ad_id
 from apps.integrations.models import AsaasConfig, EventStatus, PipedriveConfig, WebhookEvent
 from apps.sales.models import CommissionKind, Plan, Product, Sale, Salesperson
 from apps.sales.services import create_commission_service, create_sale_service, generate_receivables_service
@@ -92,6 +93,9 @@ class DealPayload(BaseModel):
     scheduler_name: str = ''
     scheduler_amount: Decimal | None = None
     crm: str = ''
+    # Meta ad click that generated the lead (the CRM stores them per deal)
+    fbclid: str = ''
+    utm_content: str = ''
     # free-text date fields ("sem entrada", a typo): never block the sale; field -> text, for the warnings
     invalid_dates: dict[str, str] = {}
 
@@ -127,6 +131,11 @@ class DealPayload(BaseModel):
             v = v.strip()
         return v if v not in ('', None) else None
 
+    @field_validator('fbclid', 'utm_content', mode='before')
+    @classmethod
+    def attribution(cls, v, info):
+        return ('' if v is None else str(v).strip())[:Sale._meta.get_field(info.field_name).max_length]
+
     @field_validator('person_name', 'person_email', 'person_phone', 'client_document', 'company_document',
                      'client_postal_code', 'client_address_number', 'client_address_complement', 'client_district',
                      'product', 'plan', 'owner_name', 'payment_method', 'notes', 'advisor_name', 'scheduler_name', 'crm',
@@ -151,6 +160,7 @@ def process_event_service(*, event: WebhookEvent) -> WebhookEvent:
         data = DealPayload.model_validate(event.payload)
         existing = Sale.objects.filter(pipedrive_id=data.deal_id).first()
         if existing:
+            _backfill_attribution(existing, data)
             event.status, event.sale, event.message = EventStatus.IGNORED, existing, 'Negócio já importado'
         else:
             event.sale, warnings = _import_deal(data)
@@ -163,6 +173,20 @@ def process_event_service(*, event: WebhookEvent) -> WebhookEvent:
     event.processed_at = timezone.now()
     event.save()
     return event
+
+
+def _backfill_attribution(sale: Sale, data: DealPayload) -> None:
+    """The deal may be resent to bring the ad attribution: fills what the sale lacks, never overwrites."""
+    fields = []
+    if data.fbclid and not sale.fbclid:
+        sale.fbclid = data.fbclid
+        fields.append('fbclid')
+    if data.utm_content and not sale.utm_content:
+        sale.utm_content, sale.ad_id = data.utm_content, sale.ad_id or extract_ad_id(data.utm_content)
+        fields += ['utm_content', 'ad_id']
+    if fields:
+        with pghistory.context(source='pipedrive'):
+            sale.save(update_fields=fields)
 
 
 def _month_after(day: dt.date, keep_day: int) -> dt.date:
@@ -219,7 +243,8 @@ def _import_deal(data: DealPayload) -> tuple[Sale, list[str]]:
             user=user, company_id=company.pk, date=data.signed_date or timezone.localdate(), amount=data.proposal_value,
             contact_id=contact.pk, product_id=product.pk if product else None, plan_id=plan.pk if plan else None,
             payment_method=data.payment_method[:60], installments_count=data.installments, notes=data.notes,
-            pipedrive_id=data.deal_id, **roles,
+            pipedrive_id=data.deal_id, fbclid=data.fbclid, utm_content=data.utm_content,
+            ad_id=extract_ad_id(data.utm_content), **roles,
             commission_values={CommissionKind.ADVISOR: data.advisor_percent, CommissionKind.SCHEDULING: data.scheduler_amount},
         )
         warnings += _crm_commissions(user, sale, data)

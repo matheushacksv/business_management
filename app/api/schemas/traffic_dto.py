@@ -22,6 +22,9 @@ class TrafficTotalsOut(Schema):
     roas: Decimal | None
     cost_per_sale: Decimal | None
     charged: Decimal
+    all_sales_count: int  # every sale of the period, not only the ones from ads
+    all_sales_amount: Decimal
+    all_roas: Decimal | None
 
 
 class TrafficCampaignOut(Schema):
@@ -33,6 +36,8 @@ class TrafficCampaignOut(Schema):
     leads: int
     conversations: int
     cost_per_lead: Decimal | None
+    sales_count: int
+    sales_amount: Decimal
 
 
 class TrafficMonthOut(Schema):

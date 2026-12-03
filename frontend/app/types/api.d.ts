@@ -4972,6 +4972,8 @@ export interface components {
             scheduled_amount: string;
             /** Pending Amount */
             pending_amount: string;
+            /** Is Traffic */
+            is_traffic: boolean;
             /** ID */
             id?: number | null;
             /**
@@ -7562,6 +7564,10 @@ export interface components {
             conversations: number;
             /** Cost Per Lead */
             cost_per_lead: string | null;
+            /** Sales Count */
+            sales_count: number;
+            /** Sales Amount */
+            sales_amount: string;
         };
         /** TrafficMonthOut */
         TrafficMonthOut: {
@@ -7612,6 +7618,12 @@ export interface components {
             cost_per_sale: string | null;
             /** Charged */
             charged: string;
+            /** All Sales Count */
+            all_sales_count: number;
+            /** All Sales Amount */
+            all_sales_amount: string;
+            /** All Roas */
+            all_roas: string | null;
         };
     };
     responses: never;

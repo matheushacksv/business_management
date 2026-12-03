@@ -14,11 +14,12 @@ from apps.companies.services import list_companies_service
 from apps.finance.models import Transaction
 from apps.integrations import meta_ads
 from apps.integrations.models import MetaAdsConfig
-from apps.sales.models import Sale, SaleStatus
+from apps.sales.models import TRAFFIC_SALE, Sale, SaleStatus
 from apps.users.models import User
 
 CACHE_SECONDS = 15 * 60
 METRICS = ('spend', 'impressions', 'clicks', 'leads', 'conversations')
+NO_AD = 'Sem anúncio identificado'
 
 
 def _insights(config: MetaAdsConfig, start: dt.date, end: dt.date, monthly: bool) -> list[dict]:
@@ -60,23 +61,41 @@ def traffic_summary_service(*, user: User, start: dt.date | None, end: dt.date |
     if company_id:
         companies = companies.filter(pk=company_id)
     sales = Sale.objects.filter(company__in=companies, date__range=(start, end)).exclude(status=SaleStatus.CANCELED)
-    by_month = {f'{r["month"]:%Y-%m}': r for r in sales.annotate(month=TruncMonth('date')).values('month')
+    traffic_sales = sales.filter(TRAFFIC_SALE)  # the ones that came from a Meta ad click
+    by_month = {f'{r["month"]:%Y-%m}': r for r in traffic_sales.annotate(month=TruncMonth('date')).values('month')
                 .annotate(count=Count('id'), amount=Sum('amount'))}
     charged = Transaction.objects.filter(company__in=companies, date__range=(start, end)).exclude(meta_charge_id='') \
         .aggregate(total=Sum('amount'))['total'] or Decimal(0)
 
     totals = _sum(rows)
-    sales_total = sales.aggregate(count=Count('id'), amount=Sum('amount'))
-    sales_count, sales_amount = sales_total['count'], sales_total['amount'] or Decimal(0)
+    all_total, traffic_total = (q.aggregate(count=Count('id'), amount=Sum('amount')) for q in (sales, traffic_sales))
+    all_count, all_amount = all_total['count'], all_total['amount'] or Decimal(0)
+    sales_count, sales_amount = traffic_total['count'], traffic_total['amount'] or Decimal(0)
+
+    # traffic sales per campaign through their ad ('' = the ad is not known: only the fbclid, or Meta did not return it)
+    per_ad = list(traffic_sales.values('ad_id').annotate(count=Count('id'), amount=Sum('amount')))
+    ad_campaigns = meta_ads.fetch_ad_campaigns([r['ad_id'] for r in per_ad if r['ad_id']], config)
+    sold = defaultdict(lambda: {'sales_count': 0, 'sales_amount': Decimal(0)})
+    for r in per_ad:
+        campaign = ad_campaigns.get(r['ad_id'], {'id': ''})
+        sold[campaign['id']]['sales_count'] += r['count']
+        sold[campaign['id']]['sales_amount'] += r['amount']
 
     campaigns = {}
     for row in rows:
         campaign = campaigns.setdefault(row['campaign_id'], {'id': row['campaign_id'], 'name': row['campaign_name'], 'rows': []})
         campaign['rows'].append(row)
+    for campaign in ad_campaigns.values():  # a campaign with sales but no spend in the period
+        if campaign['id'] in sold:
+            campaigns.setdefault(campaign['id'], {**campaign, 'rows': []})
     campaign_list = []
     for c in campaigns.values():
         metrics = _sum(c.pop('rows'))
-        campaign_list.append({**c, **metrics, 'cost_per_lead': _ratio(metrics['spend'], metrics['leads'])})
+        campaign_list.append({**c, **metrics, 'cost_per_lead': _ratio(metrics['spend'], metrics['leads']),
+                              **sold.get(c['id'], {'sales_count': 0, 'sales_amount': Decimal(0)})})
+    campaign_list.sort(key=lambda c: c['spend'], reverse=True)
+    if '' in sold:
+        campaign_list.append({'id': '', 'name': NO_AD, **_sum([]), 'cost_per_lead': None, **sold['']})
 
     month_list = []
     for month in _months(start, end):
@@ -93,7 +112,8 @@ def traffic_summary_service(*, user: User, start: dt.date | None, end: dt.date |
             **totals, 'cost_per_lead': _ratio(totals['spend'], totals['leads']),
             'sales_count': sales_count, 'sales_amount': sales_amount, 'roas': _ratio(sales_amount, totals['spend']),
             'cost_per_sale': _ratio(totals['spend'], sales_count), 'charged': charged,
+            'all_sales_count': all_count, 'all_sales_amount': all_amount, 'all_roas': _ratio(all_amount, totals['spend']),
         },
-        'campaigns': sorted(campaign_list, key=lambda c: c['spend'], reverse=True),
+        'campaigns': campaign_list,
         'months': month_list,
     }

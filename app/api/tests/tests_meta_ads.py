@@ -9,11 +9,13 @@ from urllib.parse import parse_qs, urlparse
 
 from django.core.cache import cache
 from django.core.management import call_command
+from django.test import SimpleTestCase
 
 from api.tests.tests_commissions import Base
 from apps.companies.models import Company
 from apps.finance import services as finance
 from apps.finance.models import Account, Contact, Group, Transaction, TransactionStatus, TransactionType
+from apps.integrations.meta_ads import extract_ad_id
 from apps.integrations.models import MetaAdsConfig
 from apps.sales.models import Sale, SaleStatus
 from apps.users.models import Role, User
@@ -51,6 +53,7 @@ class FakeMeta:
 
     def __init__(self):
         self.pages, self.insights, self.monthly, self.error, self.calls = [[]], [], [], None, []
+        self.ads = {}  # ad id -> campaign {id, name}
 
     def __call__(self, req, timeout=None):
         url = req.full_url
@@ -64,8 +67,33 @@ class FakeMeta:
             page = int(query.get('page', ['1'])[0])
             paging = {'paging': {'next': f'{url.split("?")[0]}?page={page + 1}&access_token=token'}} if page < len(self.pages) else {}
             return Response({'data': self.pages[page - 1], **paging})
+        if 'ids' in query:  # like Meta: one unknown id fails the whole call
+            ids = query['ids'][0].split(',')
+            assert len(ids) <= 50
+            if any(i not in self.ads for i in ids):
+                body = json.dumps({'error': {'message': 'Object does not exist', 'code': 100}}).encode()
+                raise urllib.error.HTTPError(url, 400, 'Bad Request', {}, io.BytesIO(body))
+            return Response({i: {'campaign': self.ads[i], 'id': i} for i in ids})
         assert parsed.path.endswith('/insights')
         return Response({'data': self.monthly if 'time_increment' in query else self.insights})
+
+
+AD_1, AD_2, AD_GONE = '120212345678901001', '120212345678901002', '120212345678901999'
+
+
+class ExtractAdIdTests(SimpleTestCase):
+    def test_extract_ad_id(self):
+        for utm, expected in (
+            ('Criativo 03--120212345678901234', '120212345678901234'),  # `{{ad.name}}--{{ad.id}}`
+            ('Criativo 03--120212345678901234  ', '120212345678901234'),
+            ('Criativo%2003--120212345678901234', '120212345678901234'),  # URL-encoded
+            ('Criativo+03--120212345678901234', '120212345678901234'),
+            ('120212345678901234-video', '120212345678901234'),  # typed by hand: lone long number anywhere
+            ('video-120212345678901234', '120212345678901234'),
+            ('Criativo 2026', ''), ('Criativo 03', ''), ('x--12345', ''), ('', ''), (None, ''),
+        ):
+            with self.subTest(utm=utm):
+                self.assertEqual(extract_ad_id(utm), expected)  # type:ignore
 
 
 class MetaAdsBase(Base):
@@ -204,10 +232,16 @@ class TrafficTests(MetaAdsBase):
                              insight('2', 'WhatsApp', '700.00', 20000, 400, conversations=20)]
         Transaction.objects.all().delete()
         Sale.objects.all().delete()
-        Sale.objects.create(company=self.company, date=date(2026, 11, 5), amount=Decimal('3000'))
-        Sale.objects.create(company=self.company, date=date(2026, 11, 20), amount=Decimal('1000'))
-        Sale.objects.create(company=self.company, date=date(2026, 11, 21), amount=Decimal('9999'), status=SaleStatus.CANCELED)
-        Sale.objects.create(company=self.company, date=date(2026, 10, 3), amount=Decimal('500'))
+        self.fake.ads = {AD_1: {'id': '1', 'name': 'Leads'}, AD_2: {'id': '2', 'name': 'WhatsApp'}}
+        for day, amount, extra in (
+            (date(2026, 11, 5), '3000', {'fbclid': 'f1', 'ad_id': AD_1}),
+            (date(2026, 11, 20), '1000', {'fbclid': 'f2'}),  # click without a known ad
+            (date(2026, 11, 21), '9999', {'ad_id': AD_1, 'status': SaleStatus.CANCELED}),
+            (date(2026, 10, 3), '500', {'ad_id': AD_2}),
+            (date(2026, 11, 25), '2000', {}),  # organic
+            (date(2026, 11, 26), '700', {'ad_id': AD_GONE}),  # Meta does not return the ad
+        ):
+            Sale.objects.create(company=self.company, date=day, amount=Decimal(amount), **extra)
         Transaction.objects.create(company=self.company, subgroup=self.expense, date=date(2026, 11, 7), amount=Decimal('1122.00'),
                                    type=TransactionType.OUTFLOW, status=TransactionStatus.REALIZED, meta_charge_id='1-1')
 
@@ -221,14 +255,50 @@ class TrafficTests(MetaAdsBase):
         data = r.json()
         self.assertEqual(data['totals'], {
             'spend': '1000.50', 'impressions': 30000, 'clicks': 600, 'leads': 10, 'conversations': 25, 'cost_per_lead': '100.05',
-            'sales_count': 3, 'sales_amount': '4500.00', 'roas': '4.50', 'cost_per_sale': '333.50', 'charged': '1122.00'})
-        self.assertEqual([c['name'] for c in data['campaigns']], ['WhatsApp', 'Leads'])
+            'sales_count': 4, 'sales_amount': '5200.00', 'roas': '5.20', 'cost_per_sale': '250.12', 'charged': '1122.00',
+            'all_sales_count': 5, 'all_sales_amount': '7200.00', 'all_roas': '7.20'})
+        self.assertEqual([c['name'] for c in data['campaigns']], ['WhatsApp', 'Leads', 'Sem anúncio identificado'])
         self.assertEqual(data['campaigns'][0], {'id': '2', 'name': 'WhatsApp', 'spend': '700.00', 'impressions': 20000,
-                                                'clicks': 400, 'leads': 0, 'conversations': 20, 'cost_per_lead': None})
+                                                'clicks': 400, 'leads': 0, 'conversations': 20, 'cost_per_lead': None,
+                                                'sales_count': 1, 'sales_amount': '500.00'})
+        self.assertEqual((data['campaigns'][1]['sales_count'], data['campaigns'][1]['sales_amount']), (1, '3000.00'))
+        self.assertEqual(data['campaigns'][2], {'id': '', 'name': 'Sem anúncio identificado', 'spend': '0', 'impressions': 0,
+                                                'clicks': 0, 'leads': 0, 'conversations': 0, 'cost_per_lead': None,
+                                                'sales_count': 2, 'sales_amount': '1700.00'})  # the click-only sale + the gone ad
         self.assertEqual(data['months'], [
             {'month': '2026-10', 'spend': '100.00', 'leads': 4, 'conversations': 0, 'sales_count': 1, 'sales_amount': '500.00', 'roas': '5.00'},
-            {'month': '2026-11', 'spend': '900.50', 'leads': 6, 'conversations': 25, 'sales_count': 2, 'sales_amount': '4000.00', 'roas': '4.44'},
+            {'month': '2026-11', 'spend': '900.50', 'leads': 6, 'conversations': 25, 'sales_count': 3, 'sales_amount': '4700.00', 'roas': '5.22'},
         ])
+
+    def test_no_unidentified_row_without_such_sales(self):
+        Sale.objects.filter(ad_id=AD_GONE).delete()
+        Sale.objects.filter(fbclid='f2').delete()
+
+        names = [c['name'] for c in self.summary().json()['campaigns']]
+
+        self.assertEqual(names, ['WhatsApp', 'Leads'])
+
+    def test_campaign_with_sales_but_no_spend_in_the_period_is_listed(self):
+        self.fake.insights = [insight('2', 'WhatsApp', '700.00', 20000, 400, conversations=20)]
+
+        campaigns = self.summary().json()['campaigns']
+
+        self.assertEqual([(c['name'], c['spend'], c['sales_count']) for c in campaigns],
+                         [('WhatsApp', '700.00', 1), ('Leads', '0', 1), ('Sem anúncio identificado', '0', 2)])
+
+    def test_ad_campaigns_are_cached_and_asked_in_one_call(self):
+        self.summary()
+        ad_calls = [u for u in self.fake.calls if 'ids=' in u]
+
+        self.assertIn('fields=campaign%7Bid%2Cname%7D', ad_calls[0])
+        self.assertEqual(urlparse(ad_calls[0]).path, '/v25.0/')
+        self.assertEqual(sorted(parse_qs(urlparse(ad_calls[0]).query)['ids'][0].split(',')), sorted([AD_1, AD_2, AD_GONE]))
+        self.assertEqual(len(ad_calls), 1 + 3)  # one for the batch (fails on the gone ad), then one per ad
+        before = len(self.fake.calls)
+
+        self.summary()
+
+        self.assertEqual(len(self.fake.calls), before)  # the gone ad is remembered too
 
     def test_company_filter_applies_to_sales_and_charges_only(self):
         company = Company.objects.create(name='B', cnpj='11222333000181')
@@ -236,10 +306,12 @@ class TrafficTests(MetaAdsBase):
         totals = self.summary(f'start=2026-10-01&end=2026-11-30&company_id={company.pk}').json()['totals']
 
         self.assertEqual((totals['spend'], totals['sales_count'], totals['charged'], totals['roas']), ('1000.50', 0, '0', '0.00'))
+        self.assertEqual((totals['all_sales_count'], totals['all_roas']), (0, '0.00'))
         self.assertIsNone(totals['cost_per_sale'])
 
     def test_zero_divisions_are_null(self):
         self.fake.insights = self.fake.monthly = []
+        Sale.objects.all().delete()
 
         data = self.summary().json()
 
