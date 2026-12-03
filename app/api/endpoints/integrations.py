@@ -9,12 +9,12 @@ from ninja.pagination import PageNumberPagination, paginate
 from api.schemas.integrations_dto import (
     AsaasConfigIn, AsaasConfigOut, BlingConfigIn, BlingConfigOut, BlingNatureOut, CallOut, ChargesOut, CredentialsOut,
     EventOut, PhoneLineIn, PhoneLineOut, PipedriveConfigIn, PipedriveConfigOut, ReconcileApplyIn, ReconcileApplyOut,
-    MapCustomerIn, ReconcileParams, EventIn, ReconcileRowOut, UrlOut, WebhookResult,
+    MapCustomerIn, ReconcileParams, EventIn, ReconcileRowOut, UrlOut, WebhookResult, ZapSignConfigIn, ZapSignConfigOut,
 )
 from apps.companies.models import Company
 from apps.finance.models import SubGroup
 from apps.integrations import api4com, asaas, asaas_reconcile, bling, services, zapsign
-from apps.integrations.models import AsaasConfig, BlingConfig, Call, PhoneLine, PipedriveConfig, WebhookEvent
+from apps.integrations.models import AsaasConfig, BlingConfig, Call, PhoneLine, PipedriveConfig, WebhookEvent, ZapSignConfig
 from apps.users.permissions import CHANGE, VIEW, check_permission, require_permission
 
 router = Router(tags=['Integrations'])
@@ -115,6 +115,37 @@ def zapsign_webhook(request):
     if not isinstance(payload, dict):
         return 400, {'detail': 'Body must be a JSON object'}
     return zapsign.receive_event_service(payload=payload)
+
+
+def _zapsign_out(request, config: ZapSignConfig) -> dict:
+    return {
+        'has_token': bool(config.api_token), 'sandbox': config.sandbox,
+        'webhook_url': request.build_absolute_uri('/api/webhooks/zapsign') + '?token=' + config.webhook_token,
+    }
+
+
+@router.get('/integrations/zapsign', response=ZapSignConfigOut)
+@require_permission('users', VIEW)
+def get_zapsign_config(request):
+    return _zapsign_out(request, ZapSignConfig.get())
+
+
+@router.put('/integrations/zapsign', response=ZapSignConfigOut)
+@require_permission('users', CHANGE)
+def update_zapsign_config(request, data: ZapSignConfigIn):
+    config = ZapSignConfig.get()
+    api_token = (data.api_token or '').strip()
+    config.sandbox = data.sandbox
+    if api_token:
+        config.api_token = api_token
+        try:
+            zapsign.request('GET', '/docs/', config=config)
+        except ValidationError as e:
+            if e.code in (401, 403):
+                raise ValidationError('Token do ZapSign inválido') from e
+            raise
+    config.save()
+    return _zapsign_out(request, config)
 
 
 def _asaas_out(company: Company) -> dict:

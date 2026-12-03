@@ -50,6 +50,17 @@ class AsaasConfigIn(Schema):
     description_template: str
 
 
+class ZapSignConfigOut(Schema):
+    has_token: bool
+    sandbox: bool
+    webhook_url: str
+
+
+class ZapSignConfigIn(Schema):
+    api_token: str | None = None  # write-only; empty keeps the current one
+    sandbox: bool
+
+
 class ChargesOut(Schema):
     created: int
 

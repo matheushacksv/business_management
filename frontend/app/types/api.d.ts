@@ -2409,6 +2409,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/integrations/zapsign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Zapsign Config */
+        get: operations["api_endpoints_integrations_get_zapsign_config"];
+        /** Update Zapsign Config */
+        put: operations["api_endpoints_integrations_update_zapsign_config"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/integrations/asaas": {
         parameters: {
             query?: never;
@@ -6478,6 +6496,22 @@ export interface components {
             payload: {
                 [key: string]: unknown;
             };
+        };
+        /** ZapSignConfigOut */
+        ZapSignConfigOut: {
+            /** Has Token */
+            has_token: boolean;
+            /** Sandbox */
+            sandbox: boolean;
+            /** Webhook Url */
+            webhook_url: string;
+        };
+        /** ZapSignConfigIn */
+        ZapSignConfigIn: {
+            /** Api Token */
+            api_token?: string | null;
+            /** Sandbox */
+            sandbox: boolean;
         };
         /** AsaasConfigOut */
         AsaasConfigOut: {
@@ -11827,6 +11861,50 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    api_endpoints_integrations_get_zapsign_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZapSignConfigOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_integrations_update_zapsign_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZapSignConfigIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZapSignConfigOut"];
                 };
             };
         };

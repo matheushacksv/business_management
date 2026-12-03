@@ -8,29 +8,30 @@ import json
 import urllib.error
 import urllib.request
 
-from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 import pghistory
 
+from apps.integrations.models import ZapSignConfig
 from apps.sales.models import SignatureStatus, StatementSignature
 
 BASE_URL = {True: 'https://sandbox.api.zapsign.com.br/api/v1', False: 'https://api.zapsign.com.br/api/v1'}
 
 
-def check_configured() -> None:
-    if not settings.ZAPSIGN_TOKEN:
+def check_configured(config: ZapSignConfig | None = None) -> None:
+    if not (config or ZapSignConfig.get()).api_token:
         raise ValidationError('ZapSign não configurado')
 
 
 # HTTP
 
-def request(method: str, path: str, body: dict | None = None) -> dict:
-    check_configured()
-    req = urllib.request.Request(BASE_URL[settings.ZAPSIGN_SANDBOX] + path, method=method,
+def request(method: str, path: str, body: dict | None = None, config: ZapSignConfig | None = None) -> dict:
+    config = config or ZapSignConfig.get()
+    check_configured(config)
+    req = urllib.request.Request(BASE_URL[config.sandbox] + path, method=method,
                                  data=json.dumps(body).encode() if body is not None else None, headers={
-        'Authorization': f'Bearer {settings.ZAPSIGN_TOKEN}', 'Content-Type': 'application/json',
+        'Authorization': f'Bearer {config.api_token}', 'Content-Type': 'application/json',
         'User-Agent': 'gestao-empresarial',
     })
     try:
@@ -50,7 +51,7 @@ def request(method: str, path: str, body: dict | None = None) -> dict:
 # Webhook
 
 def authenticate(secret: str | None) -> bool:
-    expected = settings.ZAPSIGN_WEBHOOK_SECRET
+    expected = ZapSignConfig.get().webhook_token
     return bool(expected) and bool(secret) and hmac.compare_digest(secret.encode(), expected.encode())
 
 
