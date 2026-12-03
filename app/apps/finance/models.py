@@ -189,6 +189,7 @@ class Transaction(models.Model):
     asaas_id = models.CharField(max_length=40, blank=True, db_index=True)  # charge (pay_...)
     asaas_url = models.URLField(max_length=300, blank=True)  # charge page for the customer (boleto / Pix)
     flex_due = models.DateField(null=True, blank=True)  # Asaas deadline temporarily moved by collection
+    meta_charge_id = models.CharField(max_length=80, blank=True, db_index=True)  # Meta Ads card charge (transaction_id)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -200,6 +201,8 @@ class Transaction(models.Model):
         constraints = [
             models.CheckConstraint(condition=models.Q(amount__gt=Decimal('0')), name='transaction_amount_positive'),
             models.UniqueConstraint(fields=['series', 'series_index'], name='unique_series_index'),
+            models.UniqueConstraint(fields=['meta_charge_id'], condition=~models.Q(meta_charge_id=''),
+                                    name='unique_meta_charge_id'),
         ]
 
     @property
