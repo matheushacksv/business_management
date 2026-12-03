@@ -50,6 +50,13 @@ export function today(): string {
   return iso(new Date())
 }
 
+// Payments of a month's statement are dated on the last day of the month before ("2026-12" → "2026-11-30"),
+// so the DRE (by date) shows them in the month they refer to
+export function previousMonthEnd(month: string): string {
+  const [y, m] = month.split('-').map(Number) as [number, number]
+  return iso(new Date(y, m - 1, 0))
+}
+
 export function addDays(date: string, days: number): string {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number]
   return iso(new Date(y, m - 1, d + days))

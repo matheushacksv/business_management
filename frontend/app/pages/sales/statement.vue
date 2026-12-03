@@ -122,7 +122,7 @@ const pay = reactive({
   adjustment_subgroup_id: undefined as number | undefined,
 })
 function openPay() {
-  pay.date = today()
+  pay.date = previousMonthEnd(filters.month)
   pay.company_id ??= lookups.cache.value.companies?.[0]?.id ?? undefined
   pay.salary_subgroup_id ??= findSubgroup(/sal[aá]rio|fixo|folha|pr[oó]-?labore/i)
   pay.commission_subgroup_id ??= findSubgroup(/comiss/i)
