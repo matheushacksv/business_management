@@ -23,6 +23,7 @@ from api.endpoints.reports import router as report_router
 from api.endpoints.sales import router as sales_router
 from api.endpoints.subgroups import router as subgroup_router
 from api.endpoints.tasks import router as task_router
+from api.endpoints.traffic import router as traffic_router
 from api.endpoints.transactions import router as transaction_router
 from api.endpoints.user import router as user_router
 from api.exceptions_handlers import register_exception_handlers
@@ -64,3 +65,4 @@ api.add_router('/', assistant_actions_router)
 api.add_router('/', task_router)
 api.add_router('/', asset_router)
 api.add_router('/', proposals_router)
+api.add_router('/', traffic_router)

@@ -53,7 +53,7 @@ const BODY_TEMPLATE = JSON.stringify({
   plan: '', notes: '', signed_date: '', down_payment: '', down_payment_date: '', first_installment_date: '',
 }, null, 2)
 
-const TABS = [{ label: 'Pipedrive', value: 'pipedrive' }, { label: 'Asaas', value: 'asaas' }, { label: 'Bling', value: 'bling' }, { label: 'API4COM', value: 'api4com' }, { label: 'ZapSign', value: 'zapsign' }]
+const TABS = [{ label: 'Pipedrive', value: 'pipedrive' }, { label: 'Asaas', value: 'asaas' }, { label: 'Bling', value: 'bling' }, { label: 'API4COM', value: 'api4com' }, { label: 'ZapSign', value: 'zapsign' }, { label: 'Meta Ads', value: 'meta-ads' }]
 const route = useRoute()
 const tab = ref(String(route.query.tab ?? 'pipedrive'))  // ?tab=bling: back from the Bling authorization
 
@@ -167,7 +167,8 @@ const columns: TableColumn<Event>[] = [
     <IntegrationsAsaas v-else-if="tab === 'asaas'" />
     <IntegrationsBling v-else-if="tab === 'bling'" />
     <IntegrationsApi4com v-else-if="tab === 'api4com'" />
-    <IntegrationsZapSign v-else />
+    <IntegrationsZapSign v-else-if="tab === 'zapsign'" />
+    <IntegrationsMetaAds v-else />
 
     <template #toolbar>
       <USelect v-model="status" :items="Object.entries(LABEL).map(([value, l]) => ({ label: l.label, value }))"

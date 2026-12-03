@@ -9,12 +9,13 @@ from ninja.pagination import PageNumberPagination, paginate
 from api.schemas.integrations_dto import (
     AsaasConfigIn, AsaasConfigOut, BlingConfigIn, BlingConfigOut, BlingNatureOut, CallOut, ChargesOut, CredentialsOut,
     EventOut, PhoneLineIn, PhoneLineOut, PipedriveConfigIn, PipedriveConfigOut, ReconcileApplyIn, ReconcileApplyOut,
-    MapCustomerIn, ReconcileParams, EventIn, ReconcileRowOut, UrlOut, WebhookResult, ZapSignConfigIn, ZapSignConfigOut,
+    MapCustomerIn, MetaAdsConfigIn, MetaAdsConfigOut, ReconcileParams, EventIn, ReconcileRowOut, UrlOut, WebhookResult, ZapSignConfigIn, ZapSignConfigOut,
 )
 from apps.companies.models import Company
 from apps.finance.models import SubGroup
-from apps.integrations import api4com, asaas, asaas_reconcile, bling, services, zapsign
-from apps.integrations.models import AsaasConfig, BlingConfig, Call, PhoneLine, PipedriveConfig, WebhookEvent, ZapSignConfig
+from apps.finance.services import _check_refs
+from apps.integrations import api4com, asaas, asaas_reconcile, bling, meta_ads, services, zapsign
+from apps.integrations.models import AsaasConfig, BlingConfig, Call, MetaAdsConfig, PhoneLine, PipedriveConfig, WebhookEvent, ZapSignConfig
 from apps.users.permissions import CHANGE, VIEW, check_permission, require_permission
 
 router = Router(tags=['Integrations'])
@@ -150,6 +151,49 @@ def update_zapsign_config(request, data: ZapSignConfigIn):
             raise
     config.save()
     return _zapsign_out(request, config)
+
+
+def _meta_ads_out(config: MetaAdsConfig) -> dict:
+    return {
+        'has_token': bool(config.access_token), 'ad_account_id': config.ad_account_id,
+        **{f'{f}_id': getattr(config, f'{f}_id') for f in ('company', 'account', 'subgroup', 'contact')},
+        **{f'{f}_name': getattr(getattr(config, f), 'name', None) for f in ('company', 'account', 'subgroup', 'contact')},
+        'tax_rate': config.tax_rate, 'start_date': config.start_date,
+        'last_sync_at': config.last_sync_at, 'last_error': config.last_error,
+    }
+
+
+@router.get('/integrations/meta-ads', response=MetaAdsConfigOut)
+@require_permission('users', VIEW)
+def get_meta_ads_config(request):
+    return _meta_ads_out(MetaAdsConfig.get())
+
+
+@router.put('/integrations/meta-ads', response=MetaAdsConfigOut)
+@require_permission('users', CHANGE)
+def update_meta_ads_config(request, data: MetaAdsConfigIn):
+    config = MetaAdsConfig.get()
+    if not 0 <= data.tax_rate < 100:
+        raise ValidationError('Imposto inválido')
+    if data.company_id and not Company.objects.filter(pk=data.company_id).exists():
+        raise ValidationError('Company does not exist')
+    _check_refs(company_id=data.company_id, subgroup_id=data.subgroup_id, account_id=data.account_id,
+                contact_id=data.contact_id)
+    access_token = (data.access_token or '').strip()
+    if access_token:
+        config.access_token = access_token
+    config.ad_account_id = data.ad_account_id.strip()
+    config.company_id, config.account_id = data.company_id, data.account_id
+    config.subgroup_id, config.contact_id = data.subgroup_id, data.contact_id
+    config.tax_rate, config.start_date = data.tax_rate, data.start_date
+    config.save()
+    return _meta_ads_out(config)
+
+
+@router.post('/integrations/meta-ads/sync', response=ChargesOut)
+@require_permission('users', CHANGE)
+def sync_meta_ads(request):
+    return meta_ads.sync_meta_charges_service()
 
 
 def _asaas_out(company: Company) -> dict:

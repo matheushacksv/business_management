@@ -203,3 +203,31 @@ class ReconcileApplyIn(Schema):
 
 class ReconcileApplyOut(Schema):
     settled: int
+
+
+class MetaAdsConfigOut(Schema):
+    has_token: bool
+    ad_account_id: str
+    company_id: int | None
+    company_name: str | None
+    account_id: int | None
+    account_name: str | None
+    subgroup_id: int | None
+    subgroup_name: str | None
+    contact_id: int | None
+    contact_name: str | None
+    tax_rate: Decimal
+    start_date: dt.date | None
+    last_sync_at: dt.datetime | None
+    last_error: str
+
+
+class MetaAdsConfigIn(Schema):
+    access_token: str | None = None  # write-only; empty keeps the current one
+    ad_account_id: str = ''
+    company_id: int | None = None
+    account_id: int | None = None
+    subgroup_id: int | None = None
+    contact_id: int | None = None
+    tax_rate: Decimal
+    start_date: dt.date | None = None

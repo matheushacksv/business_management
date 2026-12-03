@@ -42,6 +42,7 @@ const items = computed<NavigationMenuItem[][]>(() => {
     can('sales') && { label: 'Catálogo', icon: 'i-lucide-package', to: '/sales/products', active: ['/sales/products', '/sales/plans'].includes(route.path) },
     can('sales') && { label: 'Equipe', icon: 'i-lucide-users-round', to: '/sales/salespeople', active: ['/sales/salespeople', '/sales/commissions'].includes(route.path) },
     can('proposals') && { label: 'Propostas', icon: 'i-lucide-presentation', to: '/proposals' },
+    can('traffic') && { label: 'Tráfego', icon: 'i-lucide-megaphone', to: '/traffic' },
   ])
 
   const dunning = section('Cobrança', [

@@ -2444,6 +2444,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/integrations/meta-ads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Meta Ads Config */
+        get: operations["api_endpoints_integrations_get_meta_ads_config"];
+        /** Update Meta Ads Config */
+        put: operations["api_endpoints_integrations_update_meta_ads_config"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/meta-ads/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sync Meta Ads */
+        post: operations["api_endpoints_integrations_sync_meta_ads"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/integrations/asaas": {
         parameters: {
             query?: never;
@@ -3123,6 +3158,23 @@ export interface paths {
         put?: never;
         /** Duplicate Presentation Endpoint */
         post: operations["api_endpoints_proposals_duplicate_presentation_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/traffic/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Traffic Summary Endpoint */
+        get: operations["api_endpoints_traffic_traffic_summary_endpoint"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6742,6 +6794,64 @@ export interface components {
             /** Email Code */
             email_code: boolean;
         };
+        /** MetaAdsConfigOut */
+        MetaAdsConfigOut: {
+            /** Has Token */
+            has_token: boolean;
+            /** Ad Account Id */
+            ad_account_id: string;
+            /** Company Id */
+            company_id: number | null;
+            /** Company Name */
+            company_name: string | null;
+            /** Account Id */
+            account_id: number | null;
+            /** Account Name */
+            account_name: string | null;
+            /** Subgroup Id */
+            subgroup_id: number | null;
+            /** Subgroup Name */
+            subgroup_name: string | null;
+            /** Contact Id */
+            contact_id: number | null;
+            /** Contact Name */
+            contact_name: string | null;
+            /** Tax Rate */
+            tax_rate: string;
+            /** Start Date */
+            start_date: string | null;
+            /** Last Sync At */
+            last_sync_at: string | null;
+            /** Last Error */
+            last_error: string;
+        };
+        /** MetaAdsConfigIn */
+        MetaAdsConfigIn: {
+            /** Access Token */
+            access_token?: string | null;
+            /**
+             * Ad Account Id
+             * @default
+             */
+            ad_account_id: string;
+            /** Company Id */
+            company_id?: number | null;
+            /** Account Id */
+            account_id?: number | null;
+            /** Subgroup Id */
+            subgroup_id?: number | null;
+            /** Contact Id */
+            contact_id?: number | null;
+            /** Tax Rate */
+            tax_rate: number | string;
+            /** Start Date */
+            start_date?: string | null;
+        };
+        /** ChargesOut */
+        ChargesOut: {
+            /** Created */
+            created: number;
+        };
         /** AsaasConfigOut */
         AsaasConfigOut: {
             /** Company Id */
@@ -6874,11 +6984,6 @@ export interface components {
             asaas_customer_id: string;
             /** Contact Id */
             contact_id: number;
-        };
-        /** ChargesOut */
-        ChargesOut: {
-            /** Created */
-            created: number;
         };
         /** PhoneLineOut */
         PhoneLineOut: {
@@ -7429,6 +7534,84 @@ export interface components {
             state?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /** TrafficParams */
+        TrafficParams: {
+            /** Start */
+            start?: string | null;
+            /** End */
+            end?: string | null;
+            /** Company Id */
+            company_id?: number | null;
+        };
+        /** TrafficCampaignOut */
+        TrafficCampaignOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Spend */
+            spend: string;
+            /** Impressions */
+            impressions: number;
+            /** Clicks */
+            clicks: number;
+            /** Leads */
+            leads: number;
+            /** Conversations */
+            conversations: number;
+            /** Cost Per Lead */
+            cost_per_lead: string | null;
+        };
+        /** TrafficMonthOut */
+        TrafficMonthOut: {
+            /** Month */
+            month: string;
+            /** Spend */
+            spend: string;
+            /** Leads */
+            leads: number;
+            /** Conversations */
+            conversations: number;
+            /** Sales Count */
+            sales_count: number;
+            /** Sales Amount */
+            sales_amount: string;
+            /** Roas */
+            roas: string | null;
+        };
+        /** TrafficSummaryOut */
+        TrafficSummaryOut: {
+            totals: components["schemas"]["TrafficTotalsOut"];
+            /** Campaigns */
+            campaigns: components["schemas"]["TrafficCampaignOut"][];
+            /** Months */
+            months: components["schemas"]["TrafficMonthOut"][];
+        };
+        /** TrafficTotalsOut */
+        TrafficTotalsOut: {
+            /** Spend */
+            spend: string;
+            /** Impressions */
+            impressions: number;
+            /** Clicks */
+            clicks: number;
+            /** Leads */
+            leads: number;
+            /** Conversations */
+            conversations: number;
+            /** Cost Per Lead */
+            cost_per_lead: string | null;
+            /** Sales Count */
+            sales_count: number;
+            /** Sales Amount */
+            sales_amount: string;
+            /** Roas */
+            roas: string | null;
+            /** Cost Per Sale */
+            cost_per_sale: string | null;
+            /** Charged */
+            charged: string;
         };
     };
     responses: never;
@@ -12360,6 +12543,70 @@ export interface operations {
             };
         };
     };
+    api_endpoints_integrations_get_meta_ads_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetaAdsConfigOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_integrations_update_meta_ads_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetaAdsConfigIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetaAdsConfigOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_integrations_sync_meta_ads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChargesOut"];
+                };
+            };
+        };
+    };
     api_endpoints_integrations_list_asaas_configs: {
         parameters: {
             query?: never;
@@ -13578,6 +13825,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PresentationListOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_traffic_traffic_summary_endpoint: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+                company_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrafficSummaryOut"];
                 };
             };
         };

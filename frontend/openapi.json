@@ -11394,6 +11394,95 @@
     ]
    }
   },
+  "/api/integrations/meta-ads": {
+   "get": {
+    "operationId": "api_endpoints_integrations_get_meta_ads_config",
+    "summary": "Get Meta Ads Config",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MetaAdsConfigOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Integrations"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "put": {
+    "operationId": "api_endpoints_integrations_update_meta_ads_config",
+    "summary": "Update Meta Ads Config",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MetaAdsConfigOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Integrations"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MetaAdsConfigIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/integrations/meta-ads/sync": {
+   "post": {
+    "operationId": "api_endpoints_integrations_sync_meta_ads",
+    "summary": "Sync Meta Ads",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChargesOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Integrations"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/integrations/asaas": {
    "get": {
     "operationId": "api_endpoints_integrations_list_asaas_configs",
@@ -13558,6 +13647,84 @@
     },
     "tags": [
      "Proposals"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/traffic/summary": {
+   "get": {
+    "operationId": "api_endpoints_traffic_traffic_summary_endpoint",
+    "summary": "Traffic Summary Endpoint",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "start",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "end",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "company_id",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Company Id"
+      },
+      "required": false
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrafficSummaryOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Traffic"
     ],
     "security": [
      {
@@ -24831,6 +24998,261 @@
     "title": "ZapSignConfigIn",
     "type": "object"
    },
+   "MetaAdsConfigOut": {
+    "properties": {
+     "has_token": {
+      "title": "Has Token",
+      "type": "boolean"
+     },
+     "ad_account_id": {
+      "title": "Ad Account Id",
+      "type": "string"
+     },
+     "company_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     },
+     "company_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Name"
+     },
+     "account_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account Id"
+     },
+     "account_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account Name"
+     },
+     "subgroup_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Subgroup Id"
+     },
+     "subgroup_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Subgroup Name"
+     },
+     "contact_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Id"
+     },
+     "contact_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Name"
+     },
+     "tax_rate": {
+      "title": "Tax Rate",
+      "type": "string"
+     },
+     "start_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start Date"
+     },
+     "last_sync_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Sync At"
+     },
+     "last_error": {
+      "title": "Last Error",
+      "type": "string"
+     }
+    },
+    "required": [
+     "has_token",
+     "ad_account_id",
+     "company_id",
+     "company_name",
+     "account_id",
+     "account_name",
+     "subgroup_id",
+     "subgroup_name",
+     "contact_id",
+     "contact_name",
+     "tax_rate",
+     "start_date",
+     "last_sync_at",
+     "last_error"
+    ],
+    "title": "MetaAdsConfigOut",
+    "type": "object"
+   },
+   "MetaAdsConfigIn": {
+    "properties": {
+     "access_token": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Access Token"
+     },
+     "ad_account_id": {
+      "default": "",
+      "title": "Ad Account Id",
+      "type": "string"
+     },
+     "company_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     },
+     "account_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account Id"
+     },
+     "subgroup_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Subgroup Id"
+     },
+     "contact_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Id"
+     },
+     "tax_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Tax Rate"
+     },
+     "start_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start Date"
+     }
+    },
+    "required": [
+     "tax_rate"
+    ],
+    "title": "MetaAdsConfigIn",
+    "type": "object"
+   },
+   "ChargesOut": {
+    "properties": {
+     "created": {
+      "title": "Created",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "created"
+    ],
+    "title": "ChargesOut",
+    "type": "object"
+   },
    "AsaasConfigOut": {
     "properties": {
      "company_id": {
@@ -25214,19 +25636,6 @@
      "contact_id"
     ],
     "title": "MapCustomerIn",
-    "type": "object"
-   },
-   "ChargesOut": {
-    "properties": {
-     "created": {
-      "title": "Created",
-      "type": "integer"
-     }
-    },
-    "required": [
-     "created"
-    ],
-    "title": "ChargesOut",
     "type": "object"
    },
    "PhoneLineOut": {
@@ -26789,6 +27198,264 @@
      }
     },
     "title": "PresentationIn",
+    "type": "object"
+   },
+   "TrafficParams": {
+    "properties": {
+     "start": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start"
+     },
+     "end": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "End"
+     },
+     "company_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     }
+    },
+    "title": "TrafficParams",
+    "type": "object"
+   },
+   "TrafficCampaignOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "spend": {
+      "title": "Spend",
+      "type": "string"
+     },
+     "impressions": {
+      "title": "Impressions",
+      "type": "integer"
+     },
+     "clicks": {
+      "title": "Clicks",
+      "type": "integer"
+     },
+     "leads": {
+      "title": "Leads",
+      "type": "integer"
+     },
+     "conversations": {
+      "title": "Conversations",
+      "type": "integer"
+     },
+     "cost_per_lead": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cost Per Lead"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "spend",
+     "impressions",
+     "clicks",
+     "leads",
+     "conversations",
+     "cost_per_lead"
+    ],
+    "title": "TrafficCampaignOut",
+    "type": "object"
+   },
+   "TrafficMonthOut": {
+    "properties": {
+     "month": {
+      "title": "Month",
+      "type": "string"
+     },
+     "spend": {
+      "title": "Spend",
+      "type": "string"
+     },
+     "leads": {
+      "title": "Leads",
+      "type": "integer"
+     },
+     "conversations": {
+      "title": "Conversations",
+      "type": "integer"
+     },
+     "sales_count": {
+      "title": "Sales Count",
+      "type": "integer"
+     },
+     "sales_amount": {
+      "title": "Sales Amount",
+      "type": "string"
+     },
+     "roas": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Roas"
+     }
+    },
+    "required": [
+     "month",
+     "spend",
+     "leads",
+     "conversations",
+     "sales_count",
+     "sales_amount",
+     "roas"
+    ],
+    "title": "TrafficMonthOut",
+    "type": "object"
+   },
+   "TrafficSummaryOut": {
+    "properties": {
+     "totals": {
+      "$ref": "#/components/schemas/TrafficTotalsOut"
+     },
+     "campaigns": {
+      "items": {
+       "$ref": "#/components/schemas/TrafficCampaignOut"
+      },
+      "title": "Campaigns",
+      "type": "array"
+     },
+     "months": {
+      "items": {
+       "$ref": "#/components/schemas/TrafficMonthOut"
+      },
+      "title": "Months",
+      "type": "array"
+     }
+    },
+    "required": [
+     "totals",
+     "campaigns",
+     "months"
+    ],
+    "title": "TrafficSummaryOut",
+    "type": "object"
+   },
+   "TrafficTotalsOut": {
+    "properties": {
+     "spend": {
+      "title": "Spend",
+      "type": "string"
+     },
+     "impressions": {
+      "title": "Impressions",
+      "type": "integer"
+     },
+     "clicks": {
+      "title": "Clicks",
+      "type": "integer"
+     },
+     "leads": {
+      "title": "Leads",
+      "type": "integer"
+     },
+     "conversations": {
+      "title": "Conversations",
+      "type": "integer"
+     },
+     "cost_per_lead": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cost Per Lead"
+     },
+     "sales_count": {
+      "title": "Sales Count",
+      "type": "integer"
+     },
+     "sales_amount": {
+      "title": "Sales Amount",
+      "type": "string"
+     },
+     "roas": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Roas"
+     },
+     "cost_per_sale": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cost Per Sale"
+     },
+     "charged": {
+      "title": "Charged",
+      "type": "string"
+     }
+    },
+    "required": [
+     "spend",
+     "impressions",
+     "clicks",
+     "leads",
+     "conversations",
+     "cost_per_lead",
+     "sales_count",
+     "sales_amount",
+     "roas",
+     "cost_per_sale",
+     "charged"
+    ],
+    "title": "TrafficTotalsOut",
     "type": "object"
    }
   },

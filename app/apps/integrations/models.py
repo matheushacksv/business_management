@@ -1,6 +1,7 @@
 """Inbound integrations. Pipedrive: an automation posts the signed deal (person + deal fields) as JSON."""
 
 import secrets
+from decimal import Decimal
 
 from django.db import models
 
@@ -82,6 +83,26 @@ class ZapSignConfig(models.Model):
 
     @classmethod
     def get(cls) -> 'ZapSignConfig':
+        return cls.objects.get_or_create(pk=1)[0]
+
+
+class MetaAdsConfig(models.Model):
+    """Single row: Meta (Facebook) Ads. Every charge on the ad account's card becomes a realized outflow."""
+
+    # ponytail: plain text in the DB like the Asaas key, never returned by the API
+    access_token = models.CharField(max_length=400, blank=True)
+    ad_account_id = models.CharField(max_length=40, blank=True)  # act_<digits>
+    company = models.ForeignKey('companies.Company', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    account = models.ForeignKey('finance.Account', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    subgroup = models.ForeignKey('finance.SubGroup', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    contact = models.ForeignKey('finance.Contact', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal('12.15'))  # % of the card total (grossed-up)
+    start_date = models.DateField(null=True, blank=True)  # charges before it are never imported
+    last_sync_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.TextField(blank=True)
+
+    @classmethod
+    def get(cls) -> 'MetaAdsConfig':
         return cls.objects.get_or_create(pk=1)[0]
 
 
