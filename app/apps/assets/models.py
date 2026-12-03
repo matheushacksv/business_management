@@ -16,9 +16,7 @@ class Asset(models.Model):
     model = models.CharField(max_length=200, blank=True)
     purchase_date = models.DateField(null=True, blank=True)
     value = models.DecimalField(max_digits=14, decimal_places=2, default=0)
-    responsible = models.ForeignKey(
-        'sales.Salesperson', on_delete=models.SET_NULL, null=True, blank=True, related_name='assets',
-    )
+    responsibles = models.ManyToManyField('sales.Salesperson', blank=True, related_name='assets')
     location = models.CharField(max_length=80, blank=True)
     status = models.CharField(max_length=10, choices=AssetStatus.choices, default=AssetStatus.ACTIVE)
     notes = models.TextField(blank=True)

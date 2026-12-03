@@ -13023,6 +13023,95 @@
     ]
    }
   },
+  "/api/assets/summary": {
+   "get": {
+    "operationId": "api_endpoints_assets_asset_summary_endpoint",
+    "summary": "Asset Summary Endpoint",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "category",
+      "schema": {
+       "default": "",
+       "title": "Category",
+       "type": "string"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "responsible_id",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Responsible Id"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "location",
+      "schema": {
+       "default": "",
+       "title": "Location",
+       "type": "string"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "status",
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/AssetStatus"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "required": false
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AssetSummaryOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Assets"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/assets/facets": {
    "get": {
     "operationId": "api_endpoints_assets_asset_facets_endpoint",
@@ -25951,27 +26040,12 @@
    },
    "AssetOut": {
     "properties": {
-     "responsible_id": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Responsible Id"
-     },
-     "responsible_name": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Responsible Name"
+     "responsibles": {
+      "items": {
+       "$ref": "#/components/schemas/AssetResponsibleOut"
+      },
+      "title": "Responsibles",
+      "type": "array"
      },
      "id": {
       "anyOf": [
@@ -26076,13 +26150,31 @@
      }
     },
     "required": [
-     "responsible_id",
+     "responsibles",
      "code",
      "name",
      "created_at",
      "updated_at"
     ],
     "title": "AssetOut",
+    "type": "object"
+   },
+   "AssetResponsibleOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "AssetResponsibleOut",
     "type": "object"
    },
    "PagedAssetOut": {
@@ -26151,16 +26243,13 @@
       "default": "0",
       "title": "Value"
      },
-     "responsible_id": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Responsible Id"
+     "responsible_ids": {
+      "default": [],
+      "items": {
+       "type": "integer"
+      },
+      "title": "Responsible Ids",
+      "type": "array"
      },
      "location": {
       "default": "",
@@ -26186,6 +26275,24 @@
      "name"
     ],
     "title": "AssetIn",
+    "type": "object"
+   },
+   "AssetSummaryOut": {
+    "properties": {
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "string"
+     }
+    },
+    "required": [
+     "count",
+     "total"
+    ],
+    "title": "AssetSummaryOut",
     "type": "object"
    },
    "AssetFacetsOut": {

@@ -2,7 +2,7 @@ from ninja import File, Query, Router
 from ninja.files import UploadedFile
 from ninja.pagination import PageNumberPagination, paginate
 
-from api.schemas.assets_dto import AssetFacetsOut, AssetFilters, AssetImportOut, AssetIn, AssetOut
+from api.schemas.assets_dto import AssetFacetsOut, AssetFilters, AssetImportOut, AssetIn, AssetOut, AssetSummaryOut
 from apps.assets import services
 from apps.users.permissions import CHANGE, CREATE, DELETE, VIEW, require_permission
 
@@ -10,10 +10,16 @@ router = Router(tags=['Assets'])
 
 
 @router.get('/assets', response=list[AssetOut])
-@paginate(PageNumberPagination, page_size=50)
+@paginate(PageNumberPagination, page_size=100)
 @require_permission('assets', VIEW)
 def list_assets_endpoint(request, filters: Query[AssetFilters]):
     return services.list_assets_service(**filters.dict())
+
+
+@router.get('/assets/summary', response=AssetSummaryOut)
+@require_permission('assets', VIEW)
+def asset_summary_endpoint(request, filters: Query[AssetFilters]):
+    return services.asset_summary_service(**filters.dict())
 
 
 @router.post('/assets', response={201: AssetOut})

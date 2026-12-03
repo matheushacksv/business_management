@@ -1,7 +1,7 @@
 import pghistory
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Prefetch, Q, Sum
 
 from apps.assets.importer import parse_asset_file
 from apps.assets.models import Asset
@@ -17,9 +17,16 @@ def _clean(fields: dict) -> dict:
             fields[field] = fields[field].strip()
     if 'name' in fields and not fields['name']:
         raise ValidationError('Informe o Item')
-    if fields.get('responsible_id') is not None:
-        fields['responsible_id'] = Salesperson.objects.get(pk=fields['responsible_id']).pk
     return fields
+
+
+def _responsibles(ids: list[int] | None) -> list[Salesperson] | None:
+    if ids is None:
+        return None
+    people = list(Salesperson.objects.filter(pk__in=set(ids)))
+    if len(people) != len(set(ids)):
+        raise ValidationError('Responsável não encontrado')
+    return people
 
 
 def next_asset_code() -> str:
@@ -28,9 +35,13 @@ def next_asset_code() -> str:
     return f'PAT {number:04d}'
 
 
-def list_assets_service(*, q: str = '', category: str = '', responsible_id: int | None = None,
-                        location: str = '', status: str | None = None):
-    assets = Asset.objects.select_related('responsible')
+def _with_responsibles():
+    return Prefetch('responsibles', queryset=Salesperson.objects.order_by('name'))
+
+
+def _filter_assets(*, q: str = '', category: str = '', responsible_id: int | None = None,
+                   location: str = '', status: str | None = None):
+    assets = Asset.objects.all()
     if q.strip():
         term = q.strip()
         assets = assets.filter(
@@ -39,7 +50,7 @@ def list_assets_service(*, q: str = '', category: str = '', responsible_id: int 
     if category:
         assets = assets.filter(category=category)
     if responsible_id is not None:
-        assets = assets.filter(responsible_id=responsible_id)
+        assets = assets.filter(responsibles=responsible_id)
     if location:
         assets = assets.filter(location=location)
     if status:
@@ -47,16 +58,28 @@ def list_assets_service(*, q: str = '', category: str = '', responsible_id: int 
     return assets
 
 
+def list_assets_service(**filters):
+    return _filter_assets(**filters).prefetch_related(_with_responsibles())
+
+
+def asset_summary_service(**filters) -> dict:
+    assets = _filter_assets(**filters)
+    return {'count': assets.count(), 'total': assets.aggregate(total=Sum('value'))['total'] or 0}
+
+
 def get_asset_service(*, asset_id: int) -> Asset:
-    return Asset.objects.select_related('responsible').get(pk=asset_id)
+    return Asset.objects.prefetch_related(_with_responsibles()).get(pk=asset_id)
 
 
 def create_asset_service(*, user: User, **fields) -> Asset:
+    people = _responsibles(fields.pop('responsible_ids', None))
     fields = _clean(fields)
     for attempt in range(2):
         try:
             with transaction.atomic(), pghistory.context(user=user.pk):
                 asset = Asset.objects.create(code=next_asset_code(), **fields)
+                if people:
+                    asset.responsibles.set(people)
             return get_asset_service(asset_id=asset.pk)
         except IntegrityError as exc:
             if attempt:
@@ -66,10 +89,13 @@ def create_asset_service(*, user: User, **fields) -> Asset:
 
 def update_asset_service(*, user: User, asset_id: int, **fields) -> Asset:
     asset = Asset.objects.get(pk=asset_id)
+    people = _responsibles(fields.pop('responsible_ids', None))
     for field, value in _clean(fields).items():
         setattr(asset, field, value)
     with transaction.atomic(), pghistory.context(user=user.pk):
         asset.save(update_fields=[*fields, 'updated_at'])
+        if people is not None:
+            asset.responsibles.set(people)
     return get_asset_service(asset_id=asset.pk)
 
 
@@ -90,7 +116,8 @@ def import_assets_service(*, user: User, file) -> dict:
 
     with pghistory.context(user=user.pk, source='assets_import'):
         for row in parsed['rows']:
-            fields, code = row['fields'], row['code']
+            fields, code = dict(row['fields']), row['code']
+            responsible_ids = fields.pop('responsible_ids')
             for attempt in range(2):
                 try:
                     with transaction.atomic():
@@ -101,8 +128,9 @@ def import_assets_service(*, user: User, file) -> dict:
                             asset.save(update_fields=[*fields, 'updated_at'])
                             result['updated'] += 1
                         else:
-                            Asset.objects.create(code=code or next_asset_code(), **fields)
+                            asset = Asset.objects.create(code=code or next_asset_code(), **fields)
                             result['created'] += 1
+                        asset.responsibles.set(responsible_ids)
                     break
                 except IntegrityError:
                     if code or attempt:
