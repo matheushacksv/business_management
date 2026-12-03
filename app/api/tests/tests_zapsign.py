@@ -110,6 +110,14 @@ class ZapSignStatementTests(Base):
             self.assertEqual((r.status_code, r.json()), (401, {'detail': 'Invalid token'}))
         self.assertEqual(StatementSignature.objects.get().status, SignatureStatus.PENDING)
 
+    def test_webhook_secret_in_query_string(self):
+        self.send()
+        payload = {'event_type': 'doc_signed', 'token': 'doc1', 'status': 'signed', 'signers': []}
+        post = lambda q: self.client.post(f'/api/webhooks/zapsign{q}', data=json.dumps(payload), content_type='application/json')
+        self.assertEqual(post('?token=x').status_code, 401)
+        self.assertEqual(post('?token=s').status_code, 200)
+        self.assertEqual(StatementSignature.objects.get().status, SignatureStatus.SIGNED)
+
     def test_webhook_signed_only_when_status_signed(self):
         self.send()
         self.assertEqual(self.webhook({'event_type': 'doc_signed', 'token': 'doc1', 'status': 'pending'}).status_code, 200)
