@@ -5,7 +5,7 @@ from typing import Literal
 from ninja import ModelSchema, Schema
 from pydantic import Field, model_validator
 
-from apps.sales.models import CommissionDue, CommissionKind, InvoiceMode, Plan, Product, Sale, Salesperson, SaleStatus
+from apps.sales.models import CommissionDue, CommissionKind, InvoiceMode, Plan, Product, Sale, Salesperson, SaleStatus, SignatureStatus
 
 
 class NamedCreate(Schema):
@@ -280,6 +280,17 @@ class StatementParams(Schema):
     month: dt.date
 
 
+class SignatureOut(Schema):
+    status: SignatureStatus
+    sign_url: str
+    signed_at: dt.datetime | None
+    created_at: dt.datetime
+
+
+class SignedFileOut(Schema):
+    url: str
+
+
 class StatementOut(Schema):
     salesperson: SalespersonOut
     month: dt.date
@@ -289,6 +300,7 @@ class StatementOut(Schema):
     salary_paid_on: dt.date | None
     adjustments: list[AdjustmentOut]
     commissions: list[CommissionOut]
+    signature: SignatureOut | None
 
 
 class PaySalary(Schema):

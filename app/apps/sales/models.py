@@ -201,6 +201,29 @@ class StatementShare(models.Model):
         constraints = [models.UniqueConstraint('salesperson', 'month', name='unique_statement_share_month')]
 
 
+class SignatureStatus(models.TextChoices):
+    PENDING = 'pending', 'Aguardando assinatura'
+    SIGNED = 'signed', 'Assinado'
+    REFUSED = 'refused', 'Recusado'
+
+
+@pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
+class StatementSignature(models.Model):
+    """E-signature of one monthly statement on ZapSign; the salesperson signs the link. Resending replaces it."""
+
+    salesperson = models.ForeignKey(Salesperson, on_delete=models.CASCADE, related_name='statement_signatures')
+    month = models.DateField()  # due month (1st day)
+    doc_token = models.CharField(max_length=64, unique=True)
+    sign_url = models.URLField(max_length=500)
+    status = models.CharField(max_length=10, choices=SignatureStatus.choices, default=SignatureStatus.PENDING)
+    signed_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey('users.User', on_delete=models.PROTECT, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint('salesperson', 'month', name='unique_statement_signature_month')]
+
+
 @pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
 class Adjustment(models.Model):
     """Bonus (+) or deduction (−) of one month outside the sales: goal hit, advance to discount...

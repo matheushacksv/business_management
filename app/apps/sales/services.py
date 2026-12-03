@@ -1,3 +1,4 @@
+import base64
 import datetime as dt
 import secrets
 from decimal import Decimal
@@ -14,7 +15,8 @@ from apps.companies.models import MonthlyTax
 from apps.companies.services import list_companies_service
 from apps.finance.models import Contact, SubGroup, Transaction, TransactionSeries, TransactionStatus, TransactionType
 from apps.finance.services import create_contact_service, create_series_service, create_transaction_service
-from apps.sales.models import PERCENT_KINDS, Adjustment, Commission, CommissionDue, CommissionKind, Plan, Product, SalaryPayment, Sale, Salesperson, SaleStatus, SalesConfig, StatementShare
+from apps.integrations import zapsign
+from apps.sales.models import PERCENT_KINDS, Adjustment, Commission, CommissionDue, CommissionKind, Plan, Product, SalaryPayment, Sale, Salesperson, SaleStatus, SalesConfig, SignatureStatus, StatementShare, StatementSignature
 from apps.users.models import User
 
 ZERO = Decimal('0')
@@ -492,6 +494,7 @@ def salary_statement_service(*, user: User, salesperson_id: int, month: dt.date)
         'adjustments': list(Adjustment.objects.filter(salesperson=person, month=month).select_related('payment')),
         'commissions': list(list_commissions_service(user=user, month=month, salesperson_id=[person.pk])
                             .select_related('sale__company', 'sale__contact', 'salesperson', 'payment')),
+        'signature': StatementSignature.objects.filter(salesperson=person, month=month).first(),
     }
 
 
@@ -513,6 +516,49 @@ def pay_salary_service(*, user: User, salesperson_id: int, month: dt.date, date:
         )
         SalaryPayment.objects.create(salesperson=person, month=month, amount=amount, payment=tx)
     return tx
+
+
+# Statement signature (ZapSign): one document per salesperson + month
+
+def send_statement_signature_service(*, user: User, salesperson_id: int, month: dt.date) -> StatementSignature:
+    zapsign.check_configured()
+    person = Salesperson.objects.get(pk=salesperson_id)
+    month = month.replace(day=1)
+    statement = salary_statement_service(user=user, salesperson_id=person.pk, month=month)
+    from apps.sales.statement_pdf import statement_pdf  # it imports this module
+    pdf = statement_pdf(statement)
+    previous = StatementSignature.objects.filter(salesperson=person, month=month).first()
+    if previous and previous.status == SignatureStatus.PENDING:  # a signed one is kept on ZapSign
+        try:
+            zapsign.request('DELETE', f'/docs/{previous.doc_token}/')
+        except ValidationError as e:
+            if e.code != 404:  # already gone on ZapSign
+                raise
+    doc = zapsign.request('POST', '/docs/', {
+        'name': f"Demonstrativo de comissões - {person.name} - {statement['sales_month']:%m/%Y}"[:255],
+        'base64_pdf': base64.b64encode(pdf).decode(), 'lang': 'pt-br', 'disable_signer_emails': True,
+        'external_id': f'statement-{person.pk}-{month:%Y-%m}',
+        'signers': [{'name': person.name, 'lock_name': True, 'auth_mode': 'assinaturaTela',
+                     'send_automatic_email': False, 'send_automatic_whatsapp': False,
+                     'signature_placement': '<<assinatura>>'}],
+    })
+    with transaction.atomic(), pghistory.context(user=user.pk):
+        signature, _ = StatementSignature.objects.update_or_create(
+            salesperson=person, month=month,
+            defaults={'doc_token': doc['token'], 'sign_url': doc['signers'][0]['sign_url'],
+                      'status': SignatureStatus.PENDING, 'signed_at': None, 'created_by': user},
+        )
+    return signature
+
+
+def statement_signed_file_service(*, user: User, salesperson_id: int, month: dt.date) -> str:
+    signature = StatementSignature.objects.filter(salesperson_id=salesperson_id, month=month.replace(day=1)).first()
+    if signature is None or signature.status != SignatureStatus.SIGNED:
+        raise ValidationError('Demonstrativo ainda não assinado')
+    url = zapsign.request('GET', f'/docs/{signature.doc_token}/').get('signed_file')  # temporary link, 60 min
+    if not url:
+        raise ValidationError('Arquivo assinado indisponível no ZapSign')
+    return url
 
 
 # Adjustments: bonuses and deductions of a month

@@ -14,6 +14,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = config('SECRET_KEY')
 ANTHROPIC_API_KEY = config('ANTHROPIC_API_KEY', default='')  # admin assistant; empty = off
+ZAPSIGN_TOKEN = config('ZAPSIGN_TOKEN', default='')  # e-signature of the statements; empty = off
+ZAPSIGN_SANDBOX = config('ZAPSIGN_SANDBOX', default=True, cast=bool)
+ZAPSIGN_WEBHOOK_SECRET = config('ZAPSIGN_WEBHOOK_SECRET', default='')  # sent back in X-Zapsign-Secret; empty = refuse
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config('DEBUG', cast=bool)

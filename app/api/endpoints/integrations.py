@@ -13,7 +13,7 @@ from api.schemas.integrations_dto import (
 )
 from apps.companies.models import Company
 from apps.finance.models import SubGroup
-from apps.integrations import api4com, asaas, asaas_reconcile, bling, services
+from apps.integrations import api4com, asaas, asaas_reconcile, bling, services, zapsign
 from apps.integrations.models import AsaasConfig, BlingConfig, Call, PhoneLine, PipedriveConfig, WebhookEvent
 from apps.users.permissions import CHANGE, VIEW, check_permission, require_permission
 
@@ -101,6 +101,19 @@ def asaas_webhook(request):
     if not isinstance(payload, dict):
         return 400, {'detail': 'Body must be a JSON object'}
     return asaas.receive_event_service(payload=payload)  # 200 even on error: Asaas pauses the queue otherwise
+
+
+@router.post('/webhooks/zapsign', auth=None, response={200: dict, 400: dict, 401: dict})
+def zapsign_webhook(request):
+    if not zapsign.authenticate(request.headers.get('X-Zapsign-Secret')):
+        return 401, {'detail': 'Invalid token'}
+    try:
+        payload = json.loads(request.body or b'{}')
+    except ValueError:
+        return 400, {'detail': 'Body must be JSON'}
+    if not isinstance(payload, dict):
+        return 400, {'detail': 'Body must be a JSON object'}
+    return zapsign.receive_event_service(payload=payload)
 
 
 def _asaas_out(company: Company) -> dict:
