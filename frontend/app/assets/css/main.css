@@ -171,7 +171,7 @@ body {
     letter-spacing: .05em; padding: 0 6pt 4pt 0; border-bottom: 1px solid #bbb; }
   .statement .st-table th:last-child, .statement .st-table td:last-child { text-align: right; padding-right: 0; }
   .statement .st-table td { padding: 5pt 6pt 5pt 0; border-bottom: 1px solid #eee; text-align: left; white-space: normal; }
-  .statement .st-table td:nth-child(2), .statement .st-table td:nth-child(3) { color: #555; font-size: 9pt; white-space: nowrap; }
+  .statement .st-table td:nth-child(2) { color: #555; font-size: 9pt; white-space: nowrap; }
   .statement .st-table td:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .statement .st-sub td { font-weight: 700; border-bottom: none; color: #111 !important; }
   .statement .st-grand { display: flex; justify-content: space-between; align-items: center; margin-top: 14pt;

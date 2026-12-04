@@ -7,13 +7,12 @@ from django.utils import timezone
 from weasyprint import HTML
 from weasyprint.urls import URLFetchingError
 
-from apps.sales.services import commission_amount, tax_rate_for
+from apps.sales.services import commission_amount
 
 MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
           'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
 ZERO = Decimal('0')
 CENT = Decimal('0.01')
-THOUSANDTH = Decimal('0.001')
 
 
 def _pt(text: str) -> str:
@@ -27,23 +26,12 @@ def money(value: Decimal) -> str:
     return f'{sign}R$ {_pt(f"{abs(cents):,.2f}")}'
 
 
-def number(value: Decimal) -> str:
-    # like Number(x).toLocaleString('pt-BR'): up to 3 decimals, no trailing zeros
-    return _pt(f'{value.quantize(THOUSANDTH, ROUND_HALF_UP):,.3f}'.rstrip('0').rstrip('.'))
-
-
 def _date(day: dt.date) -> str:
     return f'{day:%d/%m/%Y}'
 
 
 def _month(day: dt.date) -> str:
     return f'{day:%m/%Y}'
-
-
-def _rule(c) -> str:
-    if c.percent is None:
-        return 'valor fixo'
-    return f'{number(c.percent)}% de {money(c.sale.amount)} − {number(tax_rate_for(c))}% imp.'
 
 
 def _row(c, amount: Decimal) -> dict:
@@ -54,7 +42,7 @@ def _row(c, amount: Decimal) -> dict:
     if c.description:
         title += f' · {c.description}'
     return {'title': title, 'company_name': c.sale.company.name, 'sale_date': _date(c.sale.date),
-            'rule': _rule(c), 'amount': money(amount)}
+            'amount': money(amount)}
 
 
 def _context(statement: dict) -> dict:
@@ -85,7 +73,8 @@ def _context(statement: dict) -> dict:
         'long_sales_month': f'{MONTHS[sales_month.month - 1]} de {sales_month.year}',
         'today': f'{today:%d} de {MONTHS[today.month - 1]} de {today.year}',
         'salary': money(salary),
-        'adjustments': [{'description': a.description, 'amount': money(a.amount)} for a in statement['adjustments']],
+        'adjustments': [{'description': a.description, 'kind': a.get_kind_display(), 'amount': money(a.amount)}
+                        for a in statement['adjustments']],
         'adjustments_total': money(adjustments_total),
         'groups': groups,
         'commissions_total': money(commissions_total),

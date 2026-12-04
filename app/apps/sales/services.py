@@ -17,7 +17,7 @@ from apps.finance.models import Contact, SalePart, SubGroup, Transaction, Transa
 from apps.finance.services import create_contact_service, create_series_service, create_transaction_service
 from apps.integrations import zapsign
 from apps.integrations.models import ZapSignConfig
-from apps.sales.models import PERCENT_KINDS, Adjustment, Commission, ContractSignature, CommissionDue, CommissionKind, Plan, Product, SalaryPayment, Sale, Salesperson, SaleStatus, SalesConfig, SignatureStatus, StatementShare, StatementSignature
+from apps.sales.models import PERCENT_KINDS, Adjustment, AdjustmentKind, Commission, ContractSignature, CommissionDue, CommissionKind, Plan, Product, SalaryPayment, Sale, Salesperson, SaleStatus, SalesConfig, SignatureStatus, StatementShare, StatementSignature
 from apps.users.models import User
 
 ZERO = Decimal('0')
@@ -709,14 +709,19 @@ def set_contract_signed_service(*, user: User, sale_id: int, signed_on: dt.date 
     return get_sale_service(user=user, sale_id=sale_id)
 
 
-# Adjustments: bonuses and deductions of a month
+# Adjustments: credits and deductions of a month
 
-def create_adjustment_service(*, user: User, salesperson_id: int, month: dt.date, description: str, amount: Decimal) -> Adjustment:
+def create_adjustment_service(*, user: User, salesperson_id: int, month: dt.date, description: str, amount: Decimal,
+                              kind: AdjustmentKind | None = None) -> Adjustment:
     if not amount:
         raise ValidationError('Amount cannot be zero')
+    kind = kind or (AdjustmentKind.DEDUCTION if amount < 0 else AdjustmentKind.BONUS)
+    if (kind == AdjustmentKind.DEDUCTION) != (amount < 0):
+        expected = 'negativo' if kind == AdjustmentKind.DEDUCTION else 'positivo'
+        raise ValidationError(f'O tipo {AdjustmentKind(kind).label} exige valor {expected}')
     person = Salesperson.objects.get(pk=salesperson_id)
     with transaction.atomic(), pghistory.context(user=user.pk):
-        return Adjustment.objects.create(salesperson=person, month=month.replace(day=1),
+        return Adjustment.objects.create(salesperson=person, month=month.replace(day=1), kind=kind,
                                          description=description.strip(), amount=amount)
 
 
@@ -730,7 +735,7 @@ def delete_adjustment_service(*, user: User, adjustment_id: int) -> None:
 
 def pay_adjustments_service(*, user: User, salesperson_id: int, month: dt.date, date: dt.date,
                             company_id: int, subgroup_id: int) -> list[Transaction]:
-    """Open adjustments of the month: bonuses -> one outflow, deductions still open (fixed pay already paid) -> one reversal (inflow)."""
+    """Open adjustments of the month: credits -> one outflow, deductions still open (fixed pay already paid) -> one reversal (inflow)."""
     with transaction.atomic(), pghistory.context(user=user.pk):
         person = Salesperson.objects.get(pk=salesperson_id)
         items = list(Adjustment.objects.select_for_update()
