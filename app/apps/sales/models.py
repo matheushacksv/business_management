@@ -236,7 +236,8 @@ class StatementSignature(models.Model):
 @pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
 class Adjustment(models.Model):
     """Bonus (+) or deduction (−) of one month outside the sales: goal hit, advance to discount...
-    Paid with the statement: bonuses as an outflow, deductions as a reversal (inflow) in the same subgroup."""
+    Paid with the statement: bonuses as an outflow; deductions netted in the fixed pay outflow, or a reversal (inflow)
+    when the fixed pay was already paid."""
 
     salesperson = models.ForeignKey(Salesperson, on_delete=models.PROTECT, related_name='adjustments')
     month = models.DateField()  # due month (1st day)
