@@ -9,6 +9,8 @@ from api.schemas.sales_dto import (
     CreateAdjustment,
     PayAdjustments,
     CommissionFilters,
+    ContractSignatureIn,
+    ContractSignedIn,
     CommissionOut,
     CreateCommission,
     PatchCommission,
@@ -170,6 +172,30 @@ def update_sale_endpoint(request, sale_id: int, data: PatchSale):
 def delete_sale_endpoint(request, sale_id: int):
     services.delete_sale_service(user=request.user, sale_id=sale_id)
     return 204, None
+
+
+@router.post('/sale/{sale_id}/contract/signature', response=SignatureOut)
+@require_permission('sales', CHANGE)
+def send_contract_signature_endpoint(request, sale_id: int, data: ContractSignatureIn):
+    return services.request_contract_signature_service(user=request.user, sale_id=sale_id, **data.dict())
+
+
+@router.post('/sale/{sale_id}/contract/signature/revoke', response=SignatureOut)
+@require_permission('sales', CHANGE)
+def revoke_contract_signature_endpoint(request, sale_id: int):
+    return services.revoke_contract_signature_service(user=request.user, sale_id=sale_id)
+
+
+@router.get('/sale/{sale_id}/contract/signature/file', response=SignedFileOut)
+@require_permission('sales', VIEW)
+def contract_signature_file_endpoint(request, sale_id: int):
+    return {'url': services.contract_signed_file_service(user=request.user, sale_id=sale_id)}
+
+
+@router.put('/sale/{sale_id}/contract/signed', response=SaleOut)
+@require_permission('sales', CHANGE)
+def set_contract_signed_endpoint(request, sale_id: int, data: ContractSignedIn):
+    return services.set_contract_signed_service(user=request.user, sale_id=sale_id, **data.dict())
 
 
 @router.get('/sale/{sale_id}/receivables', response=list[TransactionOut])

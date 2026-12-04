@@ -103,6 +103,13 @@ class PatchSale(Schema):
         return self
 
 
+class SignatureOut(Schema):
+    status: SignatureStatus
+    sign_url: str
+    signed_at: dt.datetime | None
+    created_at: dt.datetime
+
+
 class SaleOut(ModelSchema):
     company_id: int
     contact_id: int | None
@@ -119,11 +126,16 @@ class SaleOut(ModelSchema):
     scheduled_amount: Decimal  # planned receivables
     pending_amount: Decimal    # sale amount - received
     is_traffic: bool           # came from a Meta ad click
+    contract_signature: SignatureOut | None  # ZapSign document of the contract
 
     class Meta:
         model = Sale
         fields = ['id', 'date', 'amount', 'payment_method', 'payment_terms', 'installments_count', 'invoice_mode',
-                  'status', 'notes', 'created_at', 'updated_at']
+                  'status', 'notes', 'contract_signed_at', 'created_at', 'updated_at']
+
+    @staticmethod
+    def resolve_contract_signature(obj: Sale):
+        return getattr(obj, 'contract_signature', None)
 
     @staticmethod
     def resolve_pending_amount(obj: Sale) -> Decimal:
@@ -287,13 +299,6 @@ class StatementParams(Schema):
     month: dt.date
 
 
-class SignatureOut(Schema):
-    status: SignatureStatus
-    sign_url: str
-    signed_at: dt.datetime | None
-    created_at: dt.datetime
-
-
 class SignedFileOut(Schema):
     url: str
 
@@ -317,6 +322,14 @@ class PaySalary(Schema):
     company_id: int
     subgroup_id: int
     amount: Decimal | None = Field(None, gt=0, max_digits=14, decimal_places=2)
+
+
+class ContractSignatureIn(Schema):
+    attachment_id: int
+
+
+class ContractSignedIn(Schema):
+    signed_on: dt.date | None = None  # null = not signed
 
 
 class ShareStatement(Schema):

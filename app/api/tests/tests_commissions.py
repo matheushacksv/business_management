@@ -1,5 +1,5 @@
 import io
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -14,6 +14,8 @@ from apps.sales.models import Adjustment, Commission, CommissionDue, Sale, Sales
 from apps.users.models import Role, User
 from apps.users.permissions import PERMISSIONS
 
+SIGNED = datetime(2026, 1, 1, tzinfo=UTC)  # contract signed before the sales used here
+
 
 def auth_for(user):
     return {'Authorization': f'Bearer {AccessToken.for_user(user)}'}  # type:ignore
@@ -27,7 +29,7 @@ class Base(TestCase):
         self.matheus = Salesperson.objects.create(name='Matheus', email='matheus@test.com')
         self.amanda = Salesperson.objects.create(name='Amanda')
         self.wagner = Salesperson.objects.create(name='Wagner')
-        self.sale = Sale.objects.create(company=self.company, date=date(2026, 10, 15), amount=Decimal('20000'))
+        self.sale = Sale.objects.create(company=self.company, contract_signed_at=SIGNED, date=date(2026, 10, 15), amount=Decimal('20000'))
         self.revenue = finance.create_subgroup_service(name='Venda', group=Group.OPERATING_REVENUE)
         self.receive(self.sale, date(2026, 10, 20))  # down payment: releases the commissions
 
@@ -60,12 +62,12 @@ class CommissionTests(Base):
 
     def test_due_the_month_after_the_sale(self):
         self.add(self.matheus, 'seller', percent='10')
-        Sale.objects.create(company=self.company, date=date(2026, 11, 2), amount=Decimal('100'))
+        Sale.objects.create(company=self.company, contract_signed_at=SIGNED, date=date(2026, 11, 2), amount=Decimal('100'))
         self.assertEqual(len(self.api('get', '/commission?month=2026-11-01').json()), 1)
         self.assertEqual(len(self.api('get', '/commission?month=2026-10-01').json()), 0)
 
     def test_released_only_after_the_customer_pays(self):
-        sale = Sale.objects.create(company=self.company, date=date(2026, 10, 1), amount=Decimal('1000'))
+        sale = Sale.objects.create(company=self.company, contract_signed_at=SIGNED, date=date(2026, 10, 1), amount=Decimal('1000'))
         r = self.api('post', f'/sale/{sale.pk}/commissions', {'salesperson_id': self.amanda.pk, 'kind': 'seller', 'percent': '10'})
         planned = self.receive(sale, date(2026, 10, 25), status=TransactionStatus.PLANNED)
         self.assertEqual([c['salesperson_name'] for c in self.api('get', '/commission').json()], [])

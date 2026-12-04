@@ -32,11 +32,12 @@ class PatchTransaction(Schema):
     contact_id: int | None = None
     reference: str | None = None
     notes: str | None = None
+    sale_part: Literal['deposit', 'down_payment', 'installment'] | None = None  # sale receivables only
 
     # account_id/contact_id accept null (unlink); the rest can't be nulled
     @model_validator(mode='after')
     def reject_null_on_required(self):
-        for field in ('subgroup_id', 'date', 'amount', 'type', 'status', 'reference', 'notes'):
+        for field in ('subgroup_id', 'date', 'amount', 'type', 'status', 'reference', 'notes', 'sale_part'):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f'{field} cannot be null')
         return self
@@ -99,6 +100,7 @@ class TransactionOut(ModelSchema):
     transfer_id: int | None
     collection_case_id: int | None  # planned + set = out of DRE / cash flow
     agreement_installment: bool
+    sale_part: Literal['deposit', 'down_payment', 'installment', '']  # kind of sale receivable
     # Names for display (the list query select_related()s them: no extra queries)
     company_name: str = Field(alias='company.name')
     subgroup_name: str = Field(alias='subgroup.name')

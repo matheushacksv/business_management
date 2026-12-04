@@ -96,6 +96,7 @@ async function remove() {
   }
 }
 
+const saleParts = [{ label: 'Sinal', value: 'deposit' }, { label: 'Entrada', value: 'down_payment' }, { label: 'Parcela', value: 'installment' }]
 const withoutCharge = computed(() => receivables.value.filter(t => t.status === 'planned' && !t.asaas_id).length)
 const charging = ref(false)
 async function createCharges() {
@@ -112,7 +113,7 @@ async function createCharges() {
   }
 }
 
-async function patch(r: Transaction, body: { date?: string; status?: 'realized' }) {
+async function patch(r: Transaction, body: { date?: string; status?: 'realized'; sale_part?: 'deposit' | 'down_payment' | 'installment' }) {
   try {
     await unwrap(api.PATCH('/api/transaction/{transaction_id}', { params: { path: { transaction_id: r.id! } }, body }))
     await load()
@@ -187,6 +188,8 @@ async function saved() {
                         aria-label="Vencimento" @change="(e: Event) => { const date = (e.target as HTMLInputElement).value; if (date && date !== r.date) patch(r, { date }) }" />
                 <span v-else class="w-24 text-muted tabular">{{ formatDate(r.date) }}</span>
                 <span class="flex-1 truncate">{{ r.reference || (r.series_index ? `Parcela ${r.series_index}` : 'Parcela') }}</span>
+                <USelect v-if="canChange && auth.can('transactions', 'change')" :model-value="r.sale_part || 'installment'" :items="saleParts" size="xs" class="w-28"
+                         aria-label="Tipo" @update:model-value="(v: string) => patch(r, { sale_part: v as 'deposit' | 'down_payment' | 'installment' })" />
                 <UTooltip v-if="r.asaas_id" :text="`Asaas ${r.asaas_id}`">
                   <UIcon name="i-lucide-receipt" class="size-4 text-primary" />
                 </UTooltip>
@@ -226,7 +229,7 @@ async function saved() {
         </template>
 
         <SalesCommissions v-else-if="tab === 'commissions'" :sale-id="sale.id!" />
-        <AppAttachments v-else-if="tab === 'contract'" target="sale" :target-id="sale.id!" :editable="canChange" />
+        <SalesContract v-else-if="tab === 'contract'" :sale="sale" :editable="canChange" @changed="load(); emit('changed')" />
         <AppHistory v-else target="sale" :target-id="sale.id!" />
       </div>
     </template>

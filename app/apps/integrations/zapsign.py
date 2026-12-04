@@ -1,4 +1,5 @@
-"""ZapSign: e-signature of the monthly commission statement. One document per salesperson + month; the webhook
+"""ZapSign: e-signature of the monthly commission statement (one document per salesperson + month) and of the sale
+contract (one per sale); the webhook
 (configured once in the ZapSign panel) reports when it is signed or refused.
 """
 
@@ -14,7 +15,7 @@ from django.utils import timezone
 import pghistory
 
 from apps.integrations.models import ZapSignConfig
-from apps.sales.models import SignatureStatus, StatementSignature
+from apps.sales.models import ContractSignature, Sale, SignatureStatus, StatementSignature
 
 BASE_URL = {True: 'https://sandbox.api.zapsign.com.br/api/v1', False: 'https://api.zapsign.com.br/api/v1'}
 
@@ -68,7 +69,8 @@ def _signed_at(payload: dict) -> dt.datetime:
 
 def receive_event_service(payload: dict) -> dict:
     token = payload.get('token')
-    signature = StatementSignature.objects.filter(doc_token=token).first() if token else None
+    signature = next((found for model in (StatementSignature, ContractSignature)
+                      if token and (found := model.objects.filter(doc_token=token).first())), None)
     if signature is None:
         return {'status': 'ignored', 'message': 'Documento desconhecido'}
     if signature.status == SignatureStatus.REVOKED:  # a late event of a revoked document changes nothing
@@ -79,6 +81,8 @@ def receive_event_service(payload: dict) -> dict:
             signature.status = SignatureStatus.SIGNED
             signature.signed_at = _signed_at(payload)
             signature.save(update_fields=['status', 'signed_at'])
+            if isinstance(signature, ContractSignature):
+                Sale.objects.filter(pk=signature.sale_id).update(contract_signed_at=signature.signed_at)
             return {'status': 'processed', 'message': 'Assinado'}
         if event == 'doc_refused':
             signature.status = SignatureStatus.REFUSED

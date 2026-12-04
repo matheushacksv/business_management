@@ -7,17 +7,17 @@ import pghistory
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import DateField, DecimalField, F, OuterRef, ProtectedError, Q, Subquery, Sum, Value
+from django.db.models import Case, DateField, DecimalField, Exists, F, OuterRef, ProtectedError, Q, Subquery, Sum, Value, When
 from django.utils import timezone
-from django.db.models.functions import Coalesce, TruncMonth
+from django.db.models.functions import Coalesce, Greatest, TruncDate, TruncMonth
 
 from apps.companies.models import MonthlyTax
 from apps.companies.services import list_companies_service
-from apps.finance.models import Contact, SubGroup, Transaction, TransactionSeries, TransactionStatus, TransactionType
+from apps.finance.models import Contact, SalePart, SubGroup, Transaction, TransactionSeries, TransactionStatus, TransactionType
 from apps.finance.services import create_contact_service, create_series_service, create_transaction_service
 from apps.integrations import zapsign
 from apps.integrations.models import ZapSignConfig
-from apps.sales.models import PERCENT_KINDS, Adjustment, Commission, CommissionDue, CommissionKind, Plan, Product, SalaryPayment, Sale, Salesperson, SaleStatus, SalesConfig, SignatureStatus, StatementShare, StatementSignature
+from apps.sales.models import PERCENT_KINDS, Adjustment, Commission, ContractSignature, CommissionDue, CommissionKind, Plan, Product, SalaryPayment, Sale, Salesperson, SaleStatus, SalesConfig, SignatureStatus, StatementShare, StatementSignature
 from apps.users.models import User
 
 ZERO = Decimal('0')
@@ -137,7 +137,7 @@ def _with_totals(qs):
     return qs.annotate(
         received_amount=_received(TransactionStatus.REALIZED),
         scheduled_amount=_received(TransactionStatus.PLANNED),
-    ).select_related('company', 'contact', 'product', 'plan', 'salesperson', 'delivery_responsible')
+    ).select_related('company', 'contact', 'product', 'plan', 'salesperson', 'delivery_responsible', 'contract_signature')
 
 
 SALE_REFS = ('contact_id', 'product_id', 'plan_id', 'salesperson_id', 'delivery_responsible_id', 'scheduler_id')
@@ -310,13 +310,15 @@ def generate_receivables_service(
                 total_amount=rest, **common,
             )
             created.extend(series.transactions.order_by('series_index'))
-        Transaction.objects.filter(pk__in=[t.pk for t in created]).update(sale=sale)
+        Transaction.objects.filter(pk__in=[t.pk for t in created]).update(sale=sale, sale_part=SalePart.INSTALLMENT)
+        if down_payment > 0:
+            Transaction.objects.filter(pk=created[0].pk).update(sale_part=SalePart.DOWN_PAYMENT)
     return list(Transaction.objects.filter(pk__in=[t.pk for t in created]).order_by('date', 'id'))
 
 
 # Commissions
-# On the full sale amount, released once the customer pays something: the oldest received installment
-# (computed live, so edited dates or a first payment off the usual due day just work). Due the month
+# On the full sale amount, released once the contract is signed and the customer paid the down payment (the
+# first installment when there is none), computed live so edited dates just work. Due the month
 # after that payment or after the sale (SalesConfig). Sellers and advisors get a % of the sale after the
 # company's tax; the other kinds a fixed value.
 
@@ -341,12 +343,32 @@ def commission_amount(c: Commission) -> Decimal:
 
 
 def _commissions_for(user: User):
-    first_payment = Transaction.objects.filter(
-        sale=OuterRef('sale_id'), type=TransactionType.INFLOW, status=TransactionStatus.REALIZED,
-    ).order_by('date').values('date')[:1]
+    """`first_payment` = release date of the commission (NULL = not released): the later of the sale's payment
+    (down payment fully paid; with none, the first installment paid; deposits never count) and its contract
+    signature. Blank `sale_part` counts as an installment. Paid commissions keep the oldest realized inflow."""
+    inflows = Transaction.objects.filter(sale=OuterRef('sale_id'), type=TransactionType.INFLOW)
+    down = inflows.filter(sale_part=SalePart.DOWN_PAYMENT)
+    first = inflows.exclude(sale_part__in=[SalePart.DEPOSIT, SalePart.DOWN_PAYMENT]).order_by('date', 'id')
+    legacy = inflows.filter(status=TransactionStatus.REALIZED).order_by('date').values('date')[:1]
     return Commission.objects.filter(sale__company__in=list_companies_service(user=user)).select_related(
         'sale__company', 'sale__contact', 'salesperson', 'payment'
-    ).annotate(first_payment=Subquery(first_payment), sale_month=TruncMonth('sale__date', output_field=DateField())).annotate(
+    ).annotate(
+        has_down=Exists(down), down_open=Exists(down.exclude(status=TransactionStatus.REALIZED)),
+        down_date=Subquery(down.order_by('-date').values('date')[:1]),
+        first_date=Subquery(first.values('date')[:1]), first_status=Subquery(first.values('status')[:1]),
+        contract_date=TruncDate('sale__contract_signed_at'),
+    ).annotate(
+        paid_on=Case(
+            When(has_down=True, down_open=False, then='down_date'), When(has_down=True, then=Value(None)),
+            When(first_status=TransactionStatus.REALIZED, then='first_date'),
+            default=Value(None), output_field=DateField()),
+    ).annotate(
+        first_payment=Case(
+            When(payment__isnull=False, then=Subquery(legacy)),
+            When(paid_on__isnull=False, contract_date__isnull=False, then=Greatest('paid_on', 'contract_date')),
+            default=Value(None), output_field=DateField()),
+        sale_month=TruncMonth('sale__date', output_field=DateField()),
+    ).annotate(
         month_tax=Subquery(MonthlyTax.objects.filter(
             company_id=OuterRef('sale__company_id'), month=OuterRef('sale_month')).values('rate')[:1]),
     )
@@ -453,7 +475,7 @@ def pay_commissions_service(*, user: User, ids: list[int], date: dt.date, subgro
         if any(c.sale.status == SaleStatus.CANCELED for c in items):
             raise ValidationError('Commissions of canceled sales cannot be paid')
         if any(c.first_payment is None for c in items):  # type:ignore
-            raise ValidationError('Comissão liberada só após o cliente pagar a entrada ou a 1ª parcela')
+            raise ValidationError('Comissão liberada só após o contrato assinado e a entrada (ou a 1ª parcela) paga')
         groups: dict[tuple[int, int], list[Commission]] = {}
         for c in items:
             groups.setdefault((c.salesperson_id, c.sale.company_id), []).append(c)  # type:ignore
@@ -597,6 +619,94 @@ def statement_signed_file_service(*, user: User, salesperson_id: int, month: dt.
     if not url:
         raise ValidationError('Arquivo assinado indisponível no ZapSign')
     return url
+
+
+# Contract signature (ZapSign): one document per sale, signed by the customer
+
+def _phone_digits(phone: str) -> str:
+    digits = ''.join(c for c in phone if c.isdigit())
+    return digits[2:] if len(digits) > 11 and digits.startswith('55') else digits
+
+
+def request_contract_signature_service(*, user: User, sale_id: int, attachment_id: int) -> ContractSignature:
+    """Sends one PDF attached to the sale to the customer; a pending previous document is replaced."""
+    config = ZapSignConfig.get()
+    zapsign.check_configured(config)
+    sale = _sales_for(user).select_related('contact').get(pk=sale_id)
+    contact = sale.contact
+    if contact is None:
+        raise ValidationError('Informe o cliente da venda')
+    attachment = sale.attachments.filter(pk=attachment_id).first()  # type:ignore
+    if attachment is None or not attachment.name.lower().endswith('.pdf'):
+        raise ValidationError('Escolha um PDF da venda')
+    if config.send_email and not contact.email:
+        raise ValidationError(f'Cadastre o e-mail de {contact.name}')
+    with attachment.file.open('rb') as f:
+        pdf = f.read()
+    previous = ContractSignature.objects.filter(sale=sale).first()
+    if previous and previous.status == SignatureStatus.PENDING:  # a signed one is kept on ZapSign
+        _delete_on_zapsign(previous)
+    auth_mode = 'assinaturaTela-tokenEmail' if config.email_code and contact.email else 'assinaturaTela'
+    signer = {'name': contact.name, 'lock_name': True, 'auth_mode': auth_mode,
+              'send_automatic_email': config.send_email, 'require_selfie_photo': config.require_selfie,
+              'send_automatic_whatsapp': False}
+    if contact.email:
+        signer.update(email=contact.email, lock_email=True)
+    if phone := _phone_digits(contact.phone):
+        signer.update(phone_country='55', phone_number=phone)
+    doc = zapsign.request('POST', '/docs/', {
+        'name': f'Contrato - {contact.name} - {sale.date:%d/%m/%Y}'[:255],
+        'base64_pdf': base64.b64encode(pdf).decode(), 'lang': 'pt-br', 'disable_signer_emails': not config.send_email,
+        'external_id': f'contract-{sale.pk}',
+        'signers': [signer],
+    })
+    with transaction.atomic(), pghistory.context(user=user.pk):
+        signature, _ = ContractSignature.objects.update_or_create(
+            sale=sale,
+            defaults={'doc_token': doc['token'], 'sign_url': doc['signers'][0]['sign_url'],
+                      'status': SignatureStatus.PENDING, 'signed_at': None, 'created_by': user},
+        )
+    return signature
+
+
+def _contract_signature(user: User, sale_id: int) -> ContractSignature:
+    _sales_for(user).get(pk=sale_id)
+    return ContractSignature.objects.select_related('sale').filter(sale_id=sale_id).first()  # type:ignore
+
+
+def revoke_contract_signature_service(*, user: User, sale_id: int) -> ContractSignature:
+    """Pending or signed only. A pending document is deleted on ZapSign; a signed one stays there as a record
+    and stops counting as the sale's contract signature."""
+    signature = _contract_signature(user, sale_id)
+    if signature is None or signature.status not in (SignatureStatus.PENDING, SignatureStatus.SIGNED):
+        raise ValidationError('Nada para revogar')
+    if signature.status == SignatureStatus.PENDING:
+        _delete_on_zapsign(signature)
+    with transaction.atomic(), pghistory.context(user=user.pk):
+        if signature.status == SignatureStatus.SIGNED and signature.sale.contract_signed_at == signature.signed_at:
+            Sale.objects.filter(pk=sale_id).update(contract_signed_at=None)
+        signature.status = SignatureStatus.REVOKED
+        signature.save(update_fields=['status'])
+    return signature
+
+
+def contract_signed_file_service(*, user: User, sale_id: int) -> str:
+    signature = _contract_signature(user, sale_id)
+    if signature is None or signature.status != SignatureStatus.SIGNED:
+        raise ValidationError('Contrato ainda não assinado')
+    url = zapsign.request('GET', f'/docs/{signature.doc_token}/').get('signed_file')  # temporary link, 60 min
+    if not url:
+        raise ValidationError('Arquivo assinado indisponível no ZapSign')
+    return url
+
+
+def set_contract_signed_service(*, user: User, sale_id: int, signed_on: dt.date | None) -> Sale:
+    """Contract signed on paper: the date it was signed (None = not signed)."""
+    sale = _sales_for(user).get(pk=sale_id)
+    sale.contract_signed_at = timezone.make_aware(dt.datetime.combine(signed_on, dt.time.min)) if signed_on else None
+    with transaction.atomic(), pghistory.context(user=user.pk):
+        sale.save(update_fields=['contract_signed_at', 'updated_at'])
+    return get_sale_service(user=user, sale_id=sale_id)
 
 
 # Adjustments: bonuses and deductions of a month

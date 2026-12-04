@@ -18,7 +18,7 @@ from django.db.models.functions import Coalesce
 from apps.companies.services import list_companies_service, normalize_cnpj
 from apps.attachments.models import Attachment
 from apps.finance.models import (
-    CUSTOMER_REQUIRED, TRANSFER_SUBGROUP_NAME, Account, Contact, ContactKind, Group, Invoice, InvoiceKind, InvoiceShare, LEGAL_SUSPENDED, SeriesKind, SubGroup, Transaction,
+    CUSTOMER_REQUIRED, TRANSFER_SUBGROUP_NAME, Account, Contact, ContactKind, Group, Invoice, InvoiceKind, InvoiceShare, LEGAL_SUSPENDED, SalePart, SeriesKind, SubGroup, Transaction,
     TransactionSeries, TransactionStatus, TransactionType, Transfer,
 )
 from apps.users.models import User
@@ -431,6 +431,8 @@ def update_transaction_service(*, user: User, transaction_id: int, **fields) -> 
     for field in ('reference', 'notes'):
         if field in fields:
             fields[field] = fields[field].strip()
+    if fields.get('sale_part') is not None and not tx.sale_id:  # type:ignore
+        raise ValidationError('Só recebimentos de uma venda têm tipo')
     was_planned = tx.status == TransactionStatus.PLANNED
     date_changed = 'date' in fields and fields['date'] != tx.date
     card = _flex_card(tx, fields.get('date'), fields)
@@ -484,7 +486,7 @@ def split_transaction_service(*, user: User, transaction_id: int, amount: Decima
     ref = tx.reference
     part = Transaction(
         company_id=tx.company_id, subgroup_id=tx.subgroup_id, account_id=tx.account_id, contact_id=tx.contact_id,  # type:ignore
-        sale_id=tx.sale_id, collection_case_id=tx.collection_case_id, agreement_installment=tx.agreement_installment,  # type:ignore
+        sale_id=tx.sale_id, sale_part=tx.sale_part, collection_case_id=tx.collection_case_id, agreement_installment=tx.agreement_installment,  # type:ignore
         type=tx.type, status=TransactionStatus.PLANNED, date=date, amount=amount, notes=tx.notes,
         reference=f'{ref}a' if ref else 'Pagamento parcial',
     )
@@ -564,6 +566,8 @@ def bulk_update_transactions_service(*, user: User, ids: list[int], shift_days: 
         if shift_days:
             t.date += dt.timedelta(days=shift_days)
         t.date = kept.get(t.pk, t.date)
+        if 'sale_id' in fields:  # linked: keeps its kind, else a regular installment; unlinked: no kind
+            t.sale_part = (t.sale_part or SalePart.INSTALLMENT) if t.sale_id else ''
         if t.pk in realized or (t.pk not in kept and t.date != original_date):
             t.flex_due = None
         t.updated_at = now
@@ -571,7 +575,7 @@ def bulk_update_transactions_service(*, user: User, ids: list[int], shift_days: 
         from apps.dunning.services import flex
         for (card, due), group in flexes.items():
             flex(user, card, group, due)
-    update_fields = [*fields, *extra, 'flex_due', 'updated_at', *(['date'] if shift_days else [])]
+    update_fields = [*fields, *extra, 'flex_due', 'updated_at', *(['date'] if shift_days else []), *(['sale_part'] if 'sale_id' in fields else [])]
     if realized:
         from apps.integrations.asaas import receive_in_cash
         for t in txs:  # ponytail: one Asaas call per charged installment; fine for the handful settled at once

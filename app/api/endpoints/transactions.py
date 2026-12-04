@@ -98,9 +98,10 @@ def get_transaction_endpoint(request, transaction_id: int):
 @router.patch('/transaction/{transaction_id}', response=TransactionOut)
 @require_permission('transactions', CHANGE)
 def update_transaction_endpoint(request, transaction_id: int, data: PatchTransaction):
-    return services.update_transaction_service(
-        user=request.user, transaction_id=transaction_id, **data.dict(exclude_unset=True)
-    )
+    fields = data.dict(exclude_unset=True)
+    if 'sale_part' in fields:
+        check_permission(request.user, 'sales', CHANGE)
+    return services.update_transaction_service(user=request.user, transaction_id=transaction_id, **fields)
 
 
 @router.post('/transaction/{transaction_id}/split', response=list[TransactionOut])

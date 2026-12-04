@@ -158,6 +158,12 @@ class Transfer(models.Model):
 LEGAL_SUSPENDED = models.Q(status=TransactionStatus.PLANNED, collection_case__isnull=False, agreement_installment=False)
 
 
+class SalePart(models.TextChoices):
+    DEPOSIT = 'deposit', 'Sinal'  # negotiation deposit: never releases a commission
+    DOWN_PAYMENT = 'down_payment', 'Entrada'
+    INSTALLMENT = 'installment', 'Parcela'
+
+
 @pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
 class Transaction(models.Model):
     company = models.ForeignKey('companies.Company', on_delete=models.PROTECT, related_name='transactions')
@@ -180,6 +186,7 @@ class Transaction(models.Model):
     sale = models.ForeignKey(  # receivable of a sale
         'sales.Sale', on_delete=models.PROTECT, null=True, blank=True, related_name='receivables'
     )
+    sale_part = models.CharField(max_length=12, choices=SalePart.choices, blank=True)  # kind of receivable; blank = no sale
     collection_case = models.ForeignKey(  # planned + linked = out of DRE / cash flow (uncertain)
         'legal.CollectionCase', on_delete=models.SET_NULL, null=True, blank=True, related_name='transactions'
     )

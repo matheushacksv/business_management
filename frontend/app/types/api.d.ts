@@ -1166,6 +1166,74 @@ export interface paths {
         patch: operations["api_endpoints_sales_update_sale_endpoint"];
         trace?: never;
     };
+    "/api/sale/{sale_id}/contract/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Contract Signature Endpoint */
+        post: operations["api_endpoints_sales_send_contract_signature_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sale/{sale_id}/contract/signature/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke Contract Signature Endpoint */
+        post: operations["api_endpoints_sales_revoke_contract_signature_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sale/{sale_id}/contract/signature/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Contract Signature File Endpoint */
+        get: operations["api_endpoints_sales_contract_signature_file_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sale/{sale_id}/contract/signed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Contract Signed Endpoint */
+        put: operations["api_endpoints_sales_set_contract_signed_endpoint"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sale/{sale_id}/receivables": {
         parameters: {
             query?: never;
@@ -3615,6 +3683,11 @@ export interface components {
             collection_case_id: number | null;
             /** Agreement Installment */
             agreement_installment: boolean;
+            /**
+             * Sale Part
+             * @enum {string}
+             */
+            sale_part: "deposit" | "down_payment" | "installment" | "";
             /** Company Name */
             company_name: string;
             /** Subgroup Name */
@@ -3788,6 +3861,11 @@ export interface components {
             collection_case_id: number | null;
             /** Agreement Installment */
             agreement_installment: boolean;
+            /**
+             * Sale Part
+             * @enum {string}
+             */
+            sale_part: "deposit" | "down_payment" | "installment" | "";
             /** Company Name */
             company_name: string;
             /** Subgroup Name */
@@ -3891,6 +3969,8 @@ export interface components {
             reference?: string | null;
             /** Notes */
             notes?: string | null;
+            /** Sale Part */
+            sale_part?: ("deposit" | "down_payment" | "installment") | null;
         };
         /**
          * SplitTransaction
@@ -4974,6 +5054,7 @@ export interface components {
             pending_amount: string;
             /** Is Traffic */
             is_traffic: boolean;
+            contract_signature: components["schemas"]["SignatureOut"] | null;
             /** ID */
             id?: number | null;
             /**
@@ -5001,6 +5082,8 @@ export interface components {
             status: string;
             /** Notes */
             notes?: string | null;
+            /** Contract Signed At */
+            contract_signed_at?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -5012,6 +5095,24 @@ export interface components {
              */
             updated_at: string;
         };
+        /** SignatureOut */
+        SignatureOut: {
+            status: components["schemas"]["SignatureStatus"];
+            /** Sign Url */
+            sign_url: string;
+            /** Signed At */
+            signed_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * SignatureStatus
+         * @enum {string}
+         */
+        SignatureStatus: "pending" | "signed" | "refused" | "revoked";
         /** CreateSale */
         CreateSale: {
             /** Company Id */
@@ -5125,6 +5226,21 @@ export interface components {
             status?: components["schemas"]["SaleStatus"] | null;
             /** Notes */
             notes?: string | null;
+        };
+        /** ContractSignatureIn */
+        ContractSignatureIn: {
+            /** Attachment Id */
+            attachment_id: number;
+        };
+        /** SignedFileOut */
+        SignedFileOut: {
+            /** Url */
+            url: string;
+        };
+        /** ContractSignedIn */
+        ContractSignedIn: {
+            /** Signed On */
+            signed_on?: string | null;
         };
         /** GenerateReceivables */
         GenerateReceivables: {
@@ -5261,24 +5377,6 @@ export interface components {
             /** Paid On */
             paid_on?: string | null;
         };
-        /** SignatureOut */
-        SignatureOut: {
-            status: components["schemas"]["SignatureStatus"];
-            /** Sign Url */
-            sign_url: string;
-            /** Signed At */
-            signed_at: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-        };
-        /**
-         * SignatureStatus
-         * @enum {string}
-         */
-        SignatureStatus: "pending" | "signed" | "refused" | "revoked";
         /** StatementOut */
         StatementOut: {
             salesperson: components["schemas"]["SalespersonOut"];
@@ -5325,11 +5423,6 @@ export interface components {
              * Format: date
              */
             month: string;
-        };
-        /** SignedFileOut */
-        SignedFileOut: {
-            /** Url */
-            url: string;
         };
         /** StatementPassword */
         StatementPassword: {
@@ -10116,6 +10209,102 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PatchSale"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_send_contract_signature_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractSignatureIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_revoke_contract_signature_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_contract_signature_file_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedFileOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_set_contract_signed_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractSignedIn"];
             };
         };
         responses: {
