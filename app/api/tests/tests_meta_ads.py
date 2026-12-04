@@ -309,6 +309,52 @@ class TrafficTests(MetaAdsBase):
         self.assertEqual((totals['all_sales_count'], totals['all_roas']), (0, '0.00'))
         self.assertIsNone(totals['cost_per_sale'])
 
+    def test_sales_list_matches_every_count(self):
+        data = self.summary().json()
+        sales = data['sales']
+
+        self.assertEqual([s['date'] for s in sales], sorted((s['date'] for s in sales), reverse=True))
+        self.assertEqual(set(sales[0]), {'id', 'date', 'contact_name', 'amount', 'is_traffic', 'campaign_id', 'campaign_name', 'month'})
+        self.assertEqual(len(sales), data['totals']['all_sales_count'])
+        self.assertEqual(sum(Decimal(s['amount']) for s in sales), Decimal(data['totals']['all_sales_amount']))
+        traffic = [s for s in sales if s['is_traffic']]
+        self.assertEqual((len(traffic), sum(Decimal(s['amount']) for s in traffic)),
+                         (data['totals']['sales_count'], Decimal(data['totals']['sales_amount'])))
+        for c in data['campaigns']:
+            mine = [s for s in traffic if s['campaign_id'] == c['id']]
+            self.assertEqual((len(mine), sum(Decimal(s['amount']) for s in mine)), (c['sales_count'], Decimal(c['sales_amount'])), c['name'])
+        for m in data['months']:
+            mine = [s for s in traffic if s['month'] == m['month']]
+            self.assertEqual((len(mine), sum(Decimal(s['amount']) for s in mine)), (m['sales_count'], Decimal(m['sales_amount'])), m['month'])
+
+    def test_sales_list_campaigns(self):
+        by_amount = {s['amount']: s for s in self.summary().json()['sales']}
+
+        self.assertEqual((by_amount['3000.00']['campaign_id'], by_amount['3000.00']['campaign_name']), ('1', 'Leads'))
+        self.assertEqual((by_amount['2000.00']['is_traffic'], by_amount['2000.00']['campaign_id'], by_amount['2000.00']['campaign_name']),
+                         (False, '', ''))
+        for amount in ('1000.00', '700.00'):  # click without a known ad / ad Meta does not return
+            self.assertEqual((by_amount[amount]['is_traffic'], by_amount[amount]['campaign_id'], by_amount[amount]['campaign_name']),
+                             (True, '', 'Sem anúncio identificado'))
+        self.assertNotIn('9999.00', by_amount)
+
+    def test_charges_list_sums_to_charged_and_skips_other_transactions(self):
+        Transaction.objects.create(company=self.company, subgroup=self.expense, date=date(2026, 11, 8), amount=Decimal('50.00'),
+                                   type=TransactionType.OUTFLOW, status=TransactionStatus.REALIZED)
+
+        data = self.summary().json()
+
+        self.assertEqual([c['amount'] for c in data['charges']], ['1122.00'])
+        self.assertEqual(set(data['charges'][0]), {'id', 'date', 'amount'})
+        self.assertEqual(data['totals']['charged'], '1122.00')
+
+    def test_company_filter_applies_to_both_lists(self):
+        company = Company.objects.create(name='B', cnpj='11222333000181')
+
+        data = self.summary(f'start=2026-10-01&end=2026-11-30&company_id={company.pk}').json()
+
+        self.assertEqual((data['sales'], data['charges']), ([], []))
+
     def test_zero_divisions_are_null(self):
         self.fake.insights = self.fake.monthly = []
         Sale.objects.all().delete()

@@ -27311,6 +27311,30 @@
     "title": "TrafficCampaignOut",
     "type": "object"
    },
+   "TrafficChargeOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "date": {
+      "format": "date",
+      "title": "Date",
+      "type": "string"
+     },
+     "amount": {
+      "title": "Amount",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "date",
+     "amount"
+    ],
+    "title": "TrafficChargeOut",
+    "type": "object"
+   },
    "TrafficMonthOut": {
     "properties": {
      "month": {
@@ -27361,6 +27385,55 @@
     "title": "TrafficMonthOut",
     "type": "object"
    },
+   "TrafficSaleOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "date": {
+      "format": "date",
+      "title": "Date",
+      "type": "string"
+     },
+     "contact_name": {
+      "title": "Contact Name",
+      "type": "string"
+     },
+     "amount": {
+      "title": "Amount",
+      "type": "string"
+     },
+     "is_traffic": {
+      "title": "Is Traffic",
+      "type": "boolean"
+     },
+     "campaign_id": {
+      "title": "Campaign Id",
+      "type": "string"
+     },
+     "campaign_name": {
+      "title": "Campaign Name",
+      "type": "string"
+     },
+     "month": {
+      "title": "Month",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "date",
+     "contact_name",
+     "amount",
+     "is_traffic",
+     "campaign_id",
+     "campaign_name",
+     "month"
+    ],
+    "title": "TrafficSaleOut",
+    "type": "object"
+   },
    "TrafficSummaryOut": {
     "properties": {
      "totals": {
@@ -27379,12 +27452,28 @@
       },
       "title": "Months",
       "type": "array"
+     },
+     "sales": {
+      "items": {
+       "$ref": "#/components/schemas/TrafficSaleOut"
+      },
+      "title": "Sales",
+      "type": "array"
+     },
+     "charges": {
+      "items": {
+       "$ref": "#/components/schemas/TrafficChargeOut"
+      },
+      "title": "Charges",
+      "type": "array"
      }
     },
     "required": [
      "totals",
      "campaigns",
-     "months"
+     "months",
+     "sales",
+     "charges"
     ],
     "title": "TrafficSummaryOut",
     "type": "object"

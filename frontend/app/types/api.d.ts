@@ -7569,6 +7569,18 @@ export interface components {
             /** Sales Amount */
             sales_amount: string;
         };
+        /** TrafficChargeOut */
+        TrafficChargeOut: {
+            /** Id */
+            id: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Amount */
+            amount: string;
+        };
         /** TrafficMonthOut */
         TrafficMonthOut: {
             /** Month */
@@ -7586,6 +7598,28 @@ export interface components {
             /** Roas */
             roas: string | null;
         };
+        /** TrafficSaleOut */
+        TrafficSaleOut: {
+            /** Id */
+            id: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Contact Name */
+            contact_name: string;
+            /** Amount */
+            amount: string;
+            /** Is Traffic */
+            is_traffic: boolean;
+            /** Campaign Id */
+            campaign_id: string;
+            /** Campaign Name */
+            campaign_name: string;
+            /** Month */
+            month: string;
+        };
         /** TrafficSummaryOut */
         TrafficSummaryOut: {
             totals: components["schemas"]["TrafficTotalsOut"];
@@ -7593,6 +7627,10 @@ export interface components {
             campaigns: components["schemas"]["TrafficCampaignOut"][];
             /** Months */
             months: components["schemas"]["TrafficMonthOut"][];
+            /** Sales */
+            sales: components["schemas"]["TrafficSaleOut"][];
+            /** Charges */
+            charges: components["schemas"]["TrafficChargeOut"][];
         };
         /** TrafficTotalsOut */
         TrafficTotalsOut: {
