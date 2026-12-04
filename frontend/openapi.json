@@ -6422,6 +6422,174 @@
     ]
    }
   },
+  "/api/sale/{sale_id}/contract/signature": {
+   "post": {
+    "operationId": "api_endpoints_sales_send_contract_signature_endpoint",
+    "summary": "Send Contract Signature Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignatureOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ContractSignatureIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/sale/{sale_id}/contract/signature/revoke": {
+   "post": {
+    "operationId": "api_endpoints_sales_revoke_contract_signature_endpoint",
+    "summary": "Revoke Contract Signature Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignatureOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/sale/{sale_id}/contract/signature/file": {
+   "get": {
+    "operationId": "api_endpoints_sales_contract_signature_file_endpoint",
+    "summary": "Contract Signature File Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignedFileOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/sale/{sale_id}/contract/signed": {
+   "put": {
+    "operationId": "api_endpoints_sales_set_contract_signed_endpoint",
+    "summary": "Set Contract Signed Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SaleOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ContractSignedIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/sale/{sale_id}/receivables": {
    "get": {
     "operationId": "api_endpoints_sales_list_receivables_endpoint",
@@ -14972,6 +15140,16 @@
       "title": "Agreement Installment",
       "type": "boolean"
      },
+     "sale_part": {
+      "enum": [
+       "deposit",
+       "down_payment",
+       "installment",
+       ""
+      ],
+      "title": "Sale Part",
+      "type": "string"
+     },
      "company_name": {
       "title": "Company Name",
       "type": "string"
@@ -15140,6 +15318,7 @@
      "transfer_id",
      "collection_case_id",
      "agreement_installment",
+     "sale_part",
      "company_name",
      "subgroup_name",
      "company",
@@ -15596,6 +15775,16 @@
       "title": "Agreement Installment",
       "type": "boolean"
      },
+     "sale_part": {
+      "enum": [
+       "deposit",
+       "down_payment",
+       "installment",
+       ""
+      ],
+      "title": "Sale Part",
+      "type": "string"
+     },
      "company_name": {
       "title": "Company Name",
       "type": "string"
@@ -15771,6 +15960,7 @@
      "transfer_id",
      "collection_case_id",
      "agreement_installment",
+     "sale_part",
      "company_name",
      "subgroup_name",
      "company",
@@ -16027,6 +16217,22 @@
        }
       ],
       "title": "Notes"
+     },
+     "sale_part": {
+      "anyOf": [
+       {
+        "enum": [
+         "deposit",
+         "down_payment",
+         "installment"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sale Part"
      }
     },
     "title": "PatchTransaction",
@@ -19477,6 +19683,16 @@
       "title": "Is Traffic",
       "type": "boolean"
      },
+     "contract_signature": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SignatureOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "id": {
       "anyOf": [
        {
@@ -19555,6 +19771,18 @@
       ],
       "title": "Notes"
      },
+     "contract_signed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contract Signed At"
+     },
      "created_at": {
       "format": "date-time",
       "title": "Created At",
@@ -19578,6 +19806,7 @@
      "scheduled_amount",
      "pending_amount",
      "is_traffic",
+     "contract_signature",
      "date",
      "amount",
      "created_at",
@@ -19585,6 +19814,52 @@
     ],
     "title": "SaleOut",
     "type": "object"
+   },
+   "SignatureOut": {
+    "properties": {
+     "status": {
+      "$ref": "#/components/schemas/SignatureStatus"
+     },
+     "sign_url": {
+      "title": "Sign Url",
+      "type": "string"
+     },
+     "signed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signed At"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "sign_url",
+     "signed_at",
+     "created_at"
+    ],
+    "title": "SignatureOut",
+    "type": "object"
+   },
+   "SignatureStatus": {
+    "enum": [
+     "pending",
+     "signed",
+     "refused",
+     "revoked"
+    ],
+    "title": "SignatureStatus",
+    "type": "string"
    },
    "CreateSale": {
     "properties": {
@@ -20073,6 +20348,50 @@
     "title": "PatchSale",
     "type": "object"
    },
+   "ContractSignatureIn": {
+    "properties": {
+     "attachment_id": {
+      "title": "Attachment Id",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "attachment_id"
+    ],
+    "title": "ContractSignatureIn",
+    "type": "object"
+   },
+   "SignedFileOut": {
+    "properties": {
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url"
+    ],
+    "title": "SignedFileOut",
+    "type": "object"
+   },
+   "ContractSignedIn": {
+    "properties": {
+     "signed_on": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signed On"
+     }
+    },
+    "title": "ContractSignedIn",
+    "type": "object"
+   },
    "GenerateReceivables": {
     "properties": {
      "subgroup_id": {
@@ -20506,52 +20825,6 @@
     "title": "AdjustmentOut",
     "type": "object"
    },
-   "SignatureOut": {
-    "properties": {
-     "status": {
-      "$ref": "#/components/schemas/SignatureStatus"
-     },
-     "sign_url": {
-      "title": "Sign Url",
-      "type": "string"
-     },
-     "signed_at": {
-      "anyOf": [
-       {
-        "format": "date-time",
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Signed At"
-     },
-     "created_at": {
-      "format": "date-time",
-      "title": "Created At",
-      "type": "string"
-     }
-    },
-    "required": [
-     "status",
-     "sign_url",
-     "signed_at",
-     "created_at"
-    ],
-    "title": "SignatureOut",
-    "type": "object"
-   },
-   "SignatureStatus": {
-    "enum": [
-     "pending",
-     "signed",
-     "refused",
-     "revoked"
-    ],
-    "title": "SignatureStatus",
-    "type": "string"
-   },
    "StatementOut": {
     "properties": {
      "salesperson": {
@@ -20674,19 +20947,6 @@
      "month"
     ],
     "title": "ShareStatement",
-    "type": "object"
-   },
-   "SignedFileOut": {
-    "properties": {
-     "url": {
-      "title": "Url",
-      "type": "string"
-     }
-    },
-    "required": [
-     "url"
-    ],
-    "title": "SignedFileOut",
     "type": "object"
    },
    "StatementPassword": {

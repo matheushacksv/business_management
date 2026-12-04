@@ -23,7 +23,7 @@ from django.db import transaction
 
 from apps.finance.contact_merge import similarity
 from apps.finance.importer import _contact_key
-from apps.finance.models import Group, Transaction, TransactionType
+from apps.finance.models import Group, SalePart, Transaction, TransactionType
 from apps.sales.models import Sale
 
 TOLERANCE = Decimal('1.00')
@@ -100,7 +100,7 @@ def link_receivables() -> LinkResult:
             # Window first; then series anywhere after the sale (overlapping contracts)
             linked = _matching(found, sale.amount) or _matching(available, sale.amount)
             if linked:
-                Transaction.objects.filter(pk__in=[t.pk for t in linked]).update(sale=sale)
+                Transaction.objects.filter(pk__in=[t.pk for t in linked]).update(sale=sale, sale_part=SalePart.INSTALLMENT)
                 used.update(t.pk for t in linked)
                 result.linked_sales += 1
                 result.linked_transactions += len(linked)

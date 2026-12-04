@@ -12,7 +12,7 @@ from apps.companies.services import list_companies_service
 from apps.dunning.models import (
     Activity, ActivityKind, Cadence, CadenceStep, Card, CardNote, Config, InteractionKind, Outcome, Severity, Stage,
 )
-from apps.finance.models import LEGAL_SUSPENDED, Transaction, TransactionStatus, TransactionType
+from apps.finance.models import LEGAL_SUSPENDED, SalePart, Transaction, TransactionStatus, TransactionType
 from apps.legal.models import CollectionCase
 from apps.users.models import User
 from apps.users.permissions import CHANGE, check_permission, has_permission
@@ -649,6 +649,7 @@ def renegotiate_card_service(*, user: User, card_id: int, total: Decimal, count:
     with transaction.atomic(), pghistory.context(user=user.pk):
         Transaction.objects.bulk_create(
             Transaction(company_id=card.company_id, contact_id=card.contact_id, subgroup_id=subgroup_id, sale_id=sale_id,  # type:ignore
+                        sale_part=(SalePart.DOWN_PAYMENT if ref == 'Entrada' else SalePart.INSTALLMENT) if sale_id else '',
                         type=TransactionType.INFLOW, status=TransactionStatus.PLANNED, date=date, amount=value, reference=ref)
             for ref, date, value in rows
         )

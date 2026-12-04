@@ -104,6 +104,7 @@ class Sale(models.Model):
     invoice_mode = models.CharField(max_length=10, choices=InvoiceMode.choices, default=InvoiceMode.SPLIT)
     status = models.CharField(max_length=10, choices=SaleStatus.choices, default=SaleStatus.ACTIVE)
     notes = models.TextField(blank=True)
+    contract_signed_at = models.DateTimeField(null=True, blank=True)  # signed contract: required to release commissions
     pipedrive_id = models.PositiveBigIntegerField(null=True, blank=True, unique=True)  # deal id (import dedupe)
     # Meta ad click that generated the lead (sent by the deal webhook); `ad_id` comes from the utm_content
     fbclid = models.CharField(max_length=500, blank=True)
@@ -138,8 +139,8 @@ PERCENT_KINDS = {CommissionKind.SELLER, CommissionKind.ADVISOR}  # % of the sale
 
 @pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
 class Commission(models.Model):
-    """Who earns what on a sale. Released once the customer pays something (down payment or first
-    installment); due the month after that payment or after the sale (SalesConfig)."""
+    """Who earns what on a sale. Released once the contract is signed and the customer paid the down payment
+    (or the first installment when there is none); due the month after that payment or after the sale (SalesConfig)."""
 
     sale = models.ForeignKey(Sale, on_delete=models.CASCADE, related_name='commissions')
     salesperson = models.ForeignKey(Salesperson, on_delete=models.PROTECT, related_name='commissions')
@@ -231,6 +232,19 @@ class StatementSignature(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint('salesperson', 'month', name='unique_statement_signature_month')]
+
+
+@pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
+class ContractSignature(models.Model):
+    """E-signature of a sale's contract on ZapSign; the customer signs the link. Resending replaces it."""
+
+    sale = models.OneToOneField(Sale, on_delete=models.CASCADE, related_name='contract_signature')
+    doc_token = models.CharField(max_length=64, unique=True)
+    sign_url = models.URLField(max_length=500)
+    status = models.CharField(max_length=10, choices=SignatureStatus.choices, default=SignatureStatus.PENDING)
+    signed_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey('users.User', on_delete=models.PROTECT, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
 
 
 @pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())

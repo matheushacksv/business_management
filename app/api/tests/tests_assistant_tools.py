@@ -18,7 +18,7 @@ from apps.investments import services as investments
 from apps.investments.models import Holder, InvestmentKind, MovementKind
 from apps.legal.models import ChecklistItem, CollectionCase, LegalStage
 from apps.sales import services as sales
-from apps.sales.models import CommissionKind, Salesperson
+from apps.sales.models import CommissionKind, Sale, Salesperson
 from apps.users.models import Role, User
 
 
@@ -124,6 +124,7 @@ class AssistantToolHandlersTests(TestCase):
             user=self.admin, company_id=self.company.pk, date=dt.date(2026, 10, 15),
             amount=Decimal('1000.00'), contact_id=self.contact.pk, salesperson_id=seller.pk,
         )
+        Sale.objects.filter(pk=sale.pk).update(contract_signed_at=dt.datetime(2026, 10, 16, tzinfo=dt.UTC))  # signed contract + paid: released
         # First payment in October 2026 releases commission for November 2026
         Transaction.objects.create(
             company=self.company, subgroup=self.sub_rev, contact=self.contact, sale=sale,
