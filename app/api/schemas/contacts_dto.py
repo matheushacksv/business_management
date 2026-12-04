@@ -2,7 +2,7 @@ from decimal import Decimal
 from typing import Literal
 
 from ninja import ModelSchema, Schema
-from pydantic import EmailStr
+from pydantic import EmailStr, Field
 
 from apps.finance.models import Contact, ContactKind
 
@@ -19,6 +19,9 @@ class CreateContact(Schema):
     address_number: str = ''
     address_complement: str = ''
     address_district: str = ''
+    address_street: str = Field('', max_length=120)
+    address_city: str = Field('', max_length=80)
+    address_state: str = Field('', max_length=2)
 
 
 class PatchContact(Schema):
@@ -33,6 +36,9 @@ class PatchContact(Schema):
     address_number: str | None = None
     address_complement: str | None = None
     address_district: str | None = None
+    address_street: str | None = Field(None, max_length=120)
+    address_city: str | None = Field(None, max_length=80)
+    address_state: str | None = Field(None, max_length=2)
 
 
 class MergeContacts(Schema):
@@ -48,7 +54,8 @@ class ContactOut(ModelSchema):
     class Meta:
         model = Contact
         fields = ['id', 'name', 'kind', 'company_name', 'document', 'email', 'phone', 'notes',
-                  'postal_code', 'address_number', 'address_complement', 'address_district', 'created_at', 'updated_at']
+                  'postal_code', 'address_number', 'address_complement', 'address_district',
+                  'address_street', 'address_city', 'address_state', 'created_at', 'updated_at']
 
 
 class ContactSalesSummary(Schema):

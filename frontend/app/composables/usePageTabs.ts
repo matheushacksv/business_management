@@ -19,6 +19,7 @@ export function usePageTabs() {
       catalog: { label: 'Catálogo', items: keep([
         auth.can('sales') && { label: 'Produtos', to: '/sales/products' },
         auth.can('sales') && { label: 'Planos', to: '/sales/plans' },
+        auth.can('sales') && { label: 'Modelo de contrato', to: '/sales/contract-template' },
       ]) },
       team: { label: 'Equipe', items: keep([
         auth.can('sales') && { label: 'Vendedores', to: '/sales/salespeople' },

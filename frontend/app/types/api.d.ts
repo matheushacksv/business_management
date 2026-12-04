@@ -1217,6 +1217,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sale/{sale_id}/contract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Contract Endpoint */
+        get: operations["api_endpoints_sales_get_contract_endpoint"];
+        /** Update Contract Endpoint */
+        put: operations["api_endpoints_sales_update_contract_endpoint"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sale/{sale_id}/contract/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Contract Endpoint */
+        post: operations["api_endpoints_sales_generate_contract_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sale/{sale_id}/contract/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Contract Pdf Endpoint */
+        get: operations["api_endpoints_sales_contract_pdf_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sale/{sale_id}/partners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Partners Endpoint */
+        get: operations["api_endpoints_sales_list_partners_endpoint"];
+        put?: never;
+        /** Create Partner Endpoint */
+        post: operations["api_endpoints_sales_create_partner_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sale/{sale_id}/partners/{partner_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Partner Endpoint */
+        delete: operations["api_endpoints_sales_delete_partner_endpoint"];
+        options?: never;
+        head?: never;
+        /** Update Partner Endpoint */
+        patch: operations["api_endpoints_sales_update_partner_endpoint"];
+        trace?: never;
+    };
+    "/api/contract-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Contract Template Endpoint */
+        get: operations["api_endpoints_sales_get_contract_template_endpoint"];
+        /** Update Contract Template Endpoint */
+        put: operations["api_endpoints_sales_update_contract_template_endpoint"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sale/{sale_id}/contract/signed": {
         parameters: {
             query?: never;
@@ -3402,6 +3508,10 @@ export interface components {
             tax_rate: string;
             /** Pipedrive Label */
             pipedrive_label?: string | null;
+            /** Contract Qualification */
+            contract_qualification?: string | null;
+            /** Contract City */
+            contract_city?: string | null;
         };
         /** CompanyCreateDTO */
         CompanyCreateDTO: {
@@ -3421,6 +3531,16 @@ export interface components {
              * @default
              */
             pipedrive_label: string;
+            /**
+             * Contract Qualification
+             * @default
+             */
+            contract_qualification: string;
+            /**
+             * Contract City
+             * @default
+             */
+            contract_city: string;
         };
         /** CompanyUpdateDTO */
         CompanyUpdateDTO: {
@@ -3434,6 +3554,10 @@ export interface components {
             tax_rate?: number | string | null;
             /** Pipedrive Label */
             pipedrive_label?: string | null;
+            /** Contract Qualification */
+            contract_qualification?: string | null;
+            /** Contract City */
+            contract_city?: string | null;
         };
         /** SubgroupOut */
         SubgroupOut: {
@@ -3502,6 +3626,12 @@ export interface components {
             address_complement?: string | null;
             /** Address District */
             address_district?: string | null;
+            /** Address Street */
+            address_street?: string | null;
+            /** Address City */
+            address_city?: string | null;
+            /** Address State */
+            address_state?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -3569,6 +3699,21 @@ export interface components {
              * @default
              */
             address_district: string;
+            /**
+             * Address Street
+             * @default
+             */
+            address_street: string;
+            /**
+             * Address City
+             * @default
+             */
+            address_city: string;
+            /**
+             * Address State
+             * @default
+             */
+            address_state: string;
         };
         /** PatchContact */
         PatchContact: {
@@ -3593,6 +3738,12 @@ export interface components {
             address_complement?: string | null;
             /** Address District */
             address_district?: string | null;
+            /** Address Street */
+            address_street?: string | null;
+            /** Address City */
+            address_city?: string | null;
+            /** Address State */
+            address_state?: string | null;
         };
         /** ContactMoneySummary */
         ContactMoneySummary: {
@@ -4933,6 +5084,10 @@ export interface components {
             active: boolean;
             /** Nfe Skus */
             nfe_skus?: Record<string, never> | null;
+            /** Deliverables */
+            deliverables?: string | null;
+            /** Handouts */
+            handouts?: string | null;
         };
         /** PlanCreate */
         PlanCreate: {
@@ -4943,6 +5098,16 @@ export interface components {
              * @default []
              */
             nfe_skus: string[];
+            /**
+             * Deliverables
+             * @default
+             */
+            deliverables: string;
+            /**
+             * Handouts
+             * @default
+             */
+            handouts: string;
         };
         /** PlanPatch */
         PlanPatch: {
@@ -4952,6 +5117,10 @@ export interface components {
             active?: boolean | null;
             /** Nfe Skus */
             nfe_skus?: string[] | null;
+            /** Deliverables */
+            deliverables?: string | null;
+            /** Handouts */
+            handouts?: string | null;
         };
         /** SalespersonOut */
         SalespersonOut: {
@@ -5082,6 +5251,8 @@ export interface components {
             status: string;
             /** Notes */
             notes?: string | null;
+            /** Contract Extras */
+            contract_extras?: string | null;
             /** Contract Signed At */
             contract_signed_at?: string | null;
             /**
@@ -5157,6 +5328,11 @@ export interface components {
              * @default
              */
             notes: string;
+            /**
+             * Contract Extras
+             * @default
+             */
+            contract_extras: string;
         };
         /**
          * InvoiceMode
@@ -5226,16 +5402,109 @@ export interface components {
             status?: components["schemas"]["SaleStatus"] | null;
             /** Notes */
             notes?: string | null;
+            /** Contract Extras */
+            contract_extras?: string | null;
         };
         /** ContractSignatureIn */
         ContractSignatureIn: {
             /** Attachment Id */
-            attachment_id: number;
+            attachment_id?: number | null;
         };
         /** SignedFileOut */
         SignedFileOut: {
             /** Url */
             url: string;
+        };
+        /** ContractOut */
+        ContractOut: {
+            /** Html */
+            html: string;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Edited */
+            edited: boolean;
+        };
+        /** ContractIn */
+        ContractIn: {
+            /** Html */
+            html: string;
+        };
+        /** PartnerOut */
+        PartnerOut: {
+            /** ID */
+            id?: number | null;
+            /** Name */
+            name: string;
+            /** Cpf */
+            cpf: string;
+            /** Nationality */
+            nationality?: string | null;
+            /** Marital Status */
+            marital_status?: string | null;
+            /** Address */
+            address?: string | null;
+            /** Email */
+            email?: string | null;
+        };
+        /** PartnerIn */
+        PartnerIn: {
+            /** Name */
+            name: string;
+            /** Cpf */
+            cpf: string;
+            /**
+             * Nationality
+             * @default
+             */
+            nationality: string;
+            /**
+             * Marital Status
+             * @default
+             */
+            marital_status: string;
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /**
+             * Email
+             * @default
+             */
+            email: string | "";
+        };
+        /** PartnerPatch */
+        PartnerPatch: {
+            /** Name */
+            name?: string | null;
+            /** Cpf */
+            cpf?: string | null;
+            /** Nationality */
+            nationality?: string | null;
+            /** Marital Status */
+            marital_status?: string | null;
+            /** Address */
+            address?: string | null;
+            /** Email */
+            email?: string | "" | null;
+        };
+        /** ContractTemplateIO */
+        ContractTemplateIO: {
+            /** Html */
+            html: string;
+            /**
+             * Placeholders
+             * @default []
+             */
+            placeholders: string[];
         };
         /** ContractSignedIn */
         ContractSignedIn: {
@@ -10289,6 +10558,236 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SignedFileOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_get_contract_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractOut"] | null;
+                };
+            };
+        };
+    };
+    api_endpoints_sales_update_contract_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_generate_contract_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_contract_pdf_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_endpoints_sales_list_partners_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_create_partner_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_delete_partner_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: number;
+                partner_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_endpoints_sales_update_partner_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: number;
+                partner_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_get_contract_template_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractTemplateIO"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_update_contract_template_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractTemplateIO"];
                 };
             };
         };

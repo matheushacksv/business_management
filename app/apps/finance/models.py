@@ -74,6 +74,9 @@ class Contact(models.Model):
     address_number = models.CharField(max_length=20, blank=True)
     address_complement = models.CharField(max_length=60, blank=True)
     address_district = models.CharField(max_length=60, blank=True)
+    address_street = models.CharField(max_length=120, blank=True)
+    address_city = models.CharField(max_length=80, blank=True)
+    address_state = models.CharField(max_length=2, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -91,6 +94,24 @@ class Contact(models.Model):
 
     def __str__(self):
         return self.name
+
+@pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
+class ContactPartner(models.Model):
+    """Partner (sócio) of a customer company: qualified in the contract and signs it."""
+
+    contact = models.ForeignKey(Contact, on_delete=models.CASCADE, related_name='partners')
+    name = models.CharField(max_length=160)
+    cpf = models.CharField(max_length=11)
+    nationality = models.CharField(max_length=60, blank=True)
+    marital_status = models.CharField(max_length=60, blank=True)
+    address = models.CharField(max_length=300, blank=True)  # residential, free text
+    email = models.EmailField(max_length=100, blank=True)
+    position = models.PositiveSmallIntegerField(default=0)  # order in the contract
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['position', 'id']
+
 
 @pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
 class Account(models.Model):

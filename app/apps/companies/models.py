@@ -13,6 +13,9 @@ class Company(models.Model):
         max_digits=14, decimal_places=2, default=Decimal('0')
     )
     tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal('10'))  # % on revenue, base of commissions
+    # Contract (CONTRATADO): qualification paragraph (`**x**` = bold) and the city of the signature line
+    contract_qualification = models.TextField(blank=True)
+    contract_city = models.CharField(max_length=80, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -6543,6 +6543,403 @@
     ]
    }
   },
+  "/api/sale/{sale_id}/contract": {
+   "get": {
+    "operationId": "api_endpoints_sales_get_contract_endpoint",
+    "summary": "Get Contract Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/ContractOut"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "put": {
+    "operationId": "api_endpoints_sales_update_contract_endpoint",
+    "summary": "Update Contract Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ContractOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ContractIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/sale/{sale_id}/contract/generate": {
+   "post": {
+    "operationId": "api_endpoints_sales_generate_contract_endpoint",
+    "summary": "Generate Contract Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ContractOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/sale/{sale_id}/contract/pdf": {
+   "get": {
+    "operationId": "api_endpoints_sales_contract_pdf_endpoint",
+    "summary": "Contract Pdf Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/sale/{sale_id}/partners": {
+   "get": {
+    "operationId": "api_endpoints_sales_list_partners_endpoint",
+    "summary": "List Partners Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PartnerOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "post": {
+    "operationId": "api_endpoints_sales_create_partner_endpoint",
+    "summary": "Create Partner Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PartnerOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PartnerIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/sale/{sale_id}/partners/{partner_id}": {
+   "patch": {
+    "operationId": "api_endpoints_sales_update_partner_endpoint",
+    "summary": "Update Partner Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      },
+      "required": true
+     },
+     {
+      "in": "path",
+      "name": "partner_id",
+      "schema": {
+       "title": "Partner Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PartnerOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PartnerPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "delete": {
+    "operationId": "api_endpoints_sales_delete_partner_endpoint",
+    "summary": "Delete Partner Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      },
+      "required": true
+     },
+     {
+      "in": "path",
+      "name": "partner_id",
+      "schema": {
+       "title": "Partner Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No Content"
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/contract-template": {
+   "get": {
+    "operationId": "api_endpoints_sales_get_contract_template_endpoint",
+    "summary": "Get Contract Template Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ContractTemplateIO"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "put": {
+    "operationId": "api_endpoints_sales_update_contract_template_endpoint",
+    "summary": "Update Contract Template Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ContractTemplateIO"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ContractIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/sale/{sale_id}/contract/signed": {
    "put": {
     "operationId": "api_endpoints_sales_set_contract_signed_endpoint",
@@ -14268,6 +14665,29 @@
        }
       ],
       "title": "Pipedrive Label"
+     },
+     "contract_qualification": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contract Qualification"
+     },
+     "contract_city": {
+      "anyOf": [
+       {
+        "maxLength": 80,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contract City"
      }
     },
     "required": [
@@ -14316,6 +14736,17 @@
       "default": "",
       "maxLength": 120,
       "title": "Pipedrive Label",
+      "type": "string"
+     },
+     "contract_qualification": {
+      "default": "",
+      "title": "Contract Qualification",
+      "type": "string"
+     },
+     "contract_city": {
+      "default": "",
+      "maxLength": 80,
+      "title": "Contract City",
       "type": "string"
      }
     },
@@ -14392,6 +14823,29 @@
        }
       ],
       "title": "Pipedrive Label"
+     },
+     "contract_qualification": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contract Qualification"
+     },
+     "contract_city": {
+      "anyOf": [
+       {
+        "maxLength": 80,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contract City"
      }
     },
     "title": "CompanyUpdateDTO",
@@ -14643,6 +15097,42 @@
       ],
       "title": "Address District"
      },
+     "address_street": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address Street"
+     },
+     "address_city": {
+      "anyOf": [
+       {
+        "maxLength": 80,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address City"
+     },
+     "address_state": {
+      "anyOf": [
+       {
+        "maxLength": 2,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address State"
+     },
      "created_at": {
       "format": "date-time",
       "title": "Created At",
@@ -14736,6 +15226,24 @@
      "address_district": {
       "default": "",
       "title": "Address District",
+      "type": "string"
+     },
+     "address_street": {
+      "default": "",
+      "maxLength": 120,
+      "title": "Address Street",
+      "type": "string"
+     },
+     "address_city": {
+      "default": "",
+      "maxLength": 80,
+      "title": "Address City",
+      "type": "string"
+     },
+     "address_state": {
+      "default": "",
+      "maxLength": 2,
+      "title": "Address State",
       "type": "string"
      }
     },
@@ -14871,6 +15379,42 @@
        }
       ],
       "title": "Address District"
+     },
+     "address_street": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address Street"
+     },
+     "address_city": {
+      "anyOf": [
+       {
+        "maxLength": 80,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address City"
+     },
+     "address_state": {
+      "anyOf": [
+       {
+        "maxLength": 2,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address State"
      }
     },
     "title": "PatchContact",
@@ -19234,6 +19778,28 @@
        }
       ],
       "title": "Nfe Skus"
+     },
+     "deliverables": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Deliverables"
+     },
+     "handouts": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Handouts"
      }
     },
     "required": [
@@ -19256,6 +19822,16 @@
       },
       "title": "Nfe Skus",
       "type": "array"
+     },
+     "deliverables": {
+      "default": "",
+      "title": "Deliverables",
+      "type": "string"
+     },
+     "handouts": {
+      "default": "",
+      "title": "Handouts",
+      "type": "string"
      }
     },
     "required": [
@@ -19302,6 +19878,28 @@
        }
       ],
       "title": "Nfe Skus"
+     },
+     "deliverables": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Deliverables"
+     },
+     "handouts": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Handouts"
      }
     },
     "title": "PlanPatch",
@@ -19771,6 +20369,17 @@
       ],
       "title": "Notes"
      },
+     "contract_extras": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contract Extras"
+     },
      "contract_signed_at": {
       "anyOf": [
        {
@@ -19991,6 +20600,11 @@
      "notes": {
       "default": "",
       "title": "Notes",
+      "type": "string"
+     },
+     "contract_extras": {
+      "default": "",
+      "title": "Contract Extras",
       "type": "string"
      }
     },
@@ -20343,6 +20957,17 @@
        }
       ],
       "title": "Notes"
+     },
+     "contract_extras": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contract Extras"
      }
     },
     "title": "PatchSale",
@@ -20351,13 +20976,17 @@
    "ContractSignatureIn": {
     "properties": {
      "attachment_id": {
-      "title": "Attachment Id",
-      "type": "integer"
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Attachment Id"
      }
     },
-    "required": [
-     "attachment_id"
-    ],
     "title": "ContractSignatureIn",
     "type": "object"
    },
@@ -20372,6 +21001,283 @@
      "url"
     ],
     "title": "SignedFileOut",
+    "type": "object"
+   },
+   "ContractOut": {
+    "properties": {
+     "html": {
+      "title": "Html",
+      "type": "string"
+     },
+     "generated_at": {
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     },
+     "edited": {
+      "title": "Edited",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "html",
+     "generated_at",
+     "updated_at",
+     "edited"
+    ],
+    "title": "ContractOut",
+    "type": "object"
+   },
+   "ContractIn": {
+    "properties": {
+     "html": {
+      "title": "Html",
+      "type": "string"
+     }
+    },
+    "required": [
+     "html"
+    ],
+    "title": "ContractIn",
+    "type": "object"
+   },
+   "PartnerOut": {
+    "properties": {
+     "id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "ID"
+     },
+     "name": {
+      "maxLength": 160,
+      "title": "Name",
+      "type": "string"
+     },
+     "cpf": {
+      "maxLength": 11,
+      "title": "Cpf",
+      "type": "string"
+     },
+     "nationality": {
+      "anyOf": [
+       {
+        "maxLength": 60,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nationality"
+     },
+     "marital_status": {
+      "anyOf": [
+       {
+        "maxLength": 60,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Marital Status"
+     },
+     "address": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address"
+     },
+     "email": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
+     }
+    },
+    "required": [
+     "name",
+     "cpf"
+    ],
+    "title": "PartnerOut",
+    "type": "object"
+   },
+   "PartnerIn": {
+    "properties": {
+     "name": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "cpf": {
+      "title": "Cpf",
+      "type": "string"
+     },
+     "nationality": {
+      "default": "",
+      "maxLength": 60,
+      "title": "Nationality",
+      "type": "string"
+     },
+     "marital_status": {
+      "default": "",
+      "maxLength": 60,
+      "title": "Marital Status",
+      "type": "string"
+     },
+     "address": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Address",
+      "type": "string"
+     },
+     "email": {
+      "anyOf": [
+       {
+        "format": "email",
+        "type": "string"
+       },
+       {
+        "const": "",
+        "type": "string"
+       }
+      ],
+      "default": "",
+      "title": "Email"
+     }
+    },
+    "required": [
+     "name",
+     "cpf"
+    ],
+    "title": "PartnerIn",
+    "type": "object"
+   },
+   "PartnerPatch": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 160,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "cpf": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cpf"
+     },
+     "nationality": {
+      "anyOf": [
+       {
+        "maxLength": 60,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nationality"
+     },
+     "marital_status": {
+      "anyOf": [
+       {
+        "maxLength": 60,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Marital Status"
+     },
+     "address": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address"
+     },
+     "email": {
+      "anyOf": [
+       {
+        "format": "email",
+        "type": "string"
+       },
+       {
+        "const": "",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
+     }
+    },
+    "title": "PartnerPatch",
+    "type": "object"
+   },
+   "ContractTemplateIO": {
+    "properties": {
+     "html": {
+      "title": "Html",
+      "type": "string"
+     },
+     "placeholders": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Placeholders",
+      "type": "array"
+     }
+    },
+    "required": [
+     "html"
+    ],
+    "title": "ContractTemplateIO",
     "type": "object"
    },
    "ContractSignedIn": {

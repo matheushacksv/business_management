@@ -4,13 +4,16 @@ import secrets
 from decimal import Decimal
 
 import pghistory
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
 from django.db.models import Case, DateField, DecimalField, Exists, F, OuterRef, ProtectedError, Q, Subquery, Sum, Value, When
 from django.utils import timezone
 from django.db.models.functions import Coalesce, Greatest, TruncDate, TruncMonth
 
+from apps.attachments.models import Attachment
 from apps.companies.models import MonthlyTax
 from apps.companies.services import list_companies_service
 from apps.finance.models import Contact, SalePart, SubGroup, Transaction, TransactionSeries, TransactionStatus, TransactionType
@@ -79,8 +82,8 @@ def _skus(skus: list[str]) -> list[str]:
     return [s.strip() for s in skus if s.strip()]
 
 
-def create_plan_service(*, name: str, nfe_skus: list[str] | None = None) -> Plan:
-    return _create_named(Plan, name=name, nfe_skus=_skus(nfe_skus or []))
+def create_plan_service(*, name: str, nfe_skus: list[str] | None = None, deliverables: str = '', handouts: str = '') -> Plan:
+    return _create_named(Plan, name=name, nfe_skus=_skus(nfe_skus or []), deliverables=deliverables.strip(), handouts=handouts.strip())
 
 
 def list_plans_service(*, active: bool | None = None):
@@ -91,6 +94,9 @@ def list_plans_service(*, active: bool | None = None):
 def update_plan_service(*, plan_id: int, **fields) -> Plan:
     if 'nfe_skus' in fields:
         fields['nfe_skus'] = _skus(fields['nfe_skus'])
+    for field in ('deliverables', 'handouts'):
+        if field in fields:
+            fields[field] = fields[field].strip()
     return _update_named(Plan.objects.get(pk=plan_id), **fields)
 
 
@@ -183,7 +189,7 @@ def create_sale_service(*, user: User, company_id: int, date: dt.date, amount: D
                         commission_values: dict | None = None, **fields) -> Sale:
     company = list_companies_service(user=user).get(pk=company_id)
     _check_sale_refs(**{k: fields.get(k) for k in SALE_REFS})
-    for field in ('payment_method', 'payment_terms', 'notes'):
+    for field in ('payment_method', 'payment_terms', 'notes', 'contract_extras'):
         if field in fields:
             fields[field] = fields[field].strip()
     try:
@@ -239,7 +245,7 @@ def update_sale_service(*, user: User, sale_id: int, **fields) -> Sale:
     # ponytail: company is immutable, like transactions (receivables belong to it)
     sale = _sales_for(user).get(pk=sale_id)
     _check_sale_refs(**{k: fields.get(k) for k in SALE_REFS})
-    for field in ('payment_method', 'payment_terms', 'notes'):
+    for field in ('payment_method', 'payment_terms', 'notes', 'contract_extras'):
         if field in fields:
             fields[field] = fields[field].strip()
     previous = {field: getattr(sale, field) for field, *_ in ROLES if field in fields and fields[field] != getattr(sale, field)}
@@ -628,39 +634,59 @@ def _phone_digits(phone: str) -> str:
     return digits[2:] if len(digits) > 11 and digits.startswith('55') else digits
 
 
-def request_contract_signature_service(*, user: User, sale_id: int, attachment_id: int) -> ContractSignature:
-    """Sends one PDF attached to the sale to the customer; a pending previous document is replaced."""
+def _signer(config: ZapSignConfig, name: str, email: str, phone: str = '') -> dict:
+    auth_mode = 'assinaturaTela-tokenEmail' if config.email_code and email else 'assinaturaTela'
+    signer = {'name': name, 'lock_name': True, 'auth_mode': auth_mode,
+              'send_automatic_email': config.send_email, 'require_selfie_photo': config.require_selfie,
+              'send_automatic_whatsapp': False}
+    if email:
+        signer.update(email=email, lock_email=True)
+    if phone := _phone_digits(phone):
+        signer.update(phone_country='55', phone_number=phone)
+    return signer
+
+
+def request_contract_signature_service(*, user: User, sale_id: int, attachment_id: int | None = None) -> ContractSignature:
+    """Sends the contract to the customer (and the partners with an e-mail): the sale's generated contract rendered
+    to PDF and saved as an attachment, or one PDF already attached (`attachment_id`). A pending previous document is replaced."""
+    from apps.sales.contract import contract_pdf, get_contract_service
     config = ZapSignConfig.get()
     zapsign.check_configured(config)
     sale = _sales_for(user).select_related('contact').get(pk=sale_id)
     contact = sale.contact
     if contact is None:
         raise ValidationError('Informe o cliente da venda')
-    attachment = sale.attachments.filter(pk=attachment_id).first()  # type:ignore
-    if attachment is None or not attachment.name.lower().endswith('.pdf'):
-        raise ValidationError('Escolha um PDF da venda')
+    name = f'Contrato - {contact.name} - {sale.date:%d/%m/%Y}'
+    if attachment_id is None:
+        contract = get_contract_service(user=user, sale_id=sale_id)
+        if contract is None:
+            raise ValidationError('Gere o contrato primeiro')
+        pdf, attachment = contract_pdf(contract), None
+    else:
+        attachment = sale.attachments.filter(pk=attachment_id).first()  # type:ignore
+        if attachment is None or not attachment.name.lower().endswith('.pdf'):
+            raise ValidationError('Escolha um PDF da venda')
+        with attachment.file.open('rb') as f:
+            pdf = f.read()
     if config.send_email and not contact.email:
         raise ValidationError(f'Cadastre o e-mail de {contact.name}')
-    with attachment.file.open('rb') as f:
-        pdf = f.read()
     previous = ContractSignature.objects.filter(sale=sale).first()
     if previous and previous.status == SignatureStatus.PENDING:  # a signed one is kept on ZapSign
         _delete_on_zapsign(previous)
-    auth_mode = 'assinaturaTela-tokenEmail' if config.email_code and contact.email else 'assinaturaTela'
-    signer = {'name': contact.name, 'lock_name': True, 'auth_mode': auth_mode,
-              'send_automatic_email': config.send_email, 'require_selfie_photo': config.require_selfie,
-              'send_automatic_whatsapp': False}
-    if contact.email:
-        signer.update(email=contact.email, lock_email=True)
-    if phone := _phone_digits(contact.phone):
-        signer.update(phone_country='55', phone_number=phone)
+    signers = [_signer(config, contact.name, contact.email, contact.phone)]
+    signers += [_signer(config, p.name, p.email) for p in contact.partners.exclude(email='')]
     doc = zapsign.request('POST', '/docs/', {
-        'name': f'Contrato - {contact.name} - {sale.date:%d/%m/%Y}'[:255],
+        'name': name[:255],
         'base64_pdf': base64.b64encode(pdf).decode(), 'lang': 'pt-br', 'disable_signer_emails': not config.send_email,
         'external_id': f'contract-{sale.pk}',
-        'signers': [signer],
+        'signers': signers,
     })
     with transaction.atomic(), pghistory.context(user=user.pk):
+        if attachment is None:  # keep what was sent
+            Attachment.objects.create(
+                content_type=ContentType.objects.get_for_model(Sale), object_id=sale.pk,
+                file=ContentFile(pdf, name=f'{name}.pdf'), name=f'{name}.pdf'[:255], mime_type='application/pdf',
+                size=len(pdf), uploaded_by=user)
         signature, _ = ContractSignature.objects.update_or_create(
             sale=sale,
             defaults={'doc_token': doc['token'], 'sign_url': doc['signers'][0]['sign_url'],

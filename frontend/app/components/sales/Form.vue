@@ -50,7 +50,7 @@ async function submit() {
   try {
     const saved = s
       ? await unwrap(api.PATCH('/api/sale/{sale_id}', { params: { path: { sale_id: s.id! } }, body }))
-      : await unwrap(api.POST('/api/sale', { body: { ...body, company_id: state.company_id } }))
+      : await unwrap(api.POST('/api/sale', { body: { ...body, company_id: state.company_id, contract_extras: '' } }))
     notifySuccess(s ? 'Venda atualizada' : 'Venda registrada')
     emit('saved', saved.id!)
   } catch (e) {

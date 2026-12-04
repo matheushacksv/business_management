@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.text import slugify
@@ -9,8 +10,14 @@ from api.schemas.sales_dto import (
     CreateAdjustment,
     PayAdjustments,
     CommissionFilters,
+    ContractIn,
+    ContractOut,
     ContractSignatureIn,
     ContractSignedIn,
+    ContractTemplateIO,
+    PartnerIn,
+    PartnerOut,
+    PartnerPatch,
     CommissionOut,
     CreateCommission,
     PatchCommission,
@@ -46,7 +53,7 @@ from api.schemas.sales_dto import (
 )
 from api.schemas.transactions_dto import TransactionOut
 from apps.finance.exporter import XLSX_CONTENT_TYPE
-from apps.sales import selectors, services
+from apps.sales import contract, selectors, services
 from apps.sales.models import SalesConfig
 from apps.sales.exporter import commissions_xlsx, sales_report_xlsx
 from apps.sales.statement_pdf import statement_pdf
@@ -190,6 +197,74 @@ def revoke_contract_signature_endpoint(request, sale_id: int):
 @require_permission('sales', VIEW)
 def contract_signature_file_endpoint(request, sale_id: int):
     return {'url': services.contract_signed_file_service(user=request.user, sale_id=sale_id)}
+
+
+@router.get('/sale/{sale_id}/contract', response=ContractOut | None)
+@require_permission('sales', VIEW)
+def get_contract_endpoint(request, sale_id: int):
+    return contract.get_contract_service(user=request.user, sale_id=sale_id)
+
+
+@router.post('/sale/{sale_id}/contract/generate', response=ContractOut)
+@require_permission('sales', CHANGE)
+def generate_contract_endpoint(request, sale_id: int):
+    return contract.generate_contract_service(user=request.user, sale_id=sale_id)
+
+
+@router.put('/sale/{sale_id}/contract', response=ContractOut)
+@require_permission('sales', CHANGE)
+def update_contract_endpoint(request, sale_id: int, data: ContractIn):
+    return contract.update_contract_service(user=request.user, sale_id=sale_id, html=data.html)
+
+
+@router.get('/sale/{sale_id}/contract/pdf')
+@require_permission('sales', VIEW)
+def contract_pdf_endpoint(request, sale_id: int):
+    draft = contract.get_contract_service(user=request.user, sale_id=sale_id)
+    if draft is None:
+        raise ValidationError('Gere o contrato primeiro')
+    response = HttpResponse(contract.contract_pdf(draft), content_type='application/pdf')
+    response['Content-Disposition'] = f'inline; filename="contrato-{sale_id}.pdf"'
+    return response
+
+
+@router.get('/sale/{sale_id}/partners', response=list[PartnerOut])
+@require_permission('sales', VIEW)
+def list_partners_endpoint(request, sale_id: int):
+    return contract.list_partners_service(user=request.user, sale_id=sale_id)
+
+
+@router.post('/sale/{sale_id}/partners', response={201: PartnerOut})
+@require_permission('sales', CHANGE)
+def create_partner_endpoint(request, sale_id: int, data: PartnerIn):
+    return 201, contract.create_partner_service(user=request.user, sale_id=sale_id, **data.dict())
+
+
+@router.patch('/sale/{sale_id}/partners/{partner_id}', response=PartnerOut)
+@require_permission('sales', CHANGE)
+def update_partner_endpoint(request, sale_id: int, partner_id: int, data: PartnerPatch):
+    fields = {k: v for k, v in data.dict(exclude_unset=True).items() if v is not None}
+    return contract.update_partner_service(user=request.user, sale_id=sale_id, partner_id=partner_id, **fields)
+
+
+@router.delete('/sale/{sale_id}/partners/{partner_id}', response={204: None})
+@require_permission('sales', CHANGE)
+def delete_partner_endpoint(request, sale_id: int, partner_id: int):
+    contract.delete_partner_service(user=request.user, sale_id=sale_id, partner_id=partner_id)
+    return 204, None
+
+
+@router.get('/contract-template', response=ContractTemplateIO)
+@require_permission('sales', VIEW)
+def get_contract_template_endpoint(request):
+    return {'html': SalesConfig.get().contract_template, 'placeholders': contract.PLACEHOLDERS}
+
+
+@router.put('/contract-template', response=ContractTemplateIO)
+@require_permission('sales', CHANGE)
+def update_contract_template_endpoint(request, data: ContractIn):
+    config = contract.update_contract_template_service(html=data.html)
+    return {'html': config.contract_template, 'placeholders': contract.PLACEHOLDERS}
 
 
 @router.put('/sale/{sale_id}/contract/signed', response=SaleOut)

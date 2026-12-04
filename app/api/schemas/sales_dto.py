@@ -5,6 +5,7 @@ from typing import Literal
 from ninja import ModelSchema, Schema
 from pydantic import EmailStr, Field, model_validator
 
+from apps.finance.models import ContactPartner
 from apps.sales.models import CommissionDue, CommissionKind, InvoiceMode, Plan, Product, Sale, Salesperson, SaleStatus, SignatureStatus
 
 
@@ -19,10 +20,14 @@ class ProductPatch(Schema):
 
 class PlanCreate(NamedCreate):
     nfe_skus: list[str] = []
+    deliverables: str = ''
+    handouts: str = ''
 
 
 class PlanPatch(ProductPatch):
     nfe_skus: list[str] | None = None
+    deliverables: str | None = None
+    handouts: str | None = None
 
 
 class SalespersonCreate(NamedCreate):
@@ -50,7 +55,7 @@ class ProductOut(ModelSchema):
 class PlanOut(ModelSchema):
     class Meta:
         model = Plan
-        fields = ['id', 'name', 'active', 'nfe_skus']
+        fields = ['id', 'name', 'active', 'nfe_skus', 'deliverables', 'handouts']
 
 
 class SalespersonOut(ModelSchema):
@@ -77,6 +82,7 @@ class CreateSale(Schema):
     invoice_mode: InvoiceMode = InvoiceMode.SPLIT
     status: SaleStatus = SaleStatus.ACTIVE
     notes: str = ''
+    contract_extras: str = ''
 
 
 class PatchSale(Schema):
@@ -94,6 +100,7 @@ class PatchSale(Schema):
     invoice_mode: InvoiceMode | None = None
     status: SaleStatus | None = None
     notes: str | None = None
+    contract_extras: str | None = None
 
     @model_validator(mode='after')
     def reject_null_on_required(self):
@@ -131,7 +138,7 @@ class SaleOut(ModelSchema):
     class Meta:
         model = Sale
         fields = ['id', 'date', 'amount', 'payment_method', 'payment_terms', 'installments_count', 'invoice_mode',
-                  'status', 'notes', 'contract_signed_at', 'created_at', 'updated_at']
+                  'status', 'notes', 'contract_extras', 'contract_signed_at', 'created_at', 'updated_at']
 
     @staticmethod
     def resolve_contract_signature(obj: Sale):
@@ -325,7 +332,47 @@ class PaySalary(Schema):
 
 
 class ContractSignatureIn(Schema):
-    attachment_id: int
+    attachment_id: int | None = None  # null = the generated contract
+
+
+class ContractOut(Schema):
+    html: str
+    generated_at: dt.datetime
+    updated_at: dt.datetime
+    edited: bool
+
+
+class ContractIn(Schema):
+    html: str
+
+
+class ContractTemplateIO(Schema):
+    html: str
+    placeholders: list[str] = []  # read only
+
+
+class PartnerIn(Schema):
+    name: str = Field(min_length=1, max_length=160)
+    cpf: str
+    nationality: str = Field('', max_length=60)
+    marital_status: str = Field('', max_length=60)
+    address: str = Field('', max_length=300)
+    email: EmailStr | Literal[''] = ''
+
+
+class PartnerPatch(Schema):
+    name: str | None = Field(None, min_length=1, max_length=160)
+    cpf: str | None = None
+    nationality: str | None = Field(None, max_length=60)
+    marital_status: str | None = Field(None, max_length=60)
+    address: str | None = Field(None, max_length=300)
+    email: EmailStr | Literal[''] | None = None
+
+
+class PartnerOut(ModelSchema):
+    class Meta:
+        model = ContactPartner
+        fields = ['id', 'name', 'cpf', 'nationality', 'marital_status', 'address', 'email']
 
 
 class ContractSignedIn(Schema):

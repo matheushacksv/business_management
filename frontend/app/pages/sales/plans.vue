@@ -17,6 +17,8 @@ const fields = [
   { key: 'name', label: 'Nome', required: true },
   { key: 'active', label: 'Ativo', type: 'switch' as const },
   { key: 'nfe_skus', label: 'Itens da NF-e (SKU no Bling)', type: 'tags' as const, placeholder: 'AP01' },
+  { key: 'deliverables', label: 'Entregáveis do contrato', type: 'textarea' as const },
+  { key: 'handouts', label: 'Apostilas do contrato', type: 'textarea' as const },
 ]
 </script>
 
@@ -25,7 +27,7 @@ const fields = [
     title="Catálogo" tabs="catalog" module="sales" singular="Plano"
     :columns="columns" :fields="fields" :search-keys="['name']"
     :load="() => unwrap(api.GET('/api/plan', { params: { query: {} } })) as Promise<Plan[]>"
-    :create="(d) => unwrap(api.POST('/api/plan', { body: { name: d.name, nfe_skus: d.nfe_skus } }))"
+    :create="(d) => unwrap(api.POST('/api/plan', { body: { name: d.name, nfe_skus: d.nfe_skus, deliverables: d.deliverables, handouts: d.handouts } }))"
     :update="(id, d) => unwrap(api.PATCH('/api/plan/{plan_id}', { params: { path: { plan_id: id } }, body: d }))"
     :remove="(id) => unwrap(api.DELETE('/api/plan/{plan_id}', { params: { path: { plan_id: id } } }))"
     @changed="lookups.refresh('plans')"

@@ -10,7 +10,7 @@ const props = defineProps<{ initialName?: string; contact?: Contact | null }>()
 const emit = defineEmits<{ created: [contact: Contact]; saved: [contact: Contact] }>()
 
 const { api, unwrap, notifyError, notifySuccess } = useApi()
-const blank = () => ({ name: '', kind: 'supplier' as 'customer' | 'supplier', company_name: '', document: '', email: '', phone: '', postal_code: '', address_number: '', address_complement: '', address_district: '' })
+const blank = () => ({ name: '', kind: 'supplier' as 'customer' | 'supplier', company_name: '', document: '', email: '', phone: '', postal_code: '', address_number: '', address_complement: '', address_district: '', address_street: '', address_city: '', address_state: '' })
 const state = reactive(blank())
 const saving = ref(false)
 const customer = computed(() => state.kind === 'customer')
@@ -21,7 +21,8 @@ watch(open, (isOpen) => {
   const c = props.contact
   Object.assign(state, blank(), c
     ? { name: c.name, kind: c.kind, company_name: c.company_name, document: c.document, email: c.email, phone: c.phone,
-        postal_code: c.postal_code, address_number: c.address_number, address_complement: c.address_complement, address_district: c.address_district }
+        postal_code: c.postal_code, address_number: c.address_number, address_complement: c.address_complement, address_district: c.address_district,
+        address_street: c.address_street, address_city: c.address_city, address_state: c.address_state }
     : { name: props.initialName?.trim() ?? '' })
 })
 
