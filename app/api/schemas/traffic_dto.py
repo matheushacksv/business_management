@@ -50,7 +50,26 @@ class TrafficMonthOut(Schema):
     roas: Decimal | None
 
 
+class TrafficSaleOut(Schema):
+    id: int
+    date: dt.date
+    contact_name: str
+    amount: Decimal
+    is_traffic: bool
+    campaign_id: str  # '' = not from an ad, or the ad is not known
+    campaign_name: str
+    month: str  # YYYY-MM
+
+
+class TrafficChargeOut(Schema):
+    id: int
+    date: dt.date
+    amount: Decimal
+
+
 class TrafficSummaryOut(Schema):
     totals: TrafficTotalsOut
     campaigns: list[TrafficCampaignOut]
     months: list[TrafficMonthOut]
+    sales: list[TrafficSaleOut]
+    charges: list[TrafficChargeOut]
