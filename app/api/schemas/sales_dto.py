@@ -5,7 +5,7 @@ from typing import Literal
 from ninja import ModelSchema, Schema
 from pydantic import EmailStr, Field, model_validator
 
-from apps.sales.models import CommissionDue, CommissionKind, InvoiceMode, Plan, Product, Sale, Salesperson, SaleStatus, SignatureStatus
+from apps.sales.models import AdjustmentKind, CommissionDue, CommissionKind, InvoiceMode, Plan, Product, Sale, Salesperson, SaleStatus, SignatureStatus
 
 
 class NamedCreate(Schema):
@@ -272,6 +272,7 @@ class CommissionOut(Schema):
 class CreateAdjustment(Schema):
     salesperson_id: int
     month: dt.date
+    kind: AdjustmentKind | None = None
     description: str = Field(min_length=1, max_length=200)
     amount: Decimal = Field(max_digits=14, decimal_places=2)
 
@@ -280,6 +281,7 @@ class AdjustmentOut(Schema):
     id: int
     salesperson_id: int
     month: dt.date
+    kind: AdjustmentKind
     description: str
     amount: Decimal
     payment_id: int | None

@@ -78,6 +78,7 @@ export const LABELS = {
   } as Record<string, string>,
   invoiceKind: { service: 'NF de Serviço', product: 'NF de Produto' } as Record<string, string>,
   action: { insert: 'Criou', update: 'Alterou', delete: 'Excluiu' } as Record<string, string>,
+  adjustmentKind: { bonus: 'Bônus', deduction: 'Desconto', other: 'Outros' } as Record<string, string>,
   // Legal kanban columns, in order (mirrors apps.legal.models.CaseStage)
   commissionKind: {
     seller: 'Vendedor', advisor: 'Assessor', scheduling: 'Agendamento', crm: 'Implementação de CRM', other: 'Outro',

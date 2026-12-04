@@ -20767,6 +20767,15 @@
     "title": "StatementParams",
     "type": "object"
    },
+   "AdjustmentKind": {
+    "enum": [
+     "bonus",
+     "deduction",
+     "other"
+    ],
+    "title": "AdjustmentKind",
+    "type": "string"
+   },
    "AdjustmentOut": {
     "properties": {
      "id": {
@@ -20781,6 +20790,9 @@
       "format": "date",
       "title": "Month",
       "type": "string"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/AdjustmentKind"
      },
      "description": {
       "title": "Description",
@@ -20818,6 +20830,7 @@
      "id",
      "salesperson_id",
      "month",
+     "kind",
      "description",
      "amount",
      "payment_id"
@@ -20974,6 +20987,16 @@
       "format": "date",
       "title": "Month",
       "type": "string"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AdjustmentKind"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "description": {
       "maxLength": 200,

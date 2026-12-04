@@ -23,9 +23,6 @@ const longMonth = (iso: string) => new Date(`${iso.slice(0, 7)}-15T12:00`).toLoc
   .replace(/^./, m => m.toUpperCase())
 const today = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })
   .replace(/ de (\p{L})/u, (_, m: string) => ` de ${m.toUpperCase()}`)
-const rule = (c: Commission) => c.percent != null
-  ? `${Number(c.percent).toLocaleString('pt-BR')}% de ${formatMoney(c.sale_amount)} − ${Number(c.tax_rate).toLocaleString('pt-BR')}% imp.`
-  : 'valor fixo'
 
 </script>
 
@@ -44,7 +41,6 @@ const rule = (c: Commission) => c.percent != null
         <tbody>
           <tr class="border-b border-default">
             <td class="py-2 font-medium text-highlighted">Fixo</td>
-            <td class="py-2" />
             <td class="py-2 text-right">
               <UBadge v-if="salary > 0" :label="data.salary_payment_id ? `Pago ${formatDate(data.salary_paid_on)}` : 'A pagar'"
                       :color="data.salary_payment_id ? 'success' : 'warning'" variant="subtle" size="sm" />
@@ -52,7 +48,7 @@ const rule = (c: Commission) => c.percent != null
             <td class="py-2 text-right text-highlighted">{{ formatMoney(salary) }}</td>
           </tr>
           <tr v-if="data.adjustments.length || editable" class="border-b border-default">
-            <td colspan="3" class="pt-4 pb-2 font-medium text-highlighted">
+            <td colspan="2" class="pt-4 pb-2 font-medium text-highlighted">
               Ajustes
               <UButton v-if="editable" icon="i-lucide-plus" size="xs" color="neutral" variant="ghost" aria-label="Adicionar ajuste"
                        class="ml-1" @click="emit('add')" />
@@ -60,12 +56,13 @@ const rule = (c: Commission) => c.percent != null
             <td class="pt-4 pb-2 text-right text-highlighted">{{ formatMoney(adjustmentsTotal) }}</td>
           </tr>
           <tr v-for="a in data.adjustments" :key="`a${a.id}`" class="border-b border-muted">
-            <td class="py-1.5 pl-3 text-toned">{{ a.description }}</td>
+            <td class="py-1.5 pl-3 text-toned">
+              <p>{{ a.description }}</p>
+              <p class="text-xs text-dimmed">{{ LABELS.adjustmentKind[a.kind] }}</p>
+            </td>
             <td class="py-1.5 text-right">
               <UButton v-if="editable && !a.payment_id" icon="i-lucide-trash-2" size="xs" color="neutral" variant="ghost"
                        aria-label="Remover ajuste" @click="emit('remove', a)" />
-            </td>
-            <td class="py-1.5 text-right">
               <UBadge :label="a.payment_id ? `Pago ${formatDate(a.paid_on)}` : 'A pagar'"
                       :color="a.payment_id ? 'success' : 'warning'" variant="subtle" size="sm" />
             </td>
@@ -73,7 +70,7 @@ const rule = (c: Commission) => c.percent != null
           </tr>
           <template v-for="g in groups" :key="g.kind">
             <tr class="border-b border-default">
-              <td colspan="3" class="pt-4 pb-2 font-medium text-highlighted">{{ LABELS.commissionKind[g.kind] }}</td>
+              <td colspan="2" class="pt-4 pb-2 font-medium text-highlighted">{{ LABELS.commissionKind[g.kind] }}</td>
               <td class="pt-4 pb-2 text-right text-highlighted">{{ formatMoney(g.total) }}</td>
             </tr>
             <tr v-for="c in g.rows" :key="c.id" class="border-b border-muted">
@@ -81,7 +78,6 @@ const rule = (c: Commission) => c.percent != null
                 <p class="text-toned">{{ c.contact_name ?? `Venda #${c.sale_id}` }}{{ c.description ? ` · ${c.description}` : '' }}</p>
                 <p class="text-xs text-dimmed">{{ formatDate(c.sale_date) }} · {{ c.company_name }}</p>
               </td>
-              <td class="py-1.5 text-right text-xs text-muted">{{ rule(c) }}</td>
               <td class="py-1.5 text-right">
                 <UBadge :label="c.payment_id ? `Paga ${formatDate(c.paid_on)}` : 'A pagar'"
                         :color="c.payment_id ? 'success' : 'warning'" variant="subtle" size="sm" />
@@ -90,7 +86,7 @@ const rule = (c: Commission) => c.percent != null
             </tr>
           </template>
           <tr>
-            <td colspan="3" class="pt-4 font-semibold text-highlighted">Total</td>
+            <td colspan="2" class="pt-4 font-semibold text-highlighted">Total</td>
             <td class="pt-4 text-right font-semibold text-highlighted">{{ formatMoney(total) }}</td>
           </tr>
         </tbody>
@@ -121,7 +117,7 @@ const rule = (c: Commission) => c.percent != null
           <h2>Ajustes</h2>
           <table class="st-table">
             <tbody>
-              <tr v-for="a in data.adjustments" :key="a.id"><td>{{ a.description }}</td><td>{{ formatMoney(a.amount) }}</td></tr>
+              <tr v-for="a in data.adjustments" :key="a.id"><td>{{ a.description }}<small>{{ LABELS.adjustmentKind[a.kind] }}</small></td><td>{{ formatMoney(a.amount) }}</td></tr>
               <tr class="st-sub"><td>Subtotal</td><td>{{ formatMoney(adjustmentsTotal) }}</td></tr>
             </tbody>
           </table>
@@ -129,15 +125,14 @@ const rule = (c: Commission) => c.percent != null
         <template v-for="g in groups" :key="g.kind">
           <h2>{{ LABELS.commissionKind[g.kind] }}</h2>
           <table class="st-table">
-            <thead><tr><th>Cliente</th><th>Venda</th><th>Regra</th><th>Valor</th></tr></thead>
+            <thead><tr><th>Cliente</th><th>Venda</th><th>Valor</th></tr></thead>
             <tbody>
               <tr v-for="c in g.rows" :key="c.id">
                 <td>{{ c.contact_name ?? `Venda #${c.sale_id}` }}{{ c.description ? ` · ${c.description}` : '' }}<small>{{ c.company_name }}</small></td>
                 <td>{{ formatDate(c.sale_date) }}</td>
-                <td>{{ rule(c) }}</td>
                 <td>{{ formatMoney(c.amount) }}</td>
               </tr>
-              <tr class="st-sub"><td colspan="3">Subtotal</td><td>{{ formatMoney(g.total) }}</td></tr>
+              <tr class="st-sub"><td colspan="2">Subtotal</td><td>{{ formatMoney(g.total) }}</td></tr>
             </tbody>
           </table>
         </template>

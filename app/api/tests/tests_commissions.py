@@ -1,3 +1,4 @@
+import importlib
 import io
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -197,9 +198,11 @@ class StatementShareTests(Base):
 
 
 class AdjustmentTests(Base):
-    def adjust(self, amount, description='Bônus meta'):
-        return self.api('post', '/adjustment', {'salesperson_id': self.matheus.pk, 'month': '2026-11-01',
-                                                'description': description, 'amount': amount})
+    def adjust(self, amount, description='Bônus meta', kind=None):
+        body = {'salesperson_id': self.matheus.pk, 'month': '2026-11-01', 'description': description, 'amount': amount}
+        if kind:
+            body['kind'] = kind
+        return self.api('post', '/adjustment', body)
 
     def test_bonus_and_deduction_paid_as_outflow_and_reversal(self):
         bonus = self.adjust('800').json()
@@ -215,6 +218,26 @@ class AdjustmentTests(Base):
         self.assertEqual(self.api('delete', f'/adjustment/{bonus["id"]}').status_code, 400)  # paid: locked
         Transaction.objects.filter(type=TransactionType.OUTFLOW).delete()  # reopens the bonus
         self.assertEqual(self.api('delete', f'/adjustment/{bonus["id"]}').status_code, 204)
+
+    def test_create_each_kind_and_statement_output(self):
+        for kind, amount in (('bonus', '100'), ('deduction', '-50'), ('other', '200')):
+            with self.subTest(kind=kind):
+                r = self.adjust(amount, description=f'Ajuste {kind}', kind=kind)
+                self.assertEqual(r.status_code, 201, r.content)
+                self.assertEqual(r.json()['kind'], kind)
+        st = self.api('get', f'/commission/statement?salesperson_id={self.matheus.pk}&month=2026-11-01').json()
+        self.assertEqual({a['description']: a['kind'] for a in st['adjustments']},
+                         {f'Ajuste {kind}': kind for kind in ('bonus', 'deduction', 'other')})
+
+    def test_kind_must_match_amount_sign(self):
+        for kind, amount in (('bonus', '-100'), ('deduction', '50'), ('other', '-200')):
+            with self.subTest(kind=kind):
+                self.assertEqual(self.adjust(amount, kind=kind).status_code, 400)
+
+    def test_migration_kind_mapping(self):
+        migration = importlib.import_module('apps.sales.migrations.0017_adjustment_kind')
+        self.assertEqual(migration.kind_for_amount(Decimal('0.01')), 'bonus')
+        self.assertEqual(migration.kind_for_amount(Decimal('-0.01')), 'deduction')
 
 
 class SalaryDeductionTests(Base):
@@ -293,7 +316,7 @@ class StatementPdfTests(Base):
         super().setUp()
         self.add(self.matheus, 'seller', percent='10')
         self.api('post', '/adjustment', {'salesperson_id': self.matheus.pk, 'month': '2026-11-01',
-                                         'description': 'Bônus meta', 'amount': '800'})
+                                         'kind': 'other', 'description': 'Vale', 'amount': '800'})
 
     def pdf(self, user=None):
         return self.api('get', f'/commission/statement/pdf?salesperson_id={self.matheus.pk}&month=2026-11-01', user=user)
@@ -305,7 +328,7 @@ class StatementPdfTests(Base):
         self.assertEqual(r['Content-Disposition'], 'inline; filename="demonstrativo-matheus-2026-11.pdf"')
         self.assertTrue(r.content.startswith(b'%PDF'))
         text = ''.join(page.extract_text() for page in PdfReader(io.BytesIO(r.content)).pages)
-        for expected in ('MATHEUS', 'Demonstrativo de comissões', 'Total a receber', '<<assinatura>>'):
+        for expected in ('MATHEUS', 'Demonstrativo de comissões', 'Total a receber', 'Outros', '<<assinatura>>'):
             self.assertIn(expected, text)
 
     def test_without_permission_denied_like_json(self):
