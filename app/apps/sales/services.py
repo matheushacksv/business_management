@@ -510,12 +510,22 @@ def pay_salary_service(*, user: User, salesperson_id: int, month: dt.date, date:
         amount = person.monthly_salary if amount is None else amount
         if amount <= 0:
             raise ValidationError(f'{person.name} has no fixed pay')
+        # open deductions are netted in the same transfer
+        deductions = list(Adjustment.objects.select_for_update()
+                          .filter(salesperson=person, month=month, amount__lt=0, payment__isnull=True))
+        net = amount + sum((a.amount for a in deductions), ZERO)
+        if net <= 0:
+            raise ValidationError('Descontos maiores que o fixo')
         tx = create_transaction_service(
-            user=user, company_id=company_id, subgroup_id=subgroup_id, date=date, amount=amount,
+            user=user, company_id=company_id, subgroup_id=subgroup_id, date=date, amount=net,
             type=TransactionType.OUTFLOW, status=TransactionStatus.REALIZED,
             contact_id=_contact_for(person).pk, reference=f'Fixo ref. {sales_month_for(month)[0]:%m/%Y}',
+            notes='\n'.join(f'{a.description}: {a.amount}' for a in deductions),
         )
         SalaryPayment.objects.create(salesperson=person, month=month, amount=amount, payment=tx)
+        for a in deductions:
+            a.payment = tx
+        Adjustment.objects.bulk_update(deductions, ['payment'])
     return tx
 
 
@@ -610,7 +620,7 @@ def delete_adjustment_service(*, user: User, adjustment_id: int) -> None:
 
 def pay_adjustments_service(*, user: User, salesperson_id: int, month: dt.date, date: dt.date,
                             company_id: int, subgroup_id: int) -> list[Transaction]:
-    """Open adjustments of the month: bonuses -> one outflow, deductions -> one reversal (inflow)."""
+    """Open adjustments of the month: bonuses -> one outflow, deductions still open (fixed pay already paid) -> one reversal (inflow)."""
     with transaction.atomic(), pghistory.context(user=user.pk):
         person = Salesperson.objects.get(pk=salesperson_id)
         items = list(Adjustment.objects.select_for_update()

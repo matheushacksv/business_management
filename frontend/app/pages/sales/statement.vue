@@ -109,6 +109,8 @@ const downloadSigned = () => openInTab(async () => (await unwrap(api.GET('/api/c
 const pendingCommissions = computed(() => (data.value?.commissions ?? []).filter(c => !c.payment_id))
 const salaryOpen = computed(() => !!data.value && !data.value.salary_payment_id && salary.value > 0)
 const pendingAdjustments = computed(() => (data.value?.adjustments ?? []).filter(a => !a.payment_id))
+// open deductions are netted in the fixed pay outflow
+const payAdjustments = computed(() => salaryOpen.value ? pendingAdjustments.value.filter(a => Number(a.amount) > 0) : pendingAdjustments.value)
 const canPay = computed(() => auth.can('sales', 'change') && auth.can('transactions', 'create'))
 const subgroupItems = computed(() => (lookups.cache.value.subgroups ?? [])
   .filter(s => !INFLOW_GROUPS.includes(s.group) && s.group !== 'transfer')
@@ -131,7 +133,7 @@ function openPay() {
 }
 const payReady = computed(() => !!pay.date
   && (!salaryOpen.value || (pay.company_id && pay.salary_subgroup_id))
-  && (!pendingAdjustments.value.length || (pay.company_id && pay.adjustment_subgroup_id))
+  && (!payAdjustments.value.length || (pay.company_id && pay.adjustment_subgroup_id))
   && (!pendingCommissions.value.length || pay.commission_subgroup_id))
 async function confirmPay() {
   pay.saving = true
@@ -142,7 +144,7 @@ async function confirmPay() {
         company_id: pay.company_id!, subgroup_id: pay.salary_subgroup_id!,
       } }))
     }
-    if (pendingAdjustments.value.length) {
+    if (payAdjustments.value.length) {
       await unwrap(api.POST('/api/adjustment/pay', { body: {
         salesperson_id: filters.salesperson!, month: `${filters.month}-01`, date: pay.date,
         company_id: pay.company_id!, subgroup_id: pay.adjustment_subgroup_id!,
@@ -257,13 +259,13 @@ async function removeAdjustment(a: { id: number; description: string }) {
           <UFormField label="Data do pagamento">
             <UInput v-model="pay.date" type="date" class="w-full" />
           </UFormField>
-          <UFormField v-if="salaryOpen || pendingAdjustments.length" label="Empresa (fixo e ajustes)">
+          <UFormField v-if="salaryOpen || payAdjustments.length" label="Empresa (fixo e ajustes)">
             <USelectMenu v-model="pay.company_id" :items="lookups.options.companies.value" value-key="value" class="w-full" />
           </UFormField>
           <UFormField v-if="salaryOpen" label="Subgrupo do fixo">
             <USelectMenu v-model="pay.salary_subgroup_id" :items="subgroupItems" value-key="value" class="w-full" />
           </UFormField>
-          <UFormField v-if="pendingAdjustments.length" label="Subgrupo dos ajustes">
+          <UFormField v-if="payAdjustments.length" label="Subgrupo dos ajustes">
             <USelectMenu v-model="pay.adjustment_subgroup_id" :items="subgroupItems" value-key="value" class="w-full" />
           </UFormField>
           <UFormField v-if="pendingCommissions.length" label="Subgrupo das comissões">

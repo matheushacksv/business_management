@@ -10,7 +10,7 @@ from pypdf import PdfReader
 from apps.companies.models import Company
 from apps.finance import services as finance
 from apps.finance.models import Contact, Group, Transaction, TransactionStatus, TransactionType
-from apps.sales.models import Commission, CommissionDue, Sale, SalesConfig, Salesperson, SaleStatus, StatementShare
+from apps.sales.models import Adjustment, Commission, CommissionDue, Sale, SalesConfig, SalaryPayment, Salesperson, SaleStatus, StatementShare
 from apps.users.models import Role, User
 from apps.users.permissions import PERMISSIONS
 
@@ -213,6 +213,55 @@ class AdjustmentTests(Base):
         self.assertEqual(self.api('delete', f'/adjustment/{bonus["id"]}').status_code, 400)  # paid: locked
         Transaction.objects.filter(type=TransactionType.OUTFLOW).delete()  # reopens the bonus
         self.assertEqual(self.api('delete', f'/adjustment/{bonus["id"]}').status_code, 204)
+
+
+class SalaryDeductionTests(Base):
+    def setUp(self):
+        super().setUp()
+        Salesperson.objects.filter(pk=self.matheus.pk).update(monthly_salary=Decimal('2500'))
+
+    def adjust(self, amount, description='Vale'):
+        r = self.api('post', '/adjustment', {'salesperson_id': self.matheus.pk, 'month': '2026-11-01',
+                                             'description': description, 'amount': amount})
+        self.assertEqual(r.status_code, 201, r.content)
+        return r.json()
+
+    def pay(self, path):
+        return self.api('post', path, {'salesperson_id': self.matheus.pk, 'month': '2026-11-01', 'date': '2026-11-05',
+                                       'company_id': self.company.pk, 'subgroup_id': self.subgroup.pk})
+
+    def test_deduction_netted_in_salary_outflow(self):
+        d = self.adjust('-657.89')
+        r = self.pay('/salary/pay')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual((r.json()['type'], Decimal(r.json()['amount'])), ('outflow', Decimal('1842.11')))
+        self.assertEqual(Adjustment.objects.get(pk=d['id']).payment_id, r.json()['id'])
+        self.assertIn('Vale: -657.89', r.json()['notes'])
+        self.assertEqual(SalaryPayment.objects.get().amount, Decimal('2500'))
+        self.assertEqual(self.pay('/adjustment/pay').status_code, 400)  # nothing left open
+        self.assertFalse(Transaction.objects.filter(type=TransactionType.INFLOW, adjustments_paid__isnull=False).exists())
+        Transaction.objects.get(pk=r.json()['id']).delete()  # reopens the deduction
+        self.assertIsNone(Adjustment.objects.get(pk=d['id']).payment_id)
+
+    def test_bonus_stays_for_adjustments_payment(self):
+        self.adjust('800', 'Bônus')
+        self.adjust('-300')
+        self.assertEqual(Decimal(self.pay('/salary/pay').json()['amount']), Decimal('2200'))
+        r = self.pay('/adjustment/pay')
+        self.assertEqual([(t['type'], Decimal(t['amount'])) for t in r.json()], [('outflow', Decimal('800.00'))])
+
+    def test_deduction_bigger_than_fixed_refused(self):
+        self.adjust('-2500')
+        self.assertEqual(self.pay('/salary/pay').status_code, 400)
+        self.assertFalse(SalaryPayment.objects.exists())
+        self.assertFalse(Transaction.objects.filter(type=TransactionType.OUTFLOW).exists())
+        self.assertIsNone(Adjustment.objects.get().payment_id)
+
+    def test_deduction_after_salary_is_reversal(self):
+        self.assertEqual(self.pay('/salary/pay').status_code, 200)
+        self.adjust('-300')
+        r = self.pay('/adjustment/pay')
+        self.assertEqual([(t['type'], Decimal(t['amount'])) for t in r.json()], [('inflow', Decimal('300.00'))])
 
 
 class MonthlyTaxTests(Base):
