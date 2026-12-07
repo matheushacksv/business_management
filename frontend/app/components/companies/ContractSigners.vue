@@ -56,7 +56,7 @@ async function save() {
     <h3 class="text-sm font-medium text-highlighted">Assinaturas do contrato</h3>
 
     <div class="space-y-2">
-      <p class="text-xs font-medium text-muted">Contratada</p>
+      <p class="text-xs font-medium text-muted">Contratado</p>
       <div class="grid grid-cols-6 items-end gap-2">
         <USelectMenu v-model="userId" :items="lookups.options.users.value" value-key="value" placeholder="Usuário do sistema" class="col-span-6" />
         <UInput v-model="contractor.name" placeholder="Nome" class="col-span-3" />

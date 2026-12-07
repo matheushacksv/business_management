@@ -33,7 +33,8 @@ DATA = Path(__file__).resolve().parents[2] / 'apps' / 'sales' / 'data'
 SEED = importlib.import_module('apps.sales.migrations.0019_seed_contract_data')
 TEMPLATE_SEED = importlib.import_module('apps.sales.migrations.0023_seed_contract_templates')
 OLD_MASTER = (DATA / 'contract_master.html').read_text(encoding='utf-8')  # the first master, as migration 0019 loaded it
-MASTER = TEMPLATE_SEED.convert_master(OLD_MASTER)
+RENAME = importlib.import_module('apps.sales.migrations.0025_contratado')
+MASTER = RENAME.rename(TEMPLATE_SEED.convert_master(OLD_MASTER))
 COMPANY_SEED = importlib.import_module('apps.companies.migrations.0007_seed_contract_text')
 
 
@@ -293,9 +294,9 @@ class SendTests(ContractBase):
         pdf = base64.b64decode(body['base64_pdf'])
         self.assertTrue(pdf.startswith(b'%PDF'))
         self.assertEqual(body['name'], 'Contrato - Fulano - 03/11/2026')
-        self.assertEqual([s['name'] for s in body['signers']], ['Fulano', 'Maria Souza'])
-        self.assertEqual(body['signers'][1]['email'], 'maria@test.com')
-        self.assertNotIn('phone_number', body['signers'][1])
+        self.assertEqual([s['name'] for s in body['signers']], ['Maria Souza'])
+        self.assertEqual(body['signers'][0]['email'], 'maria@test.com')
+        self.assertNotIn('phone_number', body['signers'][0])
         attachment = Attachment.objects.get(content_type=ContentType.objects.get_for_model(Sale), object_id=self.sale2.pk)
         self.assertEqual(attachment.name, 'Contrato - Fulano - 03/11/2026.pdf')
         with attachment.file.open('rb') as f:
@@ -497,7 +498,7 @@ class TemplateTests(UserMixin, ContractBase):
 
     def test_keys(self):
         self.assertEqual(self.api('get', '/contract-key').json(), KEYS)
-        self.assertEqual(KEYS[-3:], ['assinatura_contratante', 'assinatura_contratada', 'assinatura_testemunhas'])
+        self.assertEqual(KEYS[-3:], ['assinatura_contratante', 'assinatura_contratado', 'assinatura_testemunhas'])
 
 
 class DocxImportTests(UserMixin, ContractBase):
@@ -576,14 +577,26 @@ class SignaturePositionTests(SignersBase):
     def test_signer_order(self):
         sale = Sale.objects.select_related('company', 'contact').get(pk=self.sale2.pk)
         self.assertEqual([(s.role, s.name) for s in signers_of(sale)], [
-            ('client', 'Fulano'), ('client', 'Maria Souza'), ('client', 'João Lima'),
+            ('client', 'Maria Souza'), ('client', 'João Lima'),
             ('contractor', 'Henrique'), ('witness', 'Joelson'), ('witness', 'Leonardo')])
-        self.assertEqual(signers_of(sale)[3].document, 'CPF 118.317.879-46')
+        self.assertEqual(signers_of(sale)[2].document, 'CPF 118.317.879-46')
+
+    def test_person_client_signs_alone_even_with_partners(self):
+        Contact.objects.filter(pk=self.sale2.contact_id).update(document='12345678909')
+        sale = Sale.objects.select_related('company', 'contact').get(pk=self.sale2.pk)
+        self.assertEqual([s.name for s in signers_of(sale) if s.role == 'client'], ['Fulano'])
+
+    def test_rename_migration(self):
+        html = '<p>{{contratada}} {{assinatura_contratada}} {{contratada_nome}} {{cnpj_contratada}} {{razao_social}}</p>' \
+               '<p>distinto da CONTRATADA.</p><p>A <b>CONTRATADA</b> atuará, quando aplicável, apenas como intermediadora ou facilitadora da</p>'
+        self.assertEqual(RENAME.rename(html),
+                         '<p>{{contratado}} {{assinatura_contratado}} {{contratado_nome}} {{cnpj_contratado}} {{razao_social}}</p>'
+                         '<p>distinto do CONTRATADO.</p><p>O <b>CONTRATADO</b> atuará, quando aplicável, apenas como intermediador ou facilitador da</p>')
 
     def test_every_box_is_found_in_the_layout(self):
         pdf, positions = render_contract(self.generate())
         self.assertTrue(pdf.startswith(b'%PDF'))
-        self.assertEqual(set(positions), {'client-0', f'client-{self.partner.pk}', f'client-{self.partner2.pk}',
+        self.assertEqual(set(positions), {f'client-{self.partner.pk}', f'client-{self.partner2.pk}',
                                           f'contractor-{self.contractor.pk}', f'witness-{self.witness1.pk}', f'witness-{self.witness2.pk}'})
         for at in positions.values():
             self.assertGreaterEqual(at['page'], 0)
@@ -591,14 +604,14 @@ class SignaturePositionTests(SignersBase):
             self.assertTrue(at['left'] + at['width'] <= 100 and at['bottom'] + at['height'] <= 100)
             self.assertGreater(at['width'], 5)
         # two boxes side by side share the row; a different row has another height or page
-        first, second = positions['client-0'], positions[f'client-{self.partner.pk}']
+        first, second = positions[f'client-{self.partner.pk}'], positions[f'client-{self.partner2.pk}']
         self.assertTrue(second['left'] > first['left'] or second['page'] > first['page'] or second['bottom'] < first['bottom'])
 
     def test_the_pdf_shows_names_and_roles(self):
         from pypdf import PdfReader
         pdf, _ = render_contract(self.generate())
         text = ''.join(page.extract_text() for page in PdfReader(io.BytesIO(pdf)).pages)
-        for part in ('CONTRATANTE', 'Maria Souza', 'CONTRATADA', 'Henrique', 'CPF 118.317.879-46', 'TESTEMUNHA', 'Leonardo', 'CNPJ 81.585.365/0001-27'):
+        for part in ('CONTRATANTE', 'Maria Souza', 'CONTRATADO', 'Henrique', 'CPF 118.317.879-46', 'TESTEMUNHA', 'Leonardo', 'CNPJ 81.585.365/0001-27'):
             self.assertIn(part, text)
 
     def test_roles_without_signers_leave_no_box(self):
@@ -639,16 +652,16 @@ class MultiSignerSendTests(SignersBase):
         self.assertEqual(self.send().status_code, 200)
         signers = self.zapsign.calls[0][2]['signers']
         self.assertEqual([(s['name'], s['qualification']) for s in signers], [
-            ('Fulano', 'Contratante'), ('Maria Souza', 'Contratante'), ('João Lima', 'Contratante'),
-            ('Henrique', 'Contratada'), ('Joelson', 'Testemunha'), ('Leonardo', 'Testemunha')])
-        self.assertEqual([s['auth_mode'] for s in signers], ['assinaturaTela-tokenEmail'] * 3 + ['assinaturaTela', 'assinaturaTela-tokenEmail', 'assinaturaTela'])
-        self.assertEqual([s['require_selfie_photo'] for s in signers], [True] * 3 + [True, False, False])
+            ('Maria Souza', 'Contratante'), ('João Lima', 'Contratante'),
+            ('Henrique', 'Contratado'), ('Joelson', 'Testemunha'), ('Leonardo', 'Testemunha')])
+        self.assertEqual([s['auth_mode'] for s in signers], ['assinaturaTela-tokenEmail'] * 2 + ['assinaturaTela', 'assinaturaTela-tokenEmail', 'assinaturaTela'])
+        self.assertEqual([s['require_selfie_photo'] for s in signers], [True] * 2 + [True, False, False])
         self.assertTrue(all(s['lock_name'] and 'order_group' not in s for s in signers))  # no signing order
 
     def test_client_options_off_by_default(self):
         self.send()
         signers = self.zapsign.calls[0][2]['signers']
-        self.assertEqual({(s['auth_mode'], s['require_selfie_photo']) for s in signers[:3]}, {('assinaturaTela', False)})
+        self.assertEqual({(s['auth_mode'], s['require_selfie_photo']) for s in signers[:2]}, {('assinaturaTela', False)})
 
     def test_signatures_are_placed_where_the_blocks_are(self):
         self.send()
@@ -657,10 +670,10 @@ class MultiSignerSendTests(SignersBase):
         self.assertEqual(place[0][1], '/docs/doc1/place-signatures/')
         rubricas = place[0][2]['rubricas']
         self.assertEqual([r['signer_token'] for r in rubricas], [f'tok-{n}' for n in
-                         ('Fulano', 'Maria Souza', 'João Lima', 'Henrique', 'Joelson', 'Leonardo')])
+                         ('Maria Souza', 'João Lima', 'Henrique', 'Joelson', 'Leonardo')])
         _, positions = render_contract(SaleContract.objects.get(sale=self.sale2))
         expected = positions[f'contractor-{self.contractor.pk}']
-        sent = rubricas[3]
+        sent = rubricas[2]
         self.assertEqual((sent['page'], sent['type']), (expected['page'], 'signature'))
         self.assertAlmostEqual(sent['relative_position_left'], expected['left'], places=1)
         self.assertAlmostEqual(sent['relative_position_bottom'], expected['bottom'], places=1)
@@ -788,10 +801,10 @@ class ContractListTests(UserMixin, ContractBase):
 
 class TemplateSeedTests(TestCase):
     def test_master_conversion(self):
-        for marker in ('<style', 'class=', '<img', 'class="foot"', '{{contratada_nome}}'):
+        for marker in ('<style', 'class=', '<img', 'class="foot"', '{{contratado_nome}}'):
             self.assertNotIn(marker, MASTER)
         for key in KEYS:
-            if key not in ('contratada_nome', 'razao_social', 'cnpj_contratada'):  # old fixed signature lines and footer
+            if key not in ('contratado_nome', 'razao_social', 'cnpj_contratado'):  # old fixed signature lines and footer
                 self.assertIn('{{' + key + '}}', MASTER)
         self.assertIn('<p>1.1. O presente Contrato', MASTER)
         self.assertEqual(MASTER.count('<p>{{entregaveis}}</p>'), 1)

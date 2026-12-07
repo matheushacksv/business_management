@@ -28,9 +28,9 @@ from apps.sales.statement_pdf import MONTHS, money
 from apps.users.models import User
 
 DATA = Path(__file__).parent / 'data'
-PLACEHOLDERS = ['texto', 'contratada', 'contratada_nome', 'cnpj_contratada', 'cidade', 'razao_social', 'plano',
+PLACEHOLDERS = ['texto', 'contratado', 'contratado_nome', 'cnpj_contratado', 'cidade', 'razao_social', 'plano',
                 'entregaveis', 'adicionais', 'apostilas', 'forma_de_pagamento', 'metade', 'data_extenso']
-SIGNATURE_BLOCKS = {'assinatura_contratante': 'client', 'assinatura_contratada': 'contractor',
+SIGNATURE_BLOCKS = {'assinatura_contratante': 'client', 'assinatura_contratado': 'contractor',
                     'assinatura_testemunhas': 'witness'}  # filled when the PDF is rendered, from the company's signers
 KEYS = PLACEHOLDERS + list(SIGNATURE_BLOCKS)
 MAX_DOCX_SIZE = 20 * 1024 * 1024  # like the attachments
@@ -174,9 +174,9 @@ def _values(sale, partners: list[ContactPartner], missing: list[str]) -> dict[st
     legal_name = re.search(r'\*\*CONTRATADO:\s*(.+?)\*\*', company.contract_qualification)
     return {
         'texto': _qualification(contact, partners),
-        'contratada': _bold(company.contract_qualification),
-        'contratada_nome': html.escape(legal_name[1] if legal_name else company.name, quote=False),
-        'cnpj_contratada': _cnpj(company.cnpj),
+        'contratado': _bold(company.contract_qualification),
+        'contratado_nome': html.escape(legal_name[1] if legal_name else company.name, quote=False),
+        'cnpj_contratado': _cnpj(company.cnpj),
         'cidade': html.escape(company.contract_city, quote=False),
         'razao_social': html.escape(contact.company_name or contact.name, quote=False),
         'plano': html.escape(plan.name, quote=False),
@@ -413,20 +413,21 @@ class Signer:
     email_code: bool = False
 
 
-ROLE_LABEL = {'client': 'CONTRATANTE', 'contractor': 'CONTRATADA', 'witness': 'TESTEMUNHA'}
-QUALIFICATION = {'client': 'Contratante', 'contractor': 'Contratada', 'witness': 'Testemunha'}
+ROLE_LABEL = {'client': 'CONTRATANTE', 'contractor': 'CONTRATADO', 'witness': 'TESTEMUNHA'}
+QUALIFICATION = {'client': 'Contratante', 'contractor': 'Contratado', 'witness': 'Testemunha'}
 
 
 def signers_of(sale) -> list[Signer]:
     company, contact = sale.company, sale.contact
     signers = []
-    if contact:
+    # A company client signs through its partners (with an e-mail); a person (or a company without them) signs itself
+    partners = list(contact.partners.exclude(email='')) if contact and len(contact.document) == 14 else []
+    signers += [Signer(f'client-{p.pk}', 'client', p.name, f'CPF {_cpf(p.cpf)}', p.email, '',
+                       company.contract_client_selfie, company.contract_client_email_code) for p in partners]
+    if contact and not partners:
         document = {14: f'CNPJ {_cnpj(contact.document)}', 11: f'CPF {_cpf(contact.document)}'}.get(len(contact.document), '')
         signers.append(Signer('client-0', 'client', contact.name, document, contact.email, contact.phone,
                               company.contract_client_selfie, company.contract_client_email_code))
-        signers += [Signer(f'client-{p.pk}', 'client', p.name, f'CPF {_cpf(p.cpf)}', p.email, '',
-                           company.contract_client_selfie, company.contract_client_email_code)
-                    for p in contact.partners.exclude(email='')]
     for signer in company.contract_signers.order_by('role', 'order', 'id'):  # contractor first
         signers.append(Signer(f'{signer.role}-{signer.pk}', signer.role, signer.name, f'CPF {_cpf(signer.cpf)}' if signer.cpf else '',
                               signer.email, signer.phone, signer.require_selfie, signer.email_code))
