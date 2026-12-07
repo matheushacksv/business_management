@@ -6065,6 +6065,164 @@
     ]
    }
   },
+  "/api/add-on": {
+   "get": {
+    "operationId": "api_endpoints_sales_list_add_ons_endpoint",
+    "summary": "List Add Ons Endpoint",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "active",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Active"
+      },
+      "required": false
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/AddOnOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "post": {
+    "operationId": "api_endpoints_sales_create_add_on_endpoint",
+    "summary": "Create Add On Endpoint",
+    "parameters": [],
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AddOnOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AddOnCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/add-on/{add_on_id}": {
+   "patch": {
+    "operationId": "api_endpoints_sales_update_add_on_endpoint",
+    "summary": "Update Add On Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "add_on_id",
+      "schema": {
+       "title": "Add On Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AddOnOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AddOnPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "delete": {
+    "operationId": "api_endpoints_sales_delete_add_on_endpoint",
+    "summary": "Delete Add On Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "add_on_id",
+      "schema": {
+       "title": "Add On Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No Content"
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/salesperson": {
    "get": {
     "operationId": "api_endpoints_sales_list_salespeople_endpoint",
@@ -21136,6 +21294,106 @@
     "title": "PlanPatch",
     "type": "object"
    },
+   "AddOnOut": {
+    "properties": {
+     "id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "ID"
+     },
+     "name": {
+      "maxLength": 120,
+      "title": "Name",
+      "type": "string"
+     },
+     "active": {
+      "default": true,
+      "title": "Active",
+      "type": "boolean"
+     },
+     "deliverables": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Deliverables"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "AddOnOut",
+    "type": "object"
+   },
+   "AddOnCreate": {
+    "properties": {
+     "name": {
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "deliverables": {
+      "default": "",
+      "title": "Deliverables",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "AddOnCreate",
+    "type": "object"
+   },
+   "AddOnPatch": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Active"
+     },
+     "deliverables": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Deliverables"
+     }
+    },
+    "title": "AddOnPatch",
+    "type": "object"
+   },
    "SalespersonOut": {
     "properties": {
      "user_id": {
@@ -21522,6 +21780,28 @@
        }
       ]
      },
+     "add_on_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Add On Ids",
+      "type": "array"
+     },
+     "add_on_names": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Add On Names",
+      "type": "array"
+     },
+     "warnings": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+     },
      "id": {
       "anyOf": [
        {
@@ -21647,6 +21927,8 @@
      "pending_amount",
      "is_traffic",
      "contract_signature",
+     "add_on_ids",
+     "add_on_names",
      "date",
      "amount",
      "created_at",
@@ -21837,6 +22119,24 @@
       "default": "",
       "title": "Contract Extras",
       "type": "string"
+     },
+     "add_on_ids": {
+      "default": [],
+      "items": {
+       "type": "integer"
+      },
+      "title": "Add On Ids",
+      "type": "array"
+     },
+     "receivables": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/GenerateReceivables"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "required": [
@@ -21845,6 +22145,68 @@
      "amount"
     ],
     "title": "CreateSale",
+    "type": "object"
+   },
+   "GenerateReceivables": {
+    "properties": {
+     "subgroup_id": {
+      "title": "Subgroup Id",
+      "type": "integer"
+     },
+     "first_date": {
+      "format": "date",
+      "title": "First Date",
+      "type": "string"
+     },
+     "installments": {
+      "maximum": 120,
+      "minimum": 1,
+      "title": "Installments",
+      "type": "integer"
+     },
+     "down_payment": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "default": "0",
+      "title": "Down Payment"
+     },
+     "down_payment_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Down Payment Date"
+     },
+     "account_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account Id"
+     }
+    },
+    "required": [
+     "subgroup_id",
+     "first_date",
+     "installments"
+    ],
+    "title": "GenerateReceivables",
     "type": "object"
    },
    "InvoiceMode": {
@@ -22199,6 +22561,20 @@
        }
       ],
       "title": "Contract Extras"
+     },
+     "add_on_ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Add On Ids"
      }
     },
     "title": "PatchSale",
@@ -22283,6 +22659,17 @@
      "token": {
       "title": "Token",
       "type": "string"
+     },
+     "due_day": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due Day"
      },
      "sent_at": {
       "anyOf": [
@@ -22382,6 +22769,19 @@
      "submitted": {
       "default": false,
       "title": "Submitted",
+      "type": "boolean"
+     },
+     "due_days": {
+      "default": [],
+      "items": {
+       "type": "integer"
+      },
+      "title": "Due Days",
+      "type": "array"
+     },
+     "asks_due_day": {
+      "default": false,
+      "title": "Asks Due Day",
       "type": "boolean"
      },
      "kind": {
@@ -22566,6 +22966,20 @@
       "maxItems": 10,
       "title": "Partners",
       "type": "array"
+     },
+     "due_day": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due Day"
      }
     },
     "required": [
@@ -23382,68 +23796,6 @@
      }
     },
     "title": "ContractSignedIn",
-    "type": "object"
-   },
-   "GenerateReceivables": {
-    "properties": {
-     "subgroup_id": {
-      "title": "Subgroup Id",
-      "type": "integer"
-     },
-     "first_date": {
-      "format": "date",
-      "title": "First Date",
-      "type": "string"
-     },
-     "installments": {
-      "maximum": 120,
-      "minimum": 1,
-      "title": "Installments",
-      "type": "integer"
-     },
-     "down_payment": {
-      "anyOf": [
-       {
-        "minimum": 0.0,
-        "type": "number"
-       },
-       {
-        "type": "string"
-       }
-      ],
-      "default": "0",
-      "title": "Down Payment"
-     },
-     "down_payment_date": {
-      "anyOf": [
-       {
-        "format": "date",
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Down Payment Date"
-     },
-     "account_id": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Account Id"
-     }
-    },
-    "required": [
-     "subgroup_id",
-     "first_date",
-     "installments"
-    ],
-    "title": "GenerateReceivables",
     "type": "object"
    },
    "CommissionKind": {

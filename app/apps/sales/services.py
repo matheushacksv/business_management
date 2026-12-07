@@ -20,7 +20,7 @@ from apps.finance.models import Contact, SalePart, SubGroup, Transaction, Transa
 from apps.finance.services import create_contact_service, create_series_service, create_transaction_service
 from apps.integrations import zapsign
 from apps.integrations.models import ZapSignConfig
-from apps.sales.models import FIXED_KINDS, FULL_RELEASE_KINDS, PERCENT_KINDS, STANDALONE_KINDS, Adjustment, AdjustmentKind, Commission, ContractSignature, CommissionDue, CommissionKind, Plan, Product, SalaryPayment, Sale, Salesperson, SaleStatus, SalesConfig, SignatureStatus, StatementShare, StatementSignature
+from apps.sales.models import FIXED_KINDS, FULL_RELEASE_KINDS, PERCENT_KINDS, STANDALONE_KINDS, AddOn, Adjustment, AdjustmentKind, Commission, ContractSignature, CommissionDue, CommissionKind, Plan, Product, SalaryPayment, Sale, Salesperson, SaleStatus, SalesConfig, SignatureStatus, StatementShare, StatementSignature
 from apps.users.models import User
 
 ZERO = Decimal('0')
@@ -104,6 +104,25 @@ def delete_plan_service(*, plan_id: int) -> None:
     _delete_protected(Plan.objects.get(pk=plan_id))
 
 
+def create_add_on_service(*, name: str, deliverables: str = '') -> AddOn:
+    return _create_named(AddOn, name=name, deliverables=deliverables.strip())
+
+
+def list_add_ons_service(*, active: bool | None = None):
+    qs = AddOn.objects.all()
+    return qs if active is None else qs.filter(active=active)
+
+
+def update_add_on_service(*, add_on_id: int, **fields) -> AddOn:
+    if 'deliverables' in fields:
+        fields['deliverables'] = fields['deliverables'].strip()
+    return _update_named(AddOn.objects.get(pk=add_on_id), **fields)
+
+
+def delete_add_on_service(*, add_on_id: int) -> None:
+    AddOn.objects.get(pk=add_on_id).delete()  # sales just lose the extra
+
+
 def create_salesperson_service(*, name: str, email: str = '', user_id: int | None = None, monthly_salary=Decimal('0'),
                                crm_amount=None, earns_commission: bool = True) -> Salesperson:
     return _create_named(Salesperson, name=name, email=email, user_id=user_id, monthly_salary=monthly_salary,
@@ -143,7 +162,7 @@ def _with_totals(qs):
     return qs.annotate(
         received_amount=_received(TransactionStatus.REALIZED),
         scheduled_amount=_received(TransactionStatus.PLANNED),
-    ).select_related('company', 'contact', 'product', 'plan', 'salesperson', 'delivery_responsible', 'contract_signature')
+    ).select_related('company', 'contact', 'product', 'plan', 'salesperson', 'delivery_responsible', 'contract_signature').prefetch_related('add_ons')
 
 
 SALE_REFS = ('contact_id', 'product_id', 'plan_id', 'salesperson_id', 'delivery_responsible_id', 'scheduler_id')
@@ -158,6 +177,13 @@ def _check_sale_refs(*, contact_id=None, product_id=None, plan_id=None, salesper
     ):
         if pk is not None and not model.objects.filter(pk=pk).exists():
             raise ValidationError(f'{label} does not exist')
+
+
+def _check_add_ons(ids: list[int] | None) -> list[int]:
+    ids = list(dict.fromkeys(ids or []))
+    if AddOn.objects.filter(pk__in=ids).count() != len(ids):
+        raise ValidationError('Add-on does not exist')
+    return ids
 
 
 # Role on the sale -> its commission, at the value set in SalesConfig
@@ -191,20 +217,30 @@ def _send_form_automatically(user: User, sale: Sale) -> None:
 
 
 def create_sale_service(*, user: User, company_id: int, date: dt.date, amount: Decimal,
-                        commission_values: dict | None = None, notify_form: bool = True, **fields) -> Sale:
+                        commission_values: dict | None = None, notify_form: bool = True,
+                        add_on_ids: list[int] | None = None, receivables: dict | None = None,
+                        warnings: list[str] | None = None, **fields) -> Sale:
     """`notify_form`: the customer form goes out by WhatsApp when enabled (the Pipedrive import sends it itself, after
-    its own transaction, to record failures)."""
+    its own transaction, to record failures). `receivables`: arguments of `generate_receivables_service`, created in
+    the same transaction (invalid ones undo the sale); the Asaas charges come after it and only add to `warnings`."""
     company = list_companies_service(user=user).get(pk=company_id)
     _check_sale_refs(**{k: fields.get(k) for k in SALE_REFS})
+    add_on_ids = _check_add_ons(add_on_ids)
     for field in ('payment_method', 'payment_terms', 'notes', 'contract_extras'):
         if field in fields:
             fields[field] = fields[field].strip()
     try:
         with transaction.atomic(), pghistory.context(user=user.pk):
             sale = Sale.objects.create(company=company, date=date, amount=amount, **fields)
+            sale.add_ons.set(add_on_ids)
             _sync_role_commissions(sale, {field: None for field, *_ in ROLES}, commission_values)
+            if receivables:
+                generate_receivables_service(user=user, sale_id=sale.pk, **receivables)
     except IntegrityError:
         raise ValidationError('Invalid sale')
+    if receivables and warnings is not None:
+        from apps.integrations.asaas import charge_sale_warnings
+        warnings += charge_sale_warnings(user=user, sale=sale)
     if notify_form:
         _send_form_automatically(user, sale)
     return get_sale_service(user=user, sale_id=sale.pk)
@@ -258,6 +294,9 @@ def update_sale_service(*, user: User, sale_id: int, **fields) -> Sale:
     # ponytail: company is immutable, like transactions (receivables belong to it)
     sale = _sales_for(user).get(pk=sale_id)
     _check_sale_refs(**{k: fields.get(k) for k in SALE_REFS})
+    add_on_ids = fields.pop('add_on_ids', None)  # None: untouched
+    if add_on_ids is not None:
+        add_on_ids = _check_add_ons(add_on_ids)
     for field in ('payment_method', 'payment_terms', 'notes', 'contract_extras'):
         if field in fields:
             fields[field] = fields[field].strip()
@@ -267,6 +306,8 @@ def update_sale_service(*, user: User, sale_id: int, **fields) -> Sale:
     try:
         with transaction.atomic(), pghistory.context(user=user.pk):
             sale.save(update_fields=[*fields, 'updated_at'])
+            if add_on_ids is not None:
+                sale.add_ons.set(add_on_ids)
             _sync_role_commissions(sale, previous)
     except IntegrityError:
         raise ValidationError('Invalid sale')

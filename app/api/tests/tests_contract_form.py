@@ -181,7 +181,7 @@ class PublicAccessTests(FormBase):
         r = self.client.get(f'/api/public/contract-form/{self.form().token}')
         self.assertEqual(r.status_code, 200)
         body = r.json()
-        self.assertEqual(set(body), {'closed', 'company_name', 'plan_name', 'submitted', 'kind', 'name', 'document', 'email', 'phone',
+        self.assertEqual(set(body), {'closed', 'company_name', 'plan_name', 'submitted', 'due_days', 'asks_due_day', 'kind', 'name', 'document', 'email', 'phone',
                                      'postal_code', 'address_street', 'address_number', 'address_complement', 'address_district',
                                      'address_city', 'address_state', 'partners'})
         self.assertEqual((body['company_name'], body['plan_name'], body['kind'], body['name']), ('A', 'Starter', 'company', 'Cliente Ltda'))

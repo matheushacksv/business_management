@@ -10,6 +10,7 @@ interface Lookups {
   accounts?: S['AccountOut'][]
   products?: S['ProductOut'][]
   plans?: S['PlanOut'][]
+  addOns?: S['AddOnOut'][]
   salespeople?: S['SalespersonOut'][]
   users?: S['UserOut'][]
   legalStages?: S['LegalStageOut'][]
@@ -32,6 +33,7 @@ export function useLookups() {
     accounts: () => unwrap(api.GET('/api/account', { params: { query: {} } })),
     products: () => unwrap(api.GET('/api/product', { params: { query: {} } })),
     plans: () => unwrap(api.GET('/api/plan', { params: { query: {} } })),
+    addOns: () => unwrap(api.GET('/api/add-on', { params: { query: {} } })),
     salespeople: () => unwrap(api.GET('/api/salesperson', { params: { query: {} } })),
     users: () => unwrap(api.GET('/api/user')),
     legalStages: () => unwrap(api.GET('/api/legal-stage')),
@@ -61,6 +63,7 @@ export function useLookups() {
     accounts: computed<Option[]>(() => (cache.value.accounts ?? []).map(a => ({ label: a.name, value: a.id!, company: a.company }) as Option)),
     products: computed<Option[]>(() => (cache.value.products ?? []).map(p => ({ label: p.name, value: p.id! }))),
     plans: computed<Option[]>(() => (cache.value.plans ?? []).map(p => ({ label: p.name, value: p.id! }))),
+    addOns: computed<Option[]>(() => (cache.value.addOns ?? []).filter(a => a.active).map(a => ({ label: a.name, value: a.id! }))),
     salespeople: computed<Option[]>(() => (cache.value.salespeople ?? []).map(p => ({ label: p.name, value: p.id! }))),
     users: computed<Option[]>(() => (cache.value.users ?? []).map(u => ({ label: u.name || u.email, value: u.id! }))),
     legalStages: computed<Option[]>(() => (cache.value.legalStages ?? []).map(s => ({ label: s.name, value: s.id! }))),

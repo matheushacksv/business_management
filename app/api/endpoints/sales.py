@@ -46,6 +46,9 @@ from api.schemas.sales_dto import (
     StatementShareOut,
     StatementOut,
     StatementParams,
+    AddOnCreate,
+    AddOnOut,
+    AddOnPatch,
     CreateSale,
     GenerateReceivables,
     NamedCreate,
@@ -133,6 +136,33 @@ def delete_plan_endpoint(request, plan_id: int):
     return 204, None
 
 
+# Add-ons ("adicionais"): extra deliveries sold with a plan
+
+@router.get('/add-on', response=list[AddOnOut])
+@require_permission('sales', VIEW)
+def list_add_ons_endpoint(request, active: bool | None = None):
+    return services.list_add_ons_service(active=active)
+
+
+@router.post('/add-on', response={201: AddOnOut})
+@require_permission('sales', CREATE)
+def create_add_on_endpoint(request, data: AddOnCreate):
+    return 201, services.create_add_on_service(**data.dict())
+
+
+@router.patch('/add-on/{add_on_id}', response=AddOnOut)
+@require_permission('sales', CHANGE)
+def update_add_on_endpoint(request, add_on_id: int, data: AddOnPatch):
+    return services.update_add_on_service(add_on_id=add_on_id, **data.dict(exclude_unset=True, exclude_none=True))
+
+
+@router.delete('/add-on/{add_on_id}', response={204: None})
+@require_permission('sales', DELETE)
+def delete_add_on_endpoint(request, add_on_id: int):
+    services.delete_add_on_service(add_on_id=add_on_id)
+    return 204, None
+
+
 # Salespeople
 
 @router.get('/salesperson', response=list[SalespersonOut])
@@ -169,7 +199,10 @@ def delete_salesperson_endpoint(request, salesperson_id: int):
 @router.post('/sale', response={201: SaleOut})
 @require_permission('sales', CREATE)
 def create_sale_endpoint(request, data: CreateSale):
-    return 201, services.create_sale_service(user=request.user, **data.dict())
+    warnings: list[str] = []
+    sale = services.create_sale_service(user=request.user, warnings=warnings, **data.dict())
+    sale.warnings = warnings  # type:ignore
+    return 201, sale
 
 
 @router.get('/sale', response=list[SaleOut])
@@ -219,7 +252,7 @@ def contract_signature_file_endpoint(request, sale_id: int):
 def _form_out(form) -> dict | None:
     if form is None:
         return None
-    return {'token': form.token, 'sent_at': form.sent_at, 'submitted_at': form.submitted_at, 'closed': not contract_form.is_open(form)}
+    return {'token': form.token, 'sent_at': form.sent_at, 'submitted_at': form.submitted_at, 'due_day': form.due_day, 'closed': not contract_form.is_open(form)}
 
 
 @router.get('/sale/{sale_id}/contract/form', response=ContractFormOut | None)

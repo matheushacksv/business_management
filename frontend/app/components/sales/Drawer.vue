@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { components } from '~/types/api'
+import type { ReceivablesDraft } from './ReceivablesFields.vue'
 
 type Sale = components['schemas']['SaleOut']
 type Transaction = components['schemas']['TransactionOut']
@@ -10,8 +11,6 @@ const emit = defineEmits<{ changed: [] }>()
 const { api, unwrap, notifyError, notifySuccess } = useApi()
 const auth = useAuth()
 const confirm = useConfirm()
-const lookups = useLookups()
-lookups.ensure('subgroups', 'accounts').catch(notifyError)
 
 const sale = ref<Sale | null>(null)
 const receivables = ref<Transaction[]>([])
@@ -45,13 +44,8 @@ const received = computed(() => (sale.value ? Math.min(100, (Number(sale.value.r
 const toSchedule = computed(() => (sale.value ? Number(sale.value.amount) - receivables.value.reduce((s, t) => s + Number(t.amount), 0) : 0))
 
 // Receivables generator
-const gen = reactive({ subgroup_id: undefined as number | undefined, first_date: today(), installments: 1, down_payment: 0, account_id: undefined as number | undefined })
+const gen = reactive<ReceivablesDraft>({ first_date: today(), installments: 1, down_payment: 0 })
 const generating = ref(false)
-const revenueSubgroups = computed(() => (lookups.cache.value.subgroups ?? [])
-  .filter(s => s.group === 'operating_revenue' || s.group === 'non_operating_revenue')
-  .map(s => ({ label: s.name, value: s.id! })))
-const saleAccounts = computed(() => (lookups.cache.value.accounts ?? []).filter(a => a.company === sale.value?.company_id)
-  .map(a => ({ label: a.name, value: a.id! })))
 watch(sale, (s) => { if (s?.installments_count) gen.installments = s.installments_count })
 
 async function generate() {
@@ -63,7 +57,7 @@ async function generate() {
   try {
     const created = await unwrap(api.POST('/api/sale/{sale_id}/receivables', {
       params: { path: { sale_id: sale.value.id! } },
-      body: { ...gen, subgroup_id: gen.subgroup_id, account_id: gen.account_id ?? null, down_payment: gen.down_payment.toFixed(2) },
+      body: { ...gen, subgroup_id: gen.subgroup_id, account_id: gen.account_id ?? null, down_payment: gen.down_payment.toFixed(2), down_payment_date: gen.down_payment_date || null },
     }))
     notifySuccess(`${created.length} parcela(s) a receber criada(s)`)
     await load()
@@ -174,6 +168,7 @@ async function saved() {
               <div><dt class="text-xs text-dimmed">Nota fiscal</dt><dd>{{ LABELS.invoiceMode[sale.invoice_mode!] }}</dd></div>
               <div><dt class="text-xs text-dimmed">Condições</dt><dd>{{ sale.payment_terms || '—' }}</dd></div>
               <div><dt class="text-xs text-dimmed">Parcelas</dt><dd>{{ sale.installments_count ?? '—' }}</dd></div>
+              <div v-if="sale.add_on_names.length"><dt class="text-xs text-dimmed">Adicionais</dt><dd>{{ sale.add_on_names.join(', ') }}</dd></div>
               <div v-if="sale.notes" class="col-span-2"><dt class="text-xs text-dimmed">Observações</dt><dd class="whitespace-pre-line">{{ sale.notes }}</dd></div>
             </dl>
             <div class="flex gap-2">
@@ -209,24 +204,7 @@ async function saved() {
 
             <SPanel v-if="canChange && auth.can('transactions', 'create') && toSchedule > 0.005" title="Programar recebimento"
                     :description="`Falta programar ${formatMoney(toSchedule)}`">
-              <div class="grid gap-3 sm:grid-cols-2">
-                <UFormField label="Subgrupo de receita" required class="sm:col-span-2">
-                  <USelect v-model="gen.subgroup_id" :items="revenueSubgroups" placeholder="Ex.: Mentorias e Treinamentos" class="w-full" />
-                </UFormField>
-                <UFormField label="Entrada">
-                  <UInputNumber v-model="gen.down_payment" :min="0" :step="0.01" :increment="false" :decrement="false"
-                                :format-options="{ style: 'currency', currency: 'BRL' }" locale="pt-BR" class="w-full" />
-                </UFormField>
-                <UFormField label="Parcelas (após a entrada)">
-                  <UInputNumber v-model="gen.installments" :min="1" :max="120" class="w-full" />
-                </UFormField>
-                <UFormField label="1º vencimento">
-                  <UInput v-model="gen.first_date" type="date" class="w-full" />
-                </UFormField>
-                <UFormField label="Conta">
-                  <USelect v-model="gen.account_id" :items="saleAccounts" placeholder="Opcional" class="w-full" />
-                </UFormField>
-              </div>
+              <SalesReceivablesFields v-model="gen" :company-id="sale.company_id" />
               <UButton label="Gerar parcelas" icon="i-lucide-calendar-plus" class="mt-4" :loading="generating" @click="generate" />
             </SPanel>
           </template>

@@ -16,12 +16,13 @@ from pydantic import BaseModel, ValidationError as PydanticError, field_validato
 
 from apps.companies.models import Company
 from apps.companies.services import normalize_cnpj
-from apps.finance.models import Contact, ContactKind, TransactionStatus
+from apps.finance.models import Contact, ContactKind
 from apps.finance.services import check_customer, parse_amount
+from apps.integrations.lookups import plain
 from apps.integrations.meta_ads import extract_ad_id
-from apps.integrations.models import AsaasConfig, EventStatus, PipedriveConfig, WebhookEvent
+from apps.integrations.models import EventStatus, PipedriveConfig, WebhookEvent
 from apps.sales.contract_form import send_form_automatically
-from apps.sales.models import CommissionKind, Plan, Product, Sale, Salesperson
+from apps.sales.models import AddOn, CommissionKind, Plan, Product, Sale, Salesperson
 from apps.sales.services import create_commission_service, create_sale_service, generate_receivables_service
 from apps.users.models import User
 
@@ -94,6 +95,8 @@ class DealPayload(BaseModel):
     scheduler_name: str = ''
     scheduler_amount: Decimal | None = None
     crm: str = ''
+    # add-ons sold with the plan: names, as a list or one text separated by commas, semicolons or line breaks
+    add_ons: list[str] = []
     # Meta ad click that generated the lead (the CRM stores them per deal)
     fbclid: str = ''
     utm_content: str = ''
@@ -124,6 +127,12 @@ class DealPayload(BaseModel):
         if value is None:
             raise ValueError(f'invalid amount: {v}')
         return value
+
+    @field_validator('add_ons', mode='before')
+    @classmethod
+    def names(cls, v):
+        items = re.split(r'[,;\n]', v) if isinstance(v, str) else (v or [])
+        return [str(i).strip() for i in items if str(i).strip()]
 
     @field_validator('person_id', 'installments', mode='before')
     @classmethod
@@ -239,29 +248,30 @@ def _import_deal(data: DealPayload) -> tuple[Sale, list[str]]:
             if name and person is None:
                 warnings.append(f'{label} "{name}" não encontrado na Equipe: sem comissão')
             roles[field] = person.pk if person else None
+        add_on_ids = []
+        by_name = {plain(a.name): a.pk for a in AddOn.objects.filter(active=True)}
+        for name in data.add_ons:
+            if plain(name).startswith('nao possui'):  # the CRM field is mandatory and has this option
+                continue
+            if plain(name) in by_name:
+                add_on_ids.append(by_name[plain(name)])
+            else:
+                warnings.append(f'Adicional não cadastrado: {name}')
         # the deal's values win over the ones set per role in Equipe
         sale = create_sale_service(
             user=user, company_id=company.pk, date=data.signed_date or timezone.localdate(), amount=data.proposal_value,
             contact_id=contact.pk, product_id=product.pk if product else None, plan_id=plan.pk if plan else None,
             payment_method=data.payment_method[:60], installments_count=data.installments, notes=data.notes,
             pipedrive_id=data.deal_id, fbclid=data.fbclid, utm_content=data.utm_content,
-            ad_id=extract_ad_id(data.utm_content), notify_form=False, **roles,
+            ad_id=extract_ad_id(data.utm_content), notify_form=False, add_on_ids=add_on_ids, **roles,
             commission_values={CommissionKind.ADVISOR: data.advisor_percent, CommissionKind.SCHEDULING: data.scheduler_amount},
         )
         warnings += _crm_commissions(user, sale, data)
         if data.first_installment_date:
             warnings += _receivables(user, sale, data, config)
     # outside the DB transaction: charges created on Asaas must not point to rolled-back receivables
-    if 'ASAAS' in data.payment_method.upper() and sale.receivables.exists() \
-            and AsaasConfig.objects.filter(company=company).exclude(api_key='').exists():
-        from apps.integrations.asaas import create_charges_service
-        try:
-            create_charges_service(user=user, sale_id=sale.pk)
-        except ValidationError as e:
-            warnings.append(f'Cobranças no Asaas não geradas: {"; ".join(e.messages)}')
-        late = sale.receivables.filter(status=TransactionStatus.PLANNED, asaas_id='').count()
-        if late:
-            warnings.append(f'{late} parcela(s) vencida(s) sem cobrança no Asaas')
+    from apps.integrations.asaas import charge_sale_warnings
+    warnings += charge_sale_warnings(user=user, sale=sale)
     if failure := send_form_automatically(user, sale):
         warnings.append(failure)
     return sale, warnings

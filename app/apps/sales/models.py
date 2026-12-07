@@ -44,6 +44,23 @@ class Plan(models.Model):
 
 
 @pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
+class AddOn(models.Model):
+    """Extra delivery sold with a plan (e.g. Landing Page), with its contract text."""
+
+    name = models.CharField(max_length=120)
+    active = models.BooleanField(default=True)
+    deliverables = models.TextField(blank=True)  # contract: one item per line
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name']
+        constraints = [models.UniqueConstraint(Lower('name'), name='unique_addon_name_ci')]
+
+    def __str__(self):
+        return self.name
+
+
+@pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
 class Salesperson(models.Model):
     """Seller or delivery/advisory professional. May or may not have a login (user)."""
 
@@ -107,6 +124,7 @@ class Sale(models.Model):
     invoice_mode = models.CharField(max_length=10, choices=InvoiceMode.choices, default=InvoiceMode.SPLIT)
     status = models.CharField(max_length=10, choices=SaleStatus.choices, default=SaleStatus.ACTIVE)
     notes = models.TextField(blank=True)
+    add_ons = models.ManyToManyField(AddOn, blank=True, related_name='sales')
     contract_extras = models.TextField(blank=True)  # bonuses / additional items of the contract, one per line
     contract_signed_at = models.DateTimeField(null=True, blank=True)  # signed contract: required to release commissions
     pipedrive_id = models.PositiveBigIntegerField(null=True, blank=True, unique=True)  # deal id (import dedupe)
@@ -287,6 +305,7 @@ class ContractForm(models.Model):
     submitted_at = models.DateTimeField(null=True, blank=True)
     cnpj_checked = models.BooleanField(default=False)  # confirmed on the Receita (BrasilAPI) at the last submit
     notes = models.TextField(blank=True)  # warnings of the last submit, for the review group
+    due_day = models.PositiveSmallIntegerField(null=True, blank=True)  # installments' due day chosen by the customer
 
 
 class AdjustmentKind(models.TextChoices):
