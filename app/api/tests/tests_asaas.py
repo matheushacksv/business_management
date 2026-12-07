@@ -250,6 +250,14 @@ class AsaasTests(TestCase):
         finance.bulk_update_transactions_service(user=self.admin, ids=[second.pk], status=TransactionStatus.REALIZED)
         self.assertEqual(len(self.fake.made('POST', f'/payments/{second.asaas_id}/receiveInCash')), 1)
 
+    def test_payment_in_a_later_month_keeps_the_competence(self):
+        self.configure()
+        self.client.post(f'/api/sale/{self.sale.pk}/asaas-charges', headers=self.auth())
+        tx = Transaction.objects.get(sale=self.sale, series_index=1)  # due 2026-12-10
+        self.hook({'event': 'PAYMENT_RECEIVED', 'payment': {'id': tx.asaas_id, 'value': 1500, 'paymentDate': '2027-01-05'}})
+        tx.refresh_from_db()
+        self.assertEqual((tx.status, tx.date, tx.competence), ('realized', date(2027, 1, 5), date(2026, 12, 1)))
+
     def test_partial_payment_splits_installment_and_rest_keeps_charge(self):
         self.configure()
         self.client.post(f'/api/sale/{self.sale.pk}/asaas-charges', headers=self.auth())

@@ -541,8 +541,11 @@ def _contact_for(salesperson: Salesperson) -> Contact:
         or create_contact_service(name=salesperson.name)
 
 
-def pay_commissions_service(*, user: User, ids: list[int], date: dt.date, subgroup_id: int) -> list[Transaction]:
-    """One realized outflow per professional and company; the commissions get linked to it (paid)."""
+def pay_commissions_service(*, user: User, ids: list[int], date: dt.date, subgroup_id: int,
+                            month: dt.date | None = None) -> list[Transaction]:
+    """One realized outflow per professional and company; the commissions get linked to it (paid).
+    Competence = the sales month the statement refers to (`month` is the statement's due month; without it, the
+    latest sales month among the commissions)."""
     with transaction.atomic(), pghistory.context(user=user.pk):
         items = list(_commissions_for(user).filter(pk__in=ids).select_for_update(of=('self',)))
         if len(items) != len(set(ids)):
@@ -563,9 +566,10 @@ def pay_commissions_service(*, user: User, ids: list[int], date: dt.date, subgro
             if total <= 0:
                 raise ValidationError(f'Nothing to pay to {group[0].salesperson.name}')
             months = sorted({c.ref_date.strftime('%m/%Y') for c in group})  # type:ignore
+            competence = sales_month_for(month)[0] if month else max(c.ref_date for c in group).replace(day=1)  # type:ignore
             tx = create_transaction_service(
                 user=user, company_id=group[0].owner_id, subgroup_id=subgroup_id, date=date,  # type:ignore
-                amount=total, type=TransactionType.OUTFLOW, status=TransactionStatus.REALIZED,
+                amount=total, type=TransactionType.OUTFLOW, status=TransactionStatus.REALIZED, competence=competence,
                 contact_id=_contact_for(group[0].salesperson).pk,
                 reference=f'Comissões vendas {", ".join(months)}'[:120],
                 notes='\n'.join(f'{commission_client(c)} · {c.get_kind_display()}: {a}' for c, a in zip(group, amounts)),
@@ -616,7 +620,7 @@ def pay_salary_service(*, user: User, salesperson_id: int, month: dt.date, date:
             raise ValidationError('Descontos maiores que o fixo')
         tx = create_transaction_service(
             user=user, company_id=company_id, subgroup_id=subgroup_id, date=date, amount=net,
-            type=TransactionType.OUTFLOW, status=TransactionStatus.REALIZED,
+            type=TransactionType.OUTFLOW, status=TransactionStatus.REALIZED, competence=sales_month_for(month)[0],
             contact_id=_contact_for(person).pk, reference=f'Fixo ref. {sales_month_for(month)[0]:%m/%Y}',
             notes='\n'.join(f'{a.description}: {a.amount}' for a in deductions),
         )
@@ -871,7 +875,7 @@ def pay_adjustments_service(*, user: User, salesperson_id: int, month: dt.date, 
             tx = create_transaction_service(
                 user=user, company_id=company_id, subgroup_id=subgroup_id, date=date,
                 amount=abs(sum((a.amount for a in group), ZERO)), type=type, status=TransactionStatus.REALIZED,
-                contact_id=_contact_for(person).pk, reference=ref,
+                competence=sales_month_for(month)[0], contact_id=_contact_for(person).pk, reference=ref,
                 notes='\n'.join(f'{a.description}: {a.amount}' for a in group),
             )
             for a in group:

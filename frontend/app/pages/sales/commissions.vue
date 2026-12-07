@@ -147,7 +147,7 @@ const costSubgroups = computed(() => (lookups.cache.value.subgroups ?? [])
   .filter(s => !INFLOW_GROUPS.includes(s.group) && s.group !== 'transfer')
   .map(s => ({ label: s.name, value: s.id!, description: lookups.groupLabel(s.group) })))
 function openPay() {
-  pay.date = previousMonthEnd(filters.month)
+  pay.date = today()
   pay.subgroup_id ??= (lookups.cache.value.subgroups ?? []).find(s => /comiss/i.test(s.name))?.id ?? undefined
   pay.open = true
 }
@@ -155,7 +155,7 @@ async function confirmPay() {
   pay.saving = true
   try {
     const txs = await unwrap(api.POST('/api/commission/pay', {
-      body: { ids: toPay.value.map(c => c.id), date: pay.date, subgroup_id: pay.subgroup_id! },
+      body: { ids: toPay.value.map(c => c.id), date: pay.date, subgroup_id: pay.subgroup_id!, month: `${filters.month}-01` },
     }))
     notifySuccess(`${txs.length} pagamento(s) lançado(s)`)
     pay.open = false

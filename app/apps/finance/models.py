@@ -186,13 +186,22 @@ class SalePart(models.TextChoices):
     INSTALLMENT = 'installment', 'Parcela'
 
 
+class TransactionQuerySet(models.QuerySet):
+    def bulk_create(self, objs, *args, **kwargs):
+        objs = list(objs)
+        for tx in objs:
+            tx.apply_competence_rule()  # bulk_create skips save()
+        return super().bulk_create(objs, *args, **kwargs)
+
+
 @pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
 class Transaction(models.Model):
     company = models.ForeignKey('companies.Company', on_delete=models.PROTECT, related_name='transactions')
     account = models.ForeignKey(Account, on_delete=models.PROTECT, null=True, blank=True, related_name='transactions')
     contact = models.ForeignKey(Contact, on_delete=models.PROTECT, null=True, blank=True, related_name='transactions')
     subgroup = models.ForeignKey(SubGroup, on_delete=models.PROTECT, related_name='transactions')
-    date = models.DateField()
+    date = models.DateField()  # cash: due date while planned, payment date once realized
+    competence = models.DateField(db_index=True)  # result (DRE): always the 1st of a month; see apply_competence_rule
     amount = models.DecimalField(max_digits=14, decimal_places=2)
     type = models.CharField(max_length=20, choices=TransactionType.choices)
     status = models.CharField(max_length=10, choices=TransactionStatus.choices, default=TransactionStatus.PLANNED)
@@ -223,6 +232,7 @@ class Transaction(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     attachments = GenericRelation('attachments.Attachment')
+    objects = TransactionQuerySet.as_manager()
 
     class Meta:
         ordering = ['-date', '-id']
@@ -233,6 +243,42 @@ class Transaction(models.Model):
             models.UniqueConstraint(fields=['meta_charge_id'], condition=~models.Q(meta_charge_id=''),
                                     name='unique_meta_charge_id'),
         ]
+
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        tx = super().from_db(db, field_names, values)
+        tx.keep_competence_baseline()
+        return tx
+
+    def keep_competence_baseline(self) -> None:
+        """Remember what was loaded/saved, to tell a rescheduled planned date from any other change."""
+        loaded = not self.get_deferred_fields() & {'date', 'competence', 'status'}
+        self._baseline = (self.date, self.competence, self.status) if loaded else None
+
+    def apply_competence_rule(self) -> None:
+        """Competence = month of the date on creation, and follows the date while the transaction stays planned
+        (rescheduling a due date). Realizing it, or moving a realized date, never touches it; an explicit new
+        competence always wins. Used by save() and by writers that skip it (bulk_update)."""
+        if self.competence is None:
+            self.competence = self.date.replace(day=1)
+            return
+        self.competence = self.competence.replace(day=1)
+        base = getattr(self, '_baseline', None)
+        if (base and self.date != base[0] and self.competence == base[1]
+                and base[2] == self.status == TransactionStatus.PLANNED):
+            self.competence = self.date.replace(day=1)
+
+    def save(self, *args, update_fields=None, **kwargs):
+        before = self.competence
+        self.apply_competence_rule()
+        if update_fields is not None and self.competence != before:
+            update_fields = [*update_fields, 'competence']
+        super().save(*args, update_fields=update_fields, **kwargs)
+        self.keep_competence_baseline()
+
+    def refresh_from_db(self, *args, **kwargs):
+        super().refresh_from_db(*args, **kwargs)
+        self.keep_competence_baseline()
 
     @property
     def is_reversal(self) -> bool:

@@ -18,6 +18,7 @@ const t = props.transaction ?? props.copy
 const state = reactive({
   company_id: t?.company ?? (lookups.options.companies.value[0]?.value as number | undefined),
   date: props.copy ? nextMonth(props.copy.date) : t?.date ?? today(),
+  competence: '',  // YYYY-MM, set below
   type: t?.type ?? 'outflow',
   subgroup_id: t?.subgroup as number | undefined,
   amount: t ? Number(t.amount) : (undefined as number | undefined),
@@ -28,6 +29,16 @@ const state = reactive({
   notes: t?.notes ?? '',
   count: 2,
   invoice_kinds: [] as ('service' | 'product')[],
+})
+state.competence = (props.copy ? state.date : t?.competence ?? state.date).slice(0, 7)
+// Competence follows the date until it is picked; an existing transaction only while it stays planned
+const competencePicked = ref(false)
+watch(() => state.date, (date) => {
+  if (!competencePicked.value && (!isEdit.value || (t?.status === 'planned' && state.status === 'planned'))) state.competence = date.slice(0, 7)
+})
+const competenceItems = computed(() => {
+  const items = monthOptions()
+  return items.some(i => i.value === state.competence) ? items : [...items, { label: formatCompetence(`${state.competence}-01`), value: state.competence }]
 })
 const INVOICE_KINDS = [{ label: 'Serviço', value: 'service' }, { label: 'Produto', value: 'product' }]
 
@@ -88,14 +99,14 @@ async function submit(event?: Event) {
     if (isEdit.value) {
       const saved = await unwrap(api.PATCH('/api/transaction/{transaction_id}', {
         params: { path: { transaction_id: t!.id! } },
-        body: { ...common, date: state.date, amount },
+        body: { ...common, date: state.date, amount, ...(`${state.competence}-01` !== t!.competence ? { competence: `${state.competence}-01` } : {}) },
       }))
       // late installment of an open dunning card: it keeps its due date, the new date goes to the Asaas charge
       notifySuccess(saved.date !== state.date ? 'Vencimento flexibilizado: card mantido na cobrança' : 'Lançamento atualizado')
       emit('saved', t!.id!)
     } else if (mode.value === 'single') {
       const created = await unwrap(api.POST('/api/transaction', {
-        body: { ...common, company_id: state.company_id, date: state.date, amount, invoice_kinds: state.invoice_kinds },
+        body: { ...common, company_id: state.company_id, date: state.date, competence: `${state.competence}-01`, amount, invoice_kinds: state.invoice_kinds },
       }))
       notifySuccess('Lançamento criado')
       if (again.value) resetForNext()
@@ -132,6 +143,9 @@ async function submit(event?: Event) {
     </UFormField>
     <UFormField :label="mode === 'single' ? 'Data' : 'Data da 1ª ocorrência'" required>
       <UInput v-model="state.date" type="date" class="w-full" />
+    </UFormField>
+    <UFormField v-if="mode === 'single' || isEdit" label="Competência">
+      <USelect v-model="state.competence" :items="competenceItems" class="w-full" @update:model-value="competencePicked = true" />
     </UFormField>
 
     <UFormField label="Tipo" required

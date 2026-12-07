@@ -128,8 +128,8 @@ function drill(row: Row, i: number) {
   const [kind, id] = row.line.key.split(':')
   const y = props.year
   const range = i < 12
-    ? { date_from: `${y}-${String(i + 1).padStart(2, '0')}-01`, date_to: new Date(y, i + 1, 0).toLocaleDateString('sv-SE') }
-    : { date_from: `${y}-01-01`, date_to: `${y}-12-31` }
+    ? { competence_from: `${y}-${String(i + 1).padStart(2, '0')}`, competence_to: `${y}-${String(i + 1).padStart(2, '0')}` }
+    : { competence_from: `${y}-01`, competence_to: `${y}-12` }
   navigateTo({ path: '/transactions', query: {
     ...range, ...(kind === 'group' ? { group: id } : { subgroup_id: id }),
     ...(props.filters.company_id ? { company_id: props.filters.company_id as any } : {}),

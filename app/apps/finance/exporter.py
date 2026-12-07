@@ -9,7 +9,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
 HEADERS = [
     'Data', 'Cliente/Fornecedor', 'Valor', 'Tipo', 'Produto/Nº Boleto', 'Grupo', 'Subgrupo',
-    'Status', 'Observações', 'Empresa', 'CNPJ', 'Conta', 'Parcela',
+    'Status', 'Observações', 'Empresa', 'CNPJ', 'Conta', 'Parcela', 'Competência',
 ]
 WIDTHS = {'A': 12, 'B': 32, 'C': 14, 'E': 18, 'F': 26, 'G': 28, 'I': 40, 'J': 24, 'K': 16, 'L': 18}
 XLSX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -48,6 +48,7 @@ def transactions_xlsx(queryset) -> bytes:
             tx.company.cnpj,
             tx.account.name if tx.account else '',
             f'{tx.series_index}/{tx.series.count}' if tx.series_id else '',
+            _cell(ws, tx.competence, number_format='MM/YYYY'),
         ])
 
     buffer = BytesIO()

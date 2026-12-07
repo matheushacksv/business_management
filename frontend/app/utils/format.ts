@@ -38,6 +38,12 @@ export function monthOptions() {
   })
 }
 
+/** "2026-03-01" -> "03/2026" */
+export function formatCompetence(value: string): string {
+  const [y, m] = value.split('-')
+  return `${m}/${y}`
+}
+
 /** "2026-03-01" -> "Mar/2026" */
 export function formatMonth(value: string): string {
   const [y, m] = value.split('-')
@@ -48,13 +54,6 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 
 export function today(): string {
   return iso(new Date())
-}
-
-// Payments of a month's statement are dated on the last day of the month before ("2026-12" → "2026-11-30"),
-// so the DRE (by date) shows them in the month they refer to
-export function previousMonthEnd(month: string): string {
-  const [y, m] = month.split('-').map(Number) as [number, number]
-  return iso(new Date(y, m - 1, 0))
 }
 
 export function addDays(date: string, days: number): string {

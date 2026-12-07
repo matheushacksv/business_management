@@ -164,9 +164,9 @@ def system_values(path: Path, years: list[int]) -> tuple[dict[int, dict], dict]:
 def _reversals(user: User, year: int) -> dict[tuple[str, int], Decimal]:
     """(subgroup key, month) -> reversal total: the spreadsheet adds them, the system subtracts."""
     totals: dict[tuple[str, int], Decimal] = defaultdict(Decimal)
-    for tx in Transaction.objects.filter(company__in=user.companies.all(), date__year=year).select_related('subgroup'):
+    for tx in Transaction.objects.filter(company__in=user.companies.all(), competence__year=year).select_related('subgroup'):
         if tx.type != NATURAL_TYPE.get(tx.subgroup.group, tx.type):
-            totals[(f'subgroup:{tx.subgroup_id}', tx.date.month)] += tx.amount
+            totals[(f'subgroup:{tx.subgroup_id}', tx.competence.month)] += tx.amount
     return totals
 
 

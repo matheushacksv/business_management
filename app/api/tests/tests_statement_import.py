@@ -79,6 +79,15 @@ class StatementImportTests(TestCase):
         again = self.analyze(OFX.encode('latin-1'))['lines']
         self.assertEqual([(l['duplicate'], l['action']) for l in again], [(True, 'skip'), (True, 'skip')])
 
+    def test_settle_in_a_later_month_keeps_the_competence(self):
+        installment = services.create_transaction_service(
+            user=self.admin, company_id=self.company.pk, subgroup_id=self.sales.pk, date=date(2026, 10, 31),
+            amount=Decimal('250'), type=TransactionType.INFLOW, contact_id=self.customer.pk)
+        lines = self.analyze(OFX.encode('latin-1'))['lines']
+        self.assertEqual(self.commit([l for l in lines if l['action'] == 'settle']).status_code, 200)
+        installment.refresh_from_db()
+        self.assertEqual((installment.date, installment.competence), (date(2026, 11, 11), date(2026, 10, 1)))
+
     def test_group_company_becomes_a_transfer_and_subgroup_is_learned(self):
         st_lines = self.analyze_text()
         by_party = {l['party']: l for l in st_lines}

@@ -83,13 +83,13 @@ def delinquency_selector(*, user: User, year: int, company_id=None) -> dict:
     customer still has not paid. Installments with the legal team count as unpaid too."""
     qs = Transaction.objects.filter(
         company__in=list_companies_service(user=user), type=TransactionType.INFLOW,
-        subgroup__group=Group.OPERATING_REVENUE, date__year=year, date__lt=timezone.localdate(),
+        subgroup__group=Group.OPERATING_REVENUE, competence__year=year, date__lt=timezone.localdate(),
     )
     if company_id:
         qs = qs.filter(company_id__in=company_id)
     unpaid = Q(status=TransactionStatus.PLANNED)
     months = [{'month': m, 'due': ZERO, 'overdue': ZERO, 'count': 0} for m in range(1, 13)]
-    for row in (qs.order_by().values(m=ExtractMonth('date'))
+    for row in (qs.order_by().values(m=ExtractMonth('competence'))
                 .annotate(due=Sum('amount'), overdue=_sum(status=TransactionStatus.PLANNED), count=Count('id', filter=unpaid))):
         months[row['m'] - 1].update(due=row['due'], overdue=row['overdue'], count=row['count'])
     total = {'month': None, **{k: sum((m[k] for m in months), ZERO if k != 'count' else 0) for k in ('due', 'overdue', 'count')}}
@@ -99,15 +99,14 @@ def delinquency_selector(*, user: User, year: int, company_id=None) -> dict:
 
 
 def dre_selector(*, user: User, year: int, **filters) -> dict:
-    filters.pop('date_from', None)
-    filters.pop('date_to', None)
-    filters.pop('ordering', None)
+    for key in ('date_from', 'date_to', 'competence_from', 'competence_to', 'ordering'):
+        filters.pop(key, None)
     rows = (
         list_transactions_service(user=user, **filters)
-        .filter(date__year=year)
+        .filter(competence__year=year)  # result view: by competence, not by payment date
         .exclude(IN_COLLECTION)
         .order_by()  # no ORDER BY inside GROUP BY
-        .values('subgroup_id', month=ExtractMonth('date'))
+        .values('subgroup_id', month=ExtractMonth('competence'))
         .annotate(total=Sum(SIGNED_AMOUNT))
     )
     by_subgroup: dict[int, list[Decimal]] = {}
@@ -328,11 +327,11 @@ def analysis_selector(
     ref = month.replace(day=1)
     start, end = _shift(ref, -23), _shift(ref, 1) - timedelta(days=1)
     rows = (
-        list_transactions_service(user=user, company_id=company_id, status=status, date_from=start, date_to=end)
+        list_transactions_service(user=user, company_id=company_id, status=status, competence_from=start, competence_to=end)
         .exclude(IN_COLLECTION).exclude(subgroup__group=Group.TRANSFER)
         .filter(Q(subgroup__group__in=groups) | Q(subgroup_id__in=subgroup_ids))
         .order_by()
-        .values('company_id', 'company__name', period=TruncMonth('date'))
+        .values('company_id', 'company__name', period=TruncMonth('competence'))
         .annotate(total=Sum(SIGNED_AMOUNT))
     )
     periods = [_shift(ref, i) for i in range(-23, 1)]
