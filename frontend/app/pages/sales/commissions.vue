@@ -101,7 +101,7 @@ const columns = computed<TableColumn<Commission>[]>(() => [
   { accessorKey: 'salesperson_name', header: 'Profissional' },
   { accessorKey: 'kind', header: 'Tipo', cell: ({ row }) => h('div', [
     h('p', LABELS.commissionKind[row.original.kind]),
-    row.original.description ? h('p', { class: 'text-xs text-dimmed' }, row.original.description) : null,
+    row.original.sale_id && row.original.description ? h('p', { class: 'text-xs text-dimmed' }, row.original.description) : null,
   ]) },
   { accessorKey: 'contact_name', header: 'Cliente', cell: ({ row }) => h('div', [
     h('p', { class: 'truncate max-w-64 text-highlighted' }, row.original.contact_name ?? `Venda #${row.original.sale_id}`),
@@ -122,9 +122,12 @@ const columns = computed<TableColumn<Commission>[]>(() => [
     label: row.original.payment_id ? `Paga ${formatDate(row.original.paid_on)}` : row.original.first_payment ? 'A pagar' : 'Prevista',
     color: row.original.payment_id ? 'success' : row.original.first_payment ? 'warning' : 'neutral', variant: 'subtle',
   }) },
-  ...(auth.can('sales', 'change') ? [{ id: 'actions', header: '', cell: ({ row }) => row.original.payment_id ? null : h(UButton, {
-    icon: 'i-lucide-trash-2', color: 'neutral', variant: 'ghost', size: 'xs', 'aria-label': 'Remover', onClick: () => remove(row.original),
-  }) } as TableColumn<Commission>] : []),
+  ...(auth.can('sales', 'change') ? [{ id: 'actions', header: '', cell: ({ row }) => row.original.payment_id ? null : h('div', { class: 'flex justify-end' }, [
+    row.original.sale_id ? null : h(UButton, {
+      icon: 'i-lucide-pencil', color: 'neutral', variant: 'ghost', size: 'xs', 'aria-label': 'Editar', onClick: () => { editing.row = row.original; editing.open = true },
+    }),
+    h(UButton, { icon: 'i-lucide-trash-2', color: 'neutral', variant: 'ghost', size: 'xs', 'aria-label': 'Remover', onClick: () => remove(row.original) }),
+  ]) } as TableColumn<Commission>] : []),
 ])
 
 async function remove(c: Commission) {
@@ -167,8 +170,10 @@ async function confirmPay() {
 
 // Tax of a sales month per company (empty = the company's default); changes the unpaid commissions
 // Add commissions: pick a sale, then the same editor as in the sale drawer
-const adding = reactive({ open: false, saleId: undefined as number | undefined, search: '', sales: [] as { label: string; value: number }[] })
+const adding = reactive({ open: false, mode: 'sale' as 'sale' | 'none', saleId: undefined as number | undefined, search: '', sales: [] as { label: string; value: number }[] })
 let saleTimer: ReturnType<typeof setTimeout> | undefined
+const editing = reactive({ open: false, row: undefined as Commission | undefined })
+const addModes = [{ label: 'Com venda', value: 'sale' }, { label: 'Sem venda', value: 'none' }]
 async function loadSales() {
   try {
     const query = { ...(adding.search ? { search: adding.search } : {}), ordering: '-date' }
@@ -350,12 +355,21 @@ function exportXlsx() {
     <UModal v-model:open="adding.open" title="Adicionar comissão" :ui="{ content: 'sm:max-w-3xl' }">
       <template #body>
         <div class="flex flex-col gap-4">
+          <UTabs v-model="adding.mode" :items="addModes" :content="false" size="sm" class="w-full" />
+          <SalesStandaloneCommission v-if="adding.mode === 'none'" @saved="adding.open = false" />
+          <template v-else>
           <UFormField label="Venda" required>
             <USelectMenu v-model="adding.saleId" v-model:search-term="adding.search" :items="adding.sales" value-key="value"
                          ignore-filter placeholder="Buscar venda" class="w-full" />
           </UFormField>
           <SalesCommissions v-if="adding.saleId" :key="adding.saleId" :sale-id="adding.saleId" />
+          </template>
         </div>
+      </template>
+    </UModal>
+    <UModal v-model:open="editing.open" title="Editar comissão">
+      <template #body>
+        <SalesStandaloneCommission v-if="editing.row" :commission="editing.row" @saved="editing.open = false; load()" />
       </template>
     </UModal>
   </AppPage>
