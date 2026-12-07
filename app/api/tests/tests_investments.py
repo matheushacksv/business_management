@@ -70,6 +70,12 @@ class InvestmentTests(TestCase):
         self.assertEqual((Decimal(got['balance']), Decimal(got['yield_amount'])), (Decimal('20500'), Decimal('500')))
         self.assertEqual(Transaction.objects.get().subgroup.group, Group.TRANSFER)
 
+    def test_company_reserve_moves_company_cash(self):
+        inv = self.create(holder='reserve')
+        self.assertEqual(self.move(inv, 'application', '5000', '2026-11-20', account_id=self.account.pk).status_code, 201)
+        self.assertEqual(Transaction.objects.get().subgroup.group, Group.TRANSFER)
+        self.assertEqual([i['institution'] for i in self.api('get', '/investment?holder=reserve').json()], [inv['institution']])
+
     def test_each_application_is_cash_or_profit_and_the_balance_splits(self):
         inv = self.create()
         self.move(inv, 'application', '30000', '2026-10-07')

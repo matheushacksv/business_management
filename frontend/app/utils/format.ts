@@ -88,7 +88,7 @@ export const LABELS = {
     cdb: 'CDB', lci_lca: 'LCI/LCA', treasury: 'Tesouro Direto', fund: 'Fundo', stocks: 'Ações', savings: 'Poupança', other: 'Outro',
   } as Record<string, string>,
   invoiceMode: { split: 'Serviço + produto', service: 'Só serviço' } as Record<string, string>,
-  holder: { company: 'Caixa da empresa', profit: 'Distribuição de lucros', personal: 'Pessoal' } as Record<string, string>,
+  holder: { company: 'Caixa da empresa', profit: 'Distribuição de lucros', reserve: 'Reserva da empresa', personal: 'Pessoal' } as Record<string, string>,
   movementKind: { application: 'Aplicação', redemption: 'Resgate', balance: 'Saldo do extrato' } as Record<string, string>,
 }
 

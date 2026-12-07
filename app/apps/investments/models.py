@@ -22,6 +22,7 @@ class InvestmentKind(models.TextChoices):
 class Holder(models.TextChoices):
     COMPANY = 'company', 'Caixa da empresa'
     PROFIT = 'profit', 'Distribuição de lucros'  # company money set aside for the partners: moves cash like COMPANY
+    RESERVE = 'reserve', 'Reserva da empresa'  # company reserve: moves cash like COMPANY
     PERSONAL = 'personal', 'Pessoal'
 
 
