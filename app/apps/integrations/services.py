@@ -97,6 +97,7 @@ class DealPayload(BaseModel):
     crm: str = ''
     # add-ons sold with the plan: names, as a list or one text separated by commas, semicolons or line breaks
     add_ons: list[str] = []
+    crm_implementation: list[str] = []  # "Qual o CRM que vamos implementar?": an add-on too, from its own CRM field
     # Meta ad click that generated the lead (the CRM stores them per deal)
     fbclid: str = ''
     utm_content: str = ''
@@ -128,7 +129,7 @@ class DealPayload(BaseModel):
             raise ValueError(f'invalid amount: {v}')
         return value
 
-    @field_validator('add_ons', mode='before')
+    @field_validator('add_ons', 'crm_implementation', mode='before')
     @classmethod
     def names(cls, v):
         items = re.split(r'[,;\n]', v) if isinstance(v, str) else (v or [])
@@ -250,8 +251,8 @@ def _import_deal(data: DealPayload) -> tuple[Sale, list[str]]:
             roles[field] = person.pk if person else None
         add_on_ids = []
         by_name = {plain(a.name): a.pk for a in AddOn.objects.filter(active=True)}
-        for name in data.add_ons:
-            if plain(name).startswith('nao possui'):  # the CRM field is mandatory and has this option
+        for name in [*data.add_ons, *data.crm_implementation]:
+            if plain(name).startswith(('nao possui', 'nao tem')):  # mandatory CRM fields have a "none" option
                 continue
             if plain(name) in by_name:
                 add_on_ids.append(by_name[plain(name)])
