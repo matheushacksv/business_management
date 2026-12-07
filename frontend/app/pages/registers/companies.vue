@@ -21,6 +21,8 @@ const fields = [
   { key: 'initial_balance', label: 'Saldo inicial', type: 'money' as const },
   { key: 'tax_rate', label: 'Imposto (%)', type: 'number' as const, step: 0.01, default: 10 },
   { key: 'pipedrive_label', label: 'Nome no Pipedrive', placeholder: 'CNPJ OHenriquecedor', span: 2 as const },
+  { key: 'contract_city', label: 'Cidade do contrato' },
+  { key: 'contract_qualification', label: 'Qualificação no contrato (CONTRATADO)', type: 'textarea' as const },
 ]
 </script>
 

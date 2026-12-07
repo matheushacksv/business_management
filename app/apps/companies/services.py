@@ -17,7 +17,7 @@ def normalize_cnpj(cnpj: str) -> str:
 
 def create_company_service(
     user: User, name: str, cnpj: str, initial_balance: Decimal, tax_rate: Decimal = Decimal('10'),
-    pipedrive_label: str = '',
+    pipedrive_label: str = '', contract_qualification: str = '', contract_city: str = '',
 ) -> Company:
     check_permission(user, 'companies', CREATE)
     cnpj = normalize_cnpj(cnpj)
@@ -26,7 +26,8 @@ def create_company_service(
         with transaction.atomic():
             return Company.objects.create(
                 name=name.strip(), cnpj=cnpj, initial_balance=initial_balance, tax_rate=tax_rate,
-                pipedrive_label=pipedrive_label.strip(),
+                pipedrive_label=pipedrive_label.strip(), contract_qualification=contract_qualification.strip(),
+                contract_city=contract_city.strip(),
             )
     except IntegrityError:
         raise ValidationError('Company with this CNPJ already exists')
@@ -49,8 +50,9 @@ def update_company_service(user: User, company_id: int, **fields) -> Company:
         fields['name'] = fields['name'].strip()
     if 'cnpj' in fields:
         fields['cnpj'] = normalize_cnpj(fields['cnpj'])
-    if 'pipedrive_label' in fields:
-        fields['pipedrive_label'] = (fields['pipedrive_label'] or '').strip()
+    for field in ('pipedrive_label', 'contract_qualification', 'contract_city'):
+        if field in fields:
+            fields[field] = (fields[field] or '').strip()
 
     for field, value in fields.items():
         setattr(company, field, value)

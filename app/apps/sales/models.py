@@ -30,6 +30,8 @@ class Plan(models.Model):
     name = models.CharField(max_length=120)
     active = models.BooleanField(default=True)
     nfe_skus = models.JSONField(default=list, blank=True)
+    deliverables = models.TextField(blank=True)  # contract: one item per line
+    handouts = models.TextField(blank=True)  # contract: one apostila per line
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -104,6 +106,7 @@ class Sale(models.Model):
     invoice_mode = models.CharField(max_length=10, choices=InvoiceMode.choices, default=InvoiceMode.SPLIT)
     status = models.CharField(max_length=10, choices=SaleStatus.choices, default=SaleStatus.ACTIVE)
     notes = models.TextField(blank=True)
+    contract_extras = models.TextField(blank=True)  # bonuses / additional items of the contract, one per line
     contract_signed_at = models.DateTimeField(null=True, blank=True)  # signed contract: required to release commissions
     pipedrive_id = models.PositiveBigIntegerField(null=True, blank=True, unique=True)  # deal id (import dedupe)
     # Meta ad click that generated the lead (sent by the deal webhook); `ad_id` comes from the utm_content
@@ -173,6 +176,7 @@ class SalesConfig(models.Model):
     seller_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, default=Decimal('10'))
     advisor_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     scheduling_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    contract_template = models.TextField(blank=True)  # HTML master of the sale contract (placeholders {{name}})
 
     @classmethod
     def get(cls) -> 'SalesConfig':
@@ -251,6 +255,21 @@ class AdjustmentKind(models.TextChoices):
     BONUS = 'bonus', 'Bônus'
     DEDUCTION = 'deduction', 'Desconto'
     OTHER = 'other', 'Outros'
+
+
+@pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
+class SaleContract(models.Model):
+    """Draft of a sale's contract: the master filled with the sale's data, then edited by hand. Regenerating overwrites."""
+
+    sale = models.OneToOneField(Sale, on_delete=models.CASCADE, related_name='contract')
+    html = models.TextField()
+    generated_at = models.DateTimeField()
+    generated_by = models.ForeignKey('users.User', on_delete=models.PROTECT, related_name='+')
+    updated_at = models.DateTimeField()  # = generated_at until someone edits the draft
+
+    @property
+    def edited(self) -> bool:
+        return self.updated_at > self.generated_at
 
 
 @pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
