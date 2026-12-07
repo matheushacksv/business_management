@@ -5,13 +5,14 @@ type Sale = components['schemas']['SaleOut']
 type Attachment = components['schemas']['AttachmentOut']
 type Contact = components['schemas']['ContactOut']
 type Draft = components['schemas']['ContractOut']
-type PartnerRow = { id?: number; name: string; cpf: string; nationality: string; marital_status: string; address: string; email: string; saving?: boolean }
+type PartnerRow = { id?: number; name: string; cpf: string; nationality: string; marital_status: string; address: string; email: string; phone: string; saving?: boolean }
 const props = defineProps<{ sale: Sale; editable: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 
 const { api, unwrap, raw, download, notifyError, notifySuccess } = useApi()
 const auth = useAuth()
 const confirm = useConfirm()
+const toast = useToast()
 
 const signature = computed(() => props.sale.contract_signature)
 const status = computed(() => {
@@ -29,7 +30,7 @@ const extras = ref('')
 const partners = ref<PartnerRow[]>([])
 const savingData = ref(false)
 const canEditContact = computed(() => props.editable && auth.can('contacts', 'change'))
-const blankPartner = (): PartnerRow => ({ name: '', cpf: '', nationality: '', marital_status: '', address: '', email: '' })
+const blankPartner = (): PartnerRow => ({ name: '', cpf: '', nationality: '', marital_status: '', address: '', email: '', phone: '' })
 
 async function loadData() {
   extras.value = props.sale.contract_extras ?? ''
@@ -43,7 +44,7 @@ async function loadData() {
       unwrap(api.GET('/api/sale/{sale_id}/partners', { params: { path: { sale_id: props.sale.id! } } })),
     ])
     if (contact) ADDRESS.forEach(k => (address[k] = contact[k] ?? ''))
-    partners.value = list.map(p => ({ id: p.id ?? undefined, name: p.name, cpf: p.cpf, nationality: p.nationality ?? '', marital_status: p.marital_status ?? '', address: p.address ?? '', email: p.email ?? '' }))
+    partners.value = list.map(p => ({ id: p.id ?? undefined, name: p.name, cpf: p.cpf, nationality: p.nationality ?? '', marital_status: p.marital_status ?? '', address: p.address ?? '', email: p.email ?? '', phone: p.phone ?? '' }))
   } catch (e) {
     notifyError(e)
   }
@@ -95,6 +96,45 @@ async function removePartner(row: PartnerRow) {
     }
   }
   partners.value = partners.value.filter(p => p !== row)
+}
+
+// Customer form
+type Form = components['schemas']['ContractFormOut']
+const form = ref<Form | null>(null)
+const formBusy = ref(false)
+const formStatus = computed(() => {
+  if (form.value?.submitted_at) return `Respondido em ${formatDateTime(form.value.submitted_at)}`
+  if (form.value?.sent_at) return `Enviado em ${formatDateTime(form.value.sent_at)}`
+  return 'Não enviado'
+})
+const formLink = (token: string) => `${location.origin}/c/${token}`
+async function loadForm() {
+  try {
+    form.value = (await unwrap(api.GET('/api/sale/{sale_id}/contract/form', { params: { path: { sale_id: props.sale.id! } } }))) ?? null
+  } catch (e) {
+    notifyError(e)
+  }
+}
+watch(() => props.sale.id, loadForm, { immediate: true })
+async function sendForm() {
+  formBusy.value = true
+  try {
+    form.value = await unwrap(api.POST('/api/sale/{sale_id}/contract/form/send', { params: { path: { sale_id: props.sale.id! } } }))
+    notifySuccess('Formulário enviado')
+  } catch (e) {
+    notifyError(e)
+  } finally {
+    formBusy.value = false
+  }
+}
+async function copyForm() {
+  try {
+    form.value = await unwrap(api.POST('/api/sale/{sale_id}/contract/form', { params: { path: { sale_id: props.sale.id! } } }))
+    await navigator.clipboard.writeText(formLink(form.value.token))
+    notifySuccess('Copiado')
+  } catch (e) {
+    notifyError(e)
+  }
 }
 
 // Generated contract
@@ -211,9 +251,12 @@ const resend = computed(() => !!signature.value && signature.value.status !== 'r
 const revocable = computed(() => signature.value?.status === 'pending' || signature.value?.status === 'signed')
 async function send() {
   if (resend.value && !await confirm({ title: 'Reenviar para assinatura?', description: 'O link anterior deixa de valer.', confirmLabel: 'Reenviar' })) return
-  await run(() => unwrap(api.POST('/api/sale/{sale_id}/contract/signature', {
-    params: { path: { sale_id: props.sale.id! } }, body: { attachment_id: source.value === 'generated' ? null : source.value },
-  })))
+  await run(async () => {
+    const sent = await unwrap(api.POST('/api/sale/{sale_id}/contract/signature', {
+      params: { path: { sale_id: props.sale.id! } }, body: { attachment_id: source.value === 'generated' ? null : source.value },
+    }))
+    if (sent.warnings?.length) toast.add({ title: 'Link por WhatsApp', description: sent.warnings.join('\n'), color: 'warning', icon: 'i-lucide-triangle-alert' })
+  })
   await loadPdfs()
 }
 async function revoke() {
@@ -239,6 +282,14 @@ function setSignedOn(date: string) {
 
 <template>
   <div class="space-y-6">
+    <section class="flex flex-wrap items-center gap-2">
+      <h3 class="mr-2 text-sm font-medium text-highlighted">Formulário do cliente</h3>
+      <UBadge :label="formStatus" :color="form?.submitted_at ? 'success' : 'neutral'" variant="subtle" />
+      <UButton v-if="editable && !form?.closed" label="Enviar pelo WhatsApp" icon="i-lucide-send" color="neutral" variant="outline" size="sm"
+               :loading="formBusy" @click="sendForm" />
+      <UButton v-if="editable && !form?.closed" label="Copiar link" icon="i-lucide-link" color="neutral" variant="outline" size="sm" @click="copyForm" />
+    </section>
+
     <section class="space-y-3">
       <h3 class="text-sm font-medium text-highlighted">Dados do cliente</h3>
       <div class="grid gap-3 sm:grid-cols-6">
@@ -266,6 +317,7 @@ function setSignedOn(date: string) {
         <UFormField label="Nacionalidade" class="sm:col-span-2"><UInput v-model="row.nationality" :disabled="!editable" class="w-full" /></UFormField>
         <UFormField label="Estado civil" class="sm:col-span-2"><UInput v-model="row.marital_status" :disabled="!editable" class="w-full" /></UFormField>
         <UFormField label="E-mail" class="sm:col-span-2"><UInput v-model="row.email" type="email" :disabled="!editable" class="w-full" /></UFormField>
+        <UFormField label="Telefone" class="sm:col-span-2"><UInput v-model="row.phone" inputmode="tel" :disabled="!editable" class="w-full" /></UFormField>
         <UFormField label="Endereço" class="sm:col-span-6"><UInput v-model="row.address" :disabled="!editable" class="w-full" /></UFormField>
         <div v-if="editable" class="flex justify-end gap-2 sm:col-span-6">
           <UButton label="Remover" icon="i-lucide-trash-2" color="error" variant="outline" size="sm" @click="removePartner(row)" />

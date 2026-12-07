@@ -185,8 +185,15 @@ def _sync_role_commissions(sale: Sale, previous: dict[str, int | None], values: 
                                   **({'percent': value} if kind in PERCENT_KINDS else {'fixed_amount': value}))
 
 
+def _send_form_automatically(user: User, sale: Sale) -> None:
+    from apps.sales.contract_form import send_form_automatically  # contract_form imports this module
+    send_form_automatically(user, sale)
+
+
 def create_sale_service(*, user: User, company_id: int, date: dt.date, amount: Decimal,
-                        commission_values: dict | None = None, **fields) -> Sale:
+                        commission_values: dict | None = None, notify_form: bool = True, **fields) -> Sale:
+    """`notify_form`: the customer form goes out by WhatsApp when enabled (the Pipedrive import sends it itself, after
+    its own transaction, to record failures)."""
     company = list_companies_service(user=user).get(pk=company_id)
     _check_sale_refs(**{k: fields.get(k) for k in SALE_REFS})
     for field in ('payment_method', 'payment_terms', 'notes', 'contract_extras'):
@@ -198,6 +205,8 @@ def create_sale_service(*, user: User, company_id: int, date: dt.date, amount: D
             _sync_role_commissions(sale, {field: None for field, *_ in ROLES}, commission_values)
     except IntegrityError:
         raise ValidationError('Invalid sale')
+    if notify_form:
+        _send_form_automatically(user, sale)
     return get_sale_service(user=user, sale_id=sale.pk)
 
 
@@ -257,6 +266,8 @@ def update_sale_service(*, user: User, sale_id: int, **fields) -> Sale:
             _sync_role_commissions(sale, previous)
     except IntegrityError:
         raise ValidationError('Invalid sale')
+    if fields.get('contact_id'):  # a contact set later: the form goes out once it has a phone
+        _send_form_automatically(user, sale)
     return get_sale_service(user=user, sale_id=sale.pk)
 
 
@@ -717,6 +728,7 @@ def request_contract_signature_service(*, user: User, sale_id: int, attachment_i
     attached (`attachment_id`). Signatures go where the template's signature blocks are. A pending previous document
     is replaced."""
     from apps.sales.contract import QUALIFICATION, get_contract_service, render_contract, signers_of
+    from apps.sales.contract_form import send_signing_links
     config = ZapSignConfig.get()
     zapsign.check_configured(config)
     sale = _sales_for(user).select_related('contact', 'company').get(pk=sale_id)
@@ -773,6 +785,7 @@ def request_contract_signature_service(*, user: User, sale_id: int, attachment_i
             defaults={'doc_token': doc['token'], 'sign_url': doc['signers'][0]['sign_url'],
                       'status': SignatureStatus.PENDING, 'signed_at': None, 'created_by': user},
         )
+    signature.warnings = send_signing_links(people, doc['signers'])  # type:ignore  # after the document exists: never undoes it
     return signature
 
 

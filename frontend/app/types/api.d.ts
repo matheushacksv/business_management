@@ -1235,6 +1235,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sale/{sale_id}/contract/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Contract Form Endpoint */
+        get: operations["api_endpoints_sales_get_contract_form_endpoint"];
+        put?: never;
+        /** Create Contract Form Endpoint */
+        post: operations["api_endpoints_sales_create_contract_form_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sale/{sale_id}/contract/form/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Contract Form Endpoint */
+        post: operations["api_endpoints_sales_send_contract_form_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/contract-form/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Contract Form Endpoint */
+        get: operations["api_endpoints_sales_public_contract_form_endpoint"];
+        put?: never;
+        /** Submit Public Contract Form Endpoint */
+        post: operations["api_endpoints_sales_submit_public_contract_form_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/contract-form/{token}/cnpj": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Public Contract Form Cnpj Endpoint */
+        post: operations["api_endpoints_sales_public_contract_form_cnpj_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/contract-form/{token}/cep/{cep}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Contract Form Cep Endpoint */
+        get: operations["api_endpoints_sales_public_contract_form_cep_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sale/{sale_id}/contract": {
         parameters: {
             query?: never;
@@ -2718,6 +2805,41 @@ export interface paths {
         /** Update Zapsign Config */
         put: operations["api_endpoints_integrations_update_zapsign_config"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/whatsapp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Whatsapp Config */
+        get: operations["api_endpoints_integrations_get_whatsapp_config"];
+        /** Update Whatsapp Config */
+        put: operations["api_endpoints_integrations_update_whatsapp_config"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/whatsapp/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Whatsapp */
+        post: operations["api_endpoints_integrations_test_whatsapp"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5602,6 +5724,24 @@ export interface components {
             /** Contract Extras */
             contract_extras?: string | null;
         };
+        /** ContractSignatureOut */
+        ContractSignatureOut: {
+            status: components["schemas"]["SignatureStatus"];
+            /** Sign Url */
+            sign_url: string;
+            /** Signed At */
+            signed_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
         /** ContractSignatureIn */
         ContractSignatureIn: {
             /** Attachment Id */
@@ -5611,6 +5751,217 @@ export interface components {
         SignedFileOut: {
             /** Url */
             url: string;
+        };
+        /** ContractFormOut */
+        ContractFormOut: {
+            /** Token */
+            token: string;
+            /** Sent At */
+            sent_at: string | null;
+            /** Submitted At */
+            submitted_at: string | null;
+            /** Closed */
+            closed: boolean;
+        };
+        /** FormPartnerOut */
+        FormPartnerOut: {
+            /** Name */
+            name: string;
+            /** Cpf */
+            cpf: string;
+            /** Nationality */
+            nationality: string;
+            /** Marital Status */
+            marital_status: string;
+            /** Address */
+            address: string;
+            /** Email */
+            email: string;
+            /** Phone */
+            phone: string;
+        };
+        /** PublicFormOut */
+        PublicFormOut: {
+            /** Closed */
+            closed: boolean;
+            /** Company Name */
+            company_name: string;
+            /** Plan Name */
+            plan_name: string;
+            /**
+             * Submitted
+             * @default false
+             */
+            submitted: boolean;
+            /**
+             * Kind
+             * @default company
+             * @enum {string}
+             */
+            kind: "company" | "person";
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Document
+             * @default
+             */
+            document: string;
+            /**
+             * Email
+             * @default
+             */
+            email: string;
+            /**
+             * Phone
+             * @default
+             */
+            phone: string;
+            /**
+             * Postal Code
+             * @default
+             */
+            postal_code: string;
+            /**
+             * Address Street
+             * @default
+             */
+            address_street: string;
+            /**
+             * Address Number
+             * @default
+             */
+            address_number: string;
+            /**
+             * Address Complement
+             * @default
+             */
+            address_complement: string;
+            /**
+             * Address District
+             * @default
+             */
+            address_district: string;
+            /**
+             * Address City
+             * @default
+             */
+            address_city: string;
+            /**
+             * Address State
+             * @default
+             */
+            address_state: string;
+            /**
+             * Partners
+             * @default []
+             */
+            partners: components["schemas"]["FormPartnerOut"][];
+        };
+        /** FormErrorsOut */
+        FormErrorsOut: {
+            /** Errors */
+            errors: {
+                [key: string]: string;
+            };
+        };
+        /** ContractFormIn */
+        ContractFormIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "company" | "person";
+            /** Name */
+            name: string;
+            /** Document */
+            document: string;
+            /** Email */
+            email: string;
+            /** Phone */
+            phone: string;
+            /** Postal Code */
+            postal_code: string;
+            /** Address Street */
+            address_street: string;
+            /** Address Number */
+            address_number: string;
+            /**
+             * Address Complement
+             * @default
+             */
+            address_complement: string;
+            /** Address District */
+            address_district: string;
+            /** Address City */
+            address_city: string;
+            /** Address State */
+            address_state: string;
+            /**
+             * Partners
+             * @default []
+             */
+            partners: components["schemas"]["FormPartnerIn"][];
+        };
+        /** FormPartnerIn */
+        FormPartnerIn: {
+            /** Name */
+            name: string;
+            /** Cpf */
+            cpf: string;
+            /** Nationality */
+            nationality: string;
+            /** Marital Status */
+            marital_status: string;
+            /** Address */
+            address: string;
+            /** Email */
+            email: string;
+            /** Phone */
+            phone: string;
+        };
+        /** CnpjAddressOut */
+        CnpjAddressOut: {
+            /** Postal Code */
+            postal_code: string;
+            /** Street */
+            street: string;
+            /** Number */
+            number: string;
+            /** Complement */
+            complement: string;
+            /** District */
+            district: string;
+            /** City */
+            city: string;
+            /** State */
+            state: string;
+        };
+        /** CnpjOut */
+        CnpjOut: {
+            /** Checked */
+            checked: boolean;
+            /** Name */
+            name: string;
+            address: components["schemas"]["CnpjAddressOut"] | null;
+        };
+        /** CnpjIn */
+        CnpjIn: {
+            /** Document */
+            document: string;
+        };
+        /** CepOut */
+        CepOut: {
+            /** Street */
+            street: string;
+            /** District */
+            district: string;
+            /** City */
+            city: string;
+            /** State */
+            state: string;
         };
         /** ContractOut */
         ContractOut: {
@@ -5652,6 +6003,8 @@ export interface components {
             address?: string | null;
             /** Email */
             email?: string | null;
+            /** Phone */
+            phone?: string | null;
         };
         /** PartnerIn */
         PartnerIn: {
@@ -5679,6 +6032,11 @@ export interface components {
              * @default
              */
             email: string | "";
+            /**
+             * Phone
+             * @default
+             */
+            phone: string;
         };
         /** PartnerPatch */
         PartnerPatch: {
@@ -5694,6 +6052,8 @@ export interface components {
             address?: string | null;
             /** Email */
             email?: string | "" | null;
+            /** Phone */
+            phone?: string | null;
         };
         /** ContractFilters */
         ContractFilters: {
@@ -7489,6 +7849,78 @@ export interface components {
             send_email: boolean;
             /** Email Code */
             email_code: boolean;
+        };
+        /** WhatsAppConfigOut */
+        WhatsAppConfigOut: {
+            /** Has Key */
+            has_key: boolean;
+            /** Base Url */
+            base_url: string;
+            /** Form Session */
+            form_session: string;
+            /** Signature Session */
+            signature_session: string;
+            /** Group Session */
+            group_session: string;
+            /** Review Group */
+            review_group: string;
+            /** Auto Form */
+            auto_form: boolean;
+            /** Auto Signature */
+            auto_signature: boolean;
+            /** Form Message */
+            form_message: string;
+            /** Review Message */
+            review_message: string;
+            /** Signature Message */
+            signature_message: string;
+        };
+        /** WhatsAppConfigIn */
+        WhatsAppConfigIn: {
+            /** Api Key */
+            api_key?: string | null;
+            /** Base Url */
+            base_url: string;
+            /**
+             * Form Session
+             * @default
+             */
+            form_session: string;
+            /**
+             * Signature Session
+             * @default
+             */
+            signature_session: string;
+            /**
+             * Group Session
+             * @default
+             */
+            group_session: string;
+            /**
+             * Review Group
+             * @default
+             */
+            review_group: string;
+            /** Auto Form */
+            auto_form: boolean;
+            /** Auto Signature */
+            auto_signature: boolean;
+            /** Form Message */
+            form_message: string;
+            /** Review Message */
+            review_message: string;
+            /** Signature Message */
+            signature_message: string;
+        };
+        /** WhatsAppTestIn */
+        WhatsAppTestIn: {
+            /**
+             * Session
+             * @enum {string}
+             */
+            session: "form" | "signature" | "group";
+            /** Phone */
+            phone: string;
         };
         /** MetaAdsConfigOut */
         MetaAdsConfigOut: {
@@ -10893,7 +11325,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SignatureOut"];
+                    "application/json": components["schemas"]["ContractSignatureOut"];
                 };
             };
         };
@@ -10938,6 +11370,185 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SignedFileOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_get_contract_form_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractFormOut"] | null;
+                };
+            };
+        };
+    };
+    api_endpoints_sales_create_contract_form_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractFormOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_send_contract_form_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractFormOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_public_contract_form_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicFormOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_submit_public_contract_form_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractFormIn"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormErrorsOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_public_contract_form_cnpj_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CnpjIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CnpjOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormErrorsOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_public_contract_form_cep_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                cep: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CepOut"];
                 };
             };
         };
@@ -13852,6 +14463,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ZapSignConfigOut"];
                 };
+            };
+        };
+    };
+    api_endpoints_integrations_get_whatsapp_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppConfigOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_integrations_update_whatsapp_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatsAppConfigIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppConfigOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_integrations_test_whatsapp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatsAppTestIn"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

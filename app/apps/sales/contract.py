@@ -422,7 +422,7 @@ def signers_of(sale) -> list[Signer]:
     signers = []
     # A company client signs through its partners (with an e-mail); a person (or a company without them) signs itself
     partners = list(contact.partners.exclude(email='')) if contact and len(contact.document) == 14 else []
-    signers += [Signer(f'client-{p.pk}', 'client', p.name, f'CPF {_cpf(p.cpf)}', p.email, '',
+    signers += [Signer(f'client-{p.pk}', 'client', p.name, f'CPF {_cpf(p.cpf)}', p.email, p.phone,
                        company.contract_client_selfie, company.contract_client_email_code) for p in partners]
     if contact and not partners:
         document = {14: f'CNPJ {_cnpj(contact.document)}', 11: f'CPF {_cpf(contact.document)}'}.get(len(contact.document), '')

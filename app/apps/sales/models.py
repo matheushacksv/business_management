@@ -1,3 +1,4 @@
+import secrets
 from decimal import Decimal
 
 import pghistory
@@ -271,6 +272,21 @@ class ContractSignature(models.Model):
     signed_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey('users.User', on_delete=models.PROTECT, related_name='+')
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+@pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
+class ContractForm(models.Model):
+    """Public form the customer fills in (company and partners) before the contract is generated. Open until the
+    contract goes out for signature."""
+
+    sale = models.OneToOneField(Sale, on_delete=models.CASCADE, related_name='contract_form')
+    token = models.CharField(max_length=64, unique=True, default=secrets.token_urlsafe)
+    created_by = models.ForeignKey('users.User', on_delete=models.PROTECT, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(null=True, blank=True)  # last WhatsApp send
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    cnpj_checked = models.BooleanField(default=False)  # confirmed on the Receita (BrasilAPI) at the last submit
+    notes = models.TextField(blank=True)  # warnings of the last submit, for the review group
 
 
 class AdjustmentKind(models.TextChoices):

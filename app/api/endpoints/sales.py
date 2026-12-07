@@ -5,6 +5,7 @@ from django.utils.text import slugify
 from ninja import File, Form, Query, Router
 from ninja.files import UploadedFile
 from ninja.pagination import PageNumberPagination, paginate
+from ninja.throttling import AnonRateThrottle
 
 from api.schemas.sales_dto import (
     AdjustmentOut,
@@ -14,6 +15,14 @@ from api.schemas.sales_dto import (
     ContractIn,
     ContractOut,
     ContractSignatureIn,
+    ContractSignatureOut,
+    ContractFormIn,
+    ContractFormOut,
+    CnpjIn,
+    CnpjOut,
+    CepOut,
+    FormErrorsOut,
+    PublicFormOut,
     ContractSignedIn,
     ContractFilters,
     ContractListOut,
@@ -60,7 +69,8 @@ from api.schemas.sales_dto import (
 )
 from api.schemas.transactions_dto import TransactionOut
 from apps.finance.exporter import XLSX_CONTENT_TYPE
-from apps.sales import contract, selectors, services
+from apps.integrations import lookups
+from apps.sales import contract, contract_form, selectors, services
 from apps.sales.models import SalesConfig
 from apps.sales.exporter import commissions_xlsx, sales_report_xlsx
 from apps.sales.statement_pdf import statement_pdf
@@ -188,7 +198,7 @@ def delete_sale_endpoint(request, sale_id: int):
     return 204, None
 
 
-@router.post('/sale/{sale_id}/contract/signature', response=SignatureOut)
+@router.post('/sale/{sale_id}/contract/signature', response=ContractSignatureOut)
 @require_permission('sales', CHANGE)
 def send_contract_signature_endpoint(request, sale_id: int, data: ContractSignatureIn):
     return services.request_contract_signature_service(user=request.user, sale_id=sale_id, **data.dict())
@@ -204,6 +214,69 @@ def revoke_contract_signature_endpoint(request, sale_id: int):
 @require_permission('sales', VIEW)
 def contract_signature_file_endpoint(request, sale_id: int):
     return {'url': services.contract_signed_file_service(user=request.user, sale_id=sale_id)}
+
+
+def _form_out(form) -> dict | None:
+    if form is None:
+        return None
+    return {'token': form.token, 'sent_at': form.sent_at, 'submitted_at': form.submitted_at, 'closed': not contract_form.is_open(form)}
+
+
+@router.get('/sale/{sale_id}/contract/form', response=ContractFormOut | None)
+@require_permission('sales', VIEW)
+def get_contract_form_endpoint(request, sale_id: int):
+    return _form_out(contract_form.get_contract_form_service(user=request.user, sale_id=sale_id))
+
+
+@router.post('/sale/{sale_id}/contract/form', response=ContractFormOut)
+@require_permission('sales', CHANGE)
+def create_contract_form_endpoint(request, sale_id: int):
+    return _form_out(contract_form.get_contract_form_service(user=request.user, sale_id=sale_id, create=True))
+
+
+@router.post('/sale/{sale_id}/contract/form/send', response=ContractFormOut)
+@require_permission('sales', CHANGE)
+def send_contract_form_endpoint(request, sale_id: int):
+    return _form_out(contract_form.send_contract_form_service(
+        user=request.user, sale_id=sale_id, base_url=request.build_absolute_uri('/')))
+
+
+# Public customer form: no session, the token is the access; throttled per IP
+PUBLIC = {'auth': None, 'throttle': [AnonRateThrottle('60/m')]}
+
+
+@router.get('/public/contract-form/{token}', response=PublicFormOut, **PUBLIC)
+def public_contract_form_endpoint(request, token: str):
+    return contract_form.public_form_service(token=token)
+
+
+@router.post('/public/contract-form/{token}/cnpj', response={200: CnpjOut, 422: FormErrorsOut}, **PUBLIC)
+def public_contract_form_cnpj_endpoint(request, token: str, data: CnpjIn):
+    try:
+        return contract_form.check_cnpj_service(token=token, document=data.document)
+    except ValidationError as e:
+        return 422, {'errors': {k: v[0] for k, v in e.message_dict.items()}}
+
+
+@router.get('/public/contract-form/{token}/cep/{cep}', response=CepOut, **PUBLIC)
+def public_contract_form_cep_endpoint(request, token: str, cep: str):
+    contract_form.form_by_token(token)
+    if not (len(cep) == 8 and cep.isdigit()):
+        raise ValidationError('CEP inválido')
+    return lookups.lookup_cep(cep)
+
+
+@router.post('/public/contract-form/{token}', response={204: None, 422: FormErrorsOut}, **PUBLIC)
+def submit_public_contract_form_endpoint(request, token: str, data: ContractFormIn):
+    values = data.dict()
+    values['address_state'] = values['address_state'].upper()
+    try:
+        contract_form.submit_contract_form_service(token=token, data=values, base_url=request.build_absolute_uri('/'))
+    except ValidationError as e:
+        if not hasattr(e, 'error_dict'):
+            raise
+        return 422, {'errors': {k: v[0] for k, v in e.message_dict.items()}}
+    return 204, None
 
 
 @router.get('/sale/{sale_id}/contract', response=ContractOut | None)

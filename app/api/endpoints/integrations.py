@@ -8,14 +8,14 @@ from ninja.pagination import PageNumberPagination, paginate
 
 from api.schemas.integrations_dto import (
     AsaasConfigIn, AsaasConfigOut, BlingConfigIn, BlingConfigOut, BlingNatureOut, CallOut, ChargesOut, CredentialsOut,
-    EventOut, PhoneLineIn, PhoneLineOut, PipedriveConfigIn, PipedriveConfigOut, ReconcileApplyIn, ReconcileApplyOut,
+    EventOut, WhatsAppConfigIn, WhatsAppConfigOut, WhatsAppTestIn, PhoneLineIn, PhoneLineOut, PipedriveConfigIn, PipedriveConfigOut, ReconcileApplyIn, ReconcileApplyOut,
     MapCustomerIn, MetaAdsConfigIn, MetaAdsConfigOut, ReconcileParams, EventIn, ReconcileRowOut, UrlOut, WebhookResult, ZapSignConfigIn, ZapSignConfigOut,
 )
 from apps.companies.models import Company
 from apps.finance.models import SubGroup
 from apps.finance.services import _check_refs
-from apps.integrations import api4com, asaas, asaas_reconcile, bling, meta_ads, services, zapsign
-from apps.integrations.models import AsaasConfig, BlingConfig, Call, MetaAdsConfig, PhoneLine, PipedriveConfig, WebhookEvent, ZapSignConfig
+from apps.integrations import api4com, asaas, asaas_reconcile, bling, meta_ads, openwa, services, zapsign
+from apps.integrations.models import AsaasConfig, BlingConfig, Call, MetaAdsConfig, PhoneLine, PipedriveConfig, WebhookEvent, WhatsAppConfig, ZapSignConfig
 from apps.users.permissions import CHANGE, VIEW, check_permission, require_permission
 
 router = Router(tags=['Integrations'])
@@ -151,6 +151,42 @@ def update_zapsign_config(request, data: ZapSignConfigIn):
             raise
     config.save()
     return _zapsign_out(request, config)
+
+
+WHATSAPP_FIELDS = ('base_url', 'form_session', 'signature_session', 'group_session', 'review_group', 'auto_form',
+                   'auto_signature', 'form_message', 'review_message', 'signature_message')
+
+
+def _whatsapp_out(config: WhatsAppConfig) -> dict:
+    return {'has_key': bool(config.api_key), **{f: getattr(config, f) for f in WHATSAPP_FIELDS}}
+
+
+@router.get('/integrations/whatsapp', response=WhatsAppConfigOut)
+@require_permission('users', VIEW)
+def get_whatsapp_config(request):
+    return _whatsapp_out(WhatsAppConfig.get())
+
+
+@router.put('/integrations/whatsapp', response=WhatsAppConfigOut)
+@require_permission('users', CHANGE)
+def update_whatsapp_config(request, data: WhatsAppConfigIn):
+    config = WhatsAppConfig.get()
+    api_key = (data.api_key or '').strip()
+    if api_key:
+        config.api_key = api_key
+    for field in WHATSAPP_FIELDS:
+        value = getattr(data, field)
+        setattr(config, field, value.strip() if isinstance(value, str) and field.endswith(('url', 'session', 'group')) else value)
+    config.save()
+    return _whatsapp_out(config)
+
+
+@router.post('/integrations/whatsapp/test', response={204: None})
+@require_permission('users', CHANGE)
+def test_whatsapp(request, data: WhatsAppTestIn):
+    session = getattr(WhatsAppConfig.get(), f'{data.session}_session')
+    openwa.send_text(session, openwa.chat_id_for_phone(session, data.phone), 'Teste de envio do sistema de gestão.')
+    return 204, None
 
 
 def _meta_ads_out(config: MetaAdsConfig) -> dict:

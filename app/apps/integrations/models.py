@@ -153,3 +153,32 @@ class BlingConfig(models.Model):
     nature_id = models.PositiveBigIntegerField(null=True, blank=True)  # natureza de operação
     nature_name = models.CharField(max_length=200, blank=True)
     percent = models.DecimalField(max_digits=5, decimal_places=2, default=50)  # of each paid receivable
+
+
+FORM_MESSAGE = 'Olá, {cliente}! Para preparar o seu contrato, preencha os dados neste link: {link}'
+REVIEW_MESSAGE = ('Contrato completo, verifique antes de enviar.\nCliente: {cliente}\nEmpresa: {empresa}\n'
+                  'Plano: {plano}\n{link}\n{avisos}')
+SIGNATURE_MESSAGE = 'Olá, {nome}! Seu contrato está pronto. Assine por este link: {link}'
+
+
+class WhatsAppConfig(models.Model):
+    """Single row: self-hosted OpenWA. Each message kind goes out from its own session (number): the form link, the
+    signing link, and the review notice to a group. Nothing is sent while the config is incomplete or `auto_*` is off."""
+
+    base_url = models.CharField(max_length=200, default='http://openwa:2785')
+    # ponytail: plain text in the DB like the Asaas key, never returned by the API
+    api_key = models.CharField(max_length=200, blank=True)
+    form_session = models.CharField(max_length=100, blank=True)
+    signature_session = models.CharField(max_length=100, blank=True)
+    group_session = models.CharField(max_length=100, blank=True)
+    review_group = models.CharField(max_length=100, blank=True)  # chat id: <id>@g.us
+    auto_form = models.BooleanField(default=True)  # a new sale (any source) sends the form link to its contact
+    auto_signature = models.BooleanField(default=True)  # sending the contract to ZapSign sends each signer's link
+    form_message = models.TextField(default=FORM_MESSAGE)
+    review_message = models.TextField(default=REVIEW_MESSAGE)
+    signature_message = models.TextField(default=SIGNATURE_MESSAGE)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @classmethod
+    def get(cls) -> 'WhatsAppConfig':
+        return cls.objects.get_or_create(pk=1)[0]
