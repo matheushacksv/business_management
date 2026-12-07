@@ -20,7 +20,7 @@ from apps.finance.models import Contact, SalePart, SubGroup, Transaction, Transa
 from apps.finance.services import create_contact_service, create_series_service, create_transaction_service
 from apps.integrations import zapsign
 from apps.integrations.models import ZapSignConfig
-from apps.sales.models import PERCENT_KINDS, Adjustment, AdjustmentKind, Commission, ContractSignature, CommissionDue, CommissionKind, Plan, Product, SalaryPayment, Sale, Salesperson, SaleStatus, SalesConfig, SignatureStatus, StatementShare, StatementSignature
+from apps.sales.models import FIXED_KINDS, FULL_RELEASE_KINDS, PERCENT_KINDS, Adjustment, AdjustmentKind, Commission, ContractSignature, CommissionDue, CommissionKind, Plan, Product, SalaryPayment, Sale, Salesperson, SaleStatus, SalesConfig, SignatureStatus, StatementShare, StatementSignature
 from apps.users.models import User
 
 ZERO = Decimal('0')
@@ -324,9 +324,9 @@ def generate_receivables_service(
 
 # Commissions
 # On the full sale amount, released once the contract is signed and the customer paid the down payment (the
-# first installment when there is none; other kinds than seller/advisor: the first part paid), computed live so edited dates just work. Due the month
-# after that payment or after the sale (SalesConfig). Sellers and advisors get a % of the sale after the
-# company's tax; the other kinds a fixed value.
+# first installment when there is none; other kinds than seller/advisor: the first part paid), computed live so edited
+# dates just work. Due the month after that payment or after the sale (SalesConfig). The amount follows the line:
+# `percent` = % of the sale after the company's tax, `fixed_amount` = that value.
 
 CENT = Decimal('0.01')
 
@@ -342,7 +342,7 @@ def tax_rate_for(c: Commission) -> Decimal:
 def commission_amount(c: Commission) -> Decimal:
     if c.payment_id is not None and c.paid_amount is not None:  # type:ignore
         return c.paid_amount  # frozen when paid
-    if c.kind in PERCENT_KINDS:
+    if c.percent is not None:
         after_tax = c.sale.amount * (1 - tax_rate_for(c) / 100)
         return (after_tax * c.percent / 100).quantize(CENT)  # type:ignore
     return c.fixed_amount or ZERO
@@ -357,7 +357,7 @@ def _commissions_for(user: User):
     down = inflows.filter(sale_part=SalePart.DOWN_PAYMENT)
     first = inflows.exclude(sale_part__in=[SalePart.DEPOSIT, SalePart.DOWN_PAYMENT]).order_by('date', 'id')
     earliest = inflows.exclude(sale_part=SalePart.DEPOSIT).order_by('date', 'id')
-    full_release = Q(kind__in=list(PERCENT_KINDS))  # the others are released on the first part paid
+    full_release = Q(kind__in=list(FULL_RELEASE_KINDS))  # the others are released on the first part paid
     legacy = inflows.filter(status=TransactionStatus.REALIZED).order_by('date').values('date')[:1]
     return Commission.objects.filter(sale__company__in=list_companies_service(user=user)).select_related(
         'sale__company', 'sale__contact', 'salesperson', 'payment'
@@ -391,9 +391,13 @@ def _commission_values(kind: str, percent, fixed_amount):
         if percent is None:
             raise ValidationError('This kind of commission needs a percent')
         return percent, None
-    if fixed_amount is None:
-        raise ValidationError('This kind of commission needs a fixed amount')
-    return None, fixed_amount
+    if kind in FIXED_KINDS:
+        if fixed_amount is None:
+            raise ValidationError('This kind of commission needs a fixed amount')
+        return None, fixed_amount
+    if (percent is None) == (fixed_amount is None):
+        raise ValidationError('This kind of commission needs either a percent or a fixed amount')
+    return percent, fixed_amount
 
 
 def list_sale_commissions_service(*, user: User, sale_id: int):
@@ -430,6 +434,11 @@ def update_commission_service(*, user: User, commission_id: int, **fields) -> Co
         fields['description'] = fields['description'].strip()
     for field, value in fields.items():
         setattr(c, field, value)
+    # Switching % <-> R$ on a flexible kind: the value just set replaces the other one
+    if fields.get('percent') is not None and 'fixed_amount' not in fields:
+        c.fixed_amount = None
+    if fields.get('fixed_amount') is not None and 'percent' not in fields:
+        c.percent = None
     c.percent, c.fixed_amount = _commission_values(c.kind, c.percent, c.fixed_amount)
     with transaction.atomic(), pghistory.context(user=user.pk):
         c.save()

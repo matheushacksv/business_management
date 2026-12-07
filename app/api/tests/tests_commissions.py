@@ -10,8 +10,8 @@ from pypdf import PdfReader
 
 from apps.companies.models import Company
 from apps.finance import services as finance
-from apps.finance.models import Contact, Group, Transaction, TransactionStatus, TransactionType
-from apps.sales.models import Adjustment, Commission, CommissionDue, Sale, SalesConfig, SalaryPayment, Salesperson, SaleStatus, StatementShare
+from apps.finance.models import Contact, Group, SalePart, Transaction, TransactionStatus, TransactionType
+from apps.sales.models import Adjustment, Commission, CommissionDue, CommissionKind, Sale, SalesConfig, SalaryPayment, Salesperson, SaleStatus, StatementShare
 from apps.users.models import Role, User
 from apps.users.permissions import PERMISSIONS
 
@@ -60,6 +60,63 @@ class CommissionTests(Base):
         self.assertEqual(r.status_code, 400)
         r = self.api('post', f'/sale/{self.sale.pk}/commissions', {'salesperson_id': self.matheus.pk, 'kind': 'crm', 'percent': '10'})
         self.assertEqual(r.status_code, 400)
+
+    def test_kind_labels(self):
+        self.assertEqual(dict(CommissionKind.choices), {
+            'seller': 'Venda', 'advisor': 'Assessoria', 'scheduling': 'Agendamento', 'crm': 'Implementação de CRM',
+            'traffic': 'Tráfego Pago', 'projects': 'Projetos e Desenvolvimento', 'customer_success': 'Sucesso ao Cliente', 'other': 'Outros'})
+
+    def test_flexible_kinds_take_exactly_one_of_percent_or_fixed(self):
+        url = f'/sale/{self.sale.pk}/commissions'
+        for kind in ('traffic', 'projects', 'customer_success', 'other'):
+            with self.subTest(kind=kind):
+                base = {'salesperson_id': self.matheus.pk, 'kind': kind}
+                self.assertEqual(self.api('post', url, base).status_code, 400)
+                self.assertEqual(self.api('post', url, {**base, 'percent': '5', 'fixed_amount': '100'}).status_code, 400)
+                self.assertEqual(Decimal(self.add(self.matheus, kind, percent='5')['amount']), Decimal('900.00'))  # 5% of 18.000
+                self.assertEqual(Decimal(self.add(self.matheus, kind, fixed_amount='300')['amount']), Decimal('300'))
+
+    def test_edit_switches_between_percent_and_fixed(self):
+        c = self.add(self.matheus, 'traffic', percent='5')
+        r = self.api('patch', f'/commission/{c["id"]}', {'fixed_amount': '250'})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual((r.json()['percent'], Decimal(r.json()['amount'])), (None, Decimal('250')))
+        r = self.api('patch', f'/commission/{c["id"]}', {'percent': '10'})
+        self.assertEqual((r.json()['fixed_amount'], Decimal(r.json()['amount'])), (None, Decimal('1800.00')))
+        s = self.add(self.matheus, 'seller', percent='5')
+        self.assertEqual(self.api('patch', f'/commission/{s["id"]}', {'fixed_amount': '250'}).status_code, 400)  # seller needs a percent
+        self.assertEqual(Commission.objects.get(pk=s['id']).percent, Decimal('5'))
+
+    def test_release_by_kind_with_split_down_payment(self):
+        sale = Sale.objects.create(company=self.company, contract_signed_at=SIGNED, date=date(2026, 10, 1), amount=Decimal('1000'))
+        for status in (TransactionStatus.REALIZED, TransactionStatus.PLANNED):
+            self.receive(sale, date(2026, 10, 5), status=status).__class__.objects.filter(sale=sale, status=status).update(sale_part=SalePart.DOWN_PAYMENT)
+        for kind, value in (('seller', {'percent': '10'}), ('advisor', {'percent': '10'}), ('traffic', {'percent': '10'}),
+                            ('crm', {'fixed_amount': '50'}), ('other', {'fixed_amount': '50'})):
+            r = self.api('post', f'/sale/{sale.pk}/commissions', {'salesperson_id': self.amanda.pk, 'kind': kind, **value})
+            self.assertEqual(r.status_code, 201, r.content)
+        listed = {c['kind'] for c in self.api('get', '/commission?month=2026-11-01').json() if c['sale_id'] == sale.pk}
+        self.assertEqual(listed, {'traffic', 'crm', 'other'})  # seller/advisor wait for the full down payment
+
+    def test_delete_only_while_unpaid(self):
+        c = self.add(self.matheus, 'traffic', fixed_amount='100')
+        paid = self.add(self.matheus, 'projects', fixed_amount='100')
+        pay = {'ids': [paid['id']], 'date': '2026-11-10', 'subgroup_id': self.subgroup.pk}
+        self.assertEqual(self.api('post', '/commission/pay', pay).status_code, 200)
+        self.assertEqual(self.api('delete', f'/commission/{paid["id"]}').status_code, 400)
+        self.assertEqual(self.api('delete', f'/commission/{c["id"]}').status_code, 204)
+        self.assertFalse(Commission.objects.filter(pk=c['id']).exists())
+
+    def test_migration_moves_only_customer_success_from_other(self):
+        migration = importlib.import_module('apps.sales.migrations.0020_commission_kinds')
+        Commission.objects.create(sale=self.sale, salesperson=self.matheus, kind='other', fixed_amount=Decimal('80'),
+                                  description='Sucesso do Cliente')
+        Commission.objects.create(sale=self.sale, salesperson=self.matheus, kind='other', fixed_amount=Decimal('5'),
+                                  description='Bônus')
+        Commission.objects.create(sale=self.sale, salesperson=self.matheus, kind='crm', fixed_amount=Decimal('1'))
+        self.assertEqual(migration.other_to_customer_success(Commission), 1)
+        self.assertEqual(sorted(Commission.objects.values_list('kind', 'description')),
+                         [('crm', ''), ('customer_success', 'Sucesso do Cliente'), ('other', 'Bônus')])
 
     def test_due_the_month_after_the_sale(self):
         self.add(self.matheus, 'seller', percent='10')

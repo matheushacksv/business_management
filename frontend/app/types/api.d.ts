@@ -5536,7 +5536,7 @@ export interface components {
          * CommissionKind
          * @enum {string}
          */
-        CommissionKind: "seller" | "advisor" | "scheduling" | "crm" | "other";
+        CommissionKind: "seller" | "advisor" | "scheduling" | "crm" | "traffic" | "projects" | "customer_success" | "other";
         /** CommissionOut */
         CommissionOut: {
             /** Id */

@@ -133,7 +133,7 @@ class AssistantToolHandlersTests(TestCase):
         )
         sales.create_commission_service(
             user=self.admin, sale_id=sale.pk, salesperson_id=seller.pk,
-            kind=CommissionKind.OTHER, fixed_amount=Decimal('120.00'), description='Bônus',
+            kind=CommissionKind.CUSTOMER_SUCCESS, fixed_amount=Decimal('120.00'), description='Bônus',
         )
 
         res = HANDLERS['commissions'](self.admin, month='2026-11', salesperson_id=seller.pk, status='pending')
