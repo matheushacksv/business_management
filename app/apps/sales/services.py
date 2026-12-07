@@ -736,12 +736,12 @@ def request_contract_signature_service(*, user: User, sale_id: int, attachment_i
             raise ValidationError('Escolha um PDF da venda')
         with attachment.file.open('rb') as f:
             pdf = f.read()
-    if config.send_email and not contact.email:
-        raise ValidationError(f'Cadastre o e-mail de {contact.name}')
     people = signers_of(sale)
     for person in people:
         if person.role != 'client' and not person.email:
             raise ValidationError(f'Cadastre o e-mail de {person.name} nas assinaturas do contrato da empresa')
+        if person.role == 'client' and config.send_email and not person.email:
+            raise ValidationError(f'Cadastre o e-mail de {person.name}')
     previous = ContractSignature.objects.filter(sale=sale).first()
     if previous and previous.status == SignatureStatus.PENDING:  # a signed one is kept on ZapSign
         _delete_on_zapsign(previous)

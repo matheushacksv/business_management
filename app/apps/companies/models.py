@@ -39,7 +39,7 @@ class MonthlyTax(models.Model):
 
 
 class SignerRole(models.TextChoices):
-    CONTRACTOR = 'contractor', 'Contratada'
+    CONTRACTOR = 'contractor', 'Contratado'
     WITNESS = 'witness', 'Testemunha'
 
 
