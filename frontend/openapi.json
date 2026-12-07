@@ -25720,6 +25720,7 @@
     "enum": [
      "company",
      "profit",
+     "reserve",
      "personal"
     ],
     "title": "Holder",

@@ -129,7 +129,7 @@ def create_movement_service(
         raise ValidationError('Valor deve ser maior que zero')
     cash = kind != MovementKind.BALANCE and inv.holder != Holder.PERSONAL and account_id is not None
     if account_id is not None and not cash:
-        raise ValidationError('Conta só se aplica a aplicação/resgate de investimento da empresa (caixa ou distribuição de lucros)')
+        raise ValidationError('Conta só se aplica a aplicação/resgate de investimento da empresa (caixa, distribuição de lucros ou reserva)')
     if cash and not Account.objects.filter(pk=account_id, company_id=inv.company_id).exists():  # type:ignore
         raise ValidationError('Conta não pertence à empresa do investimento')
     if kind == MovementKind.REDEMPTION and amount > position(inv, date)['balance']:
