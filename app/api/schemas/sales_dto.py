@@ -1,6 +1,6 @@
 import datetime as dt
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
 from ninja import ModelSchema, Schema
 from pydantic import EmailStr, Field, model_validator
@@ -115,6 +115,110 @@ class SignatureOut(Schema):
     sign_url: str
     signed_at: dt.datetime | None
     created_at: dt.datetime
+
+
+class ContractSignatureOut(SignatureOut):
+    warnings: list[str] = []  # signing links not sent by WhatsApp
+
+
+class ContractFormOut(Schema):
+    token: str
+    sent_at: dt.datetime | None
+    submitted_at: dt.datetime | None
+    closed: bool
+
+
+# Public customer form: every field bounded, digits only for documents and phones, no markup
+Text = Annotated[str, Field(max_length=300, pattern=r'^[^<>]*$')]
+Email = Annotated[str, Field(max_length=100, pattern=r'^[^<>\s]*$')]  # format checked by the service, per field
+Digits = Annotated[str, Field(max_length=14, pattern=r'^\d*$')]
+
+
+class FormPartnerIn(Schema):
+    name: Annotated[str, Field(max_length=160, pattern=r'^[^<>]*$')]
+    cpf: Annotated[str, Field(max_length=11, pattern=r'^\d*$')]
+    nationality: Annotated[str, Field(max_length=60, pattern=r'^[^<>]*$')]
+    marital_status: Annotated[str, Field(max_length=30)]
+    address: Text
+    email: Email
+    phone: Annotated[str, Field(max_length=13, pattern=r'^\d*$')]
+
+
+class ContractFormIn(Schema):
+    kind: Literal['company', 'person']
+    name: Annotated[str, Field(max_length=160, pattern=r'^[^<>]*$')]
+    document: Digits
+    email: Email
+    phone: Annotated[str, Field(max_length=13, pattern=r'^\d*$')]
+    postal_code: Annotated[str, Field(max_length=8, pattern=r'^\d*$')]
+    address_street: Annotated[str, Field(max_length=120, pattern=r'^[^<>]*$')]
+    address_number: Annotated[str, Field(max_length=20, pattern=r'^[^<>]*$')]
+    address_complement: Annotated[str, Field(max_length=60, pattern=r'^[^<>]*$')] = ''
+    address_district: Annotated[str, Field(max_length=60, pattern=r'^[^<>]*$')]
+    address_city: Annotated[str, Field(max_length=80, pattern=r'^[^<>]*$')]
+    address_state: Annotated[str, Field(max_length=2, pattern=r'^[A-Za-z]*$')]
+    partners: list[FormPartnerIn] = Field([], max_length=10)
+
+
+class FormPartnerOut(Schema):
+    name: str
+    cpf: str
+    nationality: str
+    marital_status: str
+    address: str
+    email: str
+    phone: str
+
+
+class PublicFormOut(Schema):
+    closed: bool
+    company_name: str
+    plan_name: str
+    submitted: bool = False
+    kind: Literal['company', 'person'] = 'company'
+    name: str = ''
+    document: str = ''
+    email: str = ''
+    phone: str = ''
+    postal_code: str = ''
+    address_street: str = ''
+    address_number: str = ''
+    address_complement: str = ''
+    address_district: str = ''
+    address_city: str = ''
+    address_state: str = ''
+    partners: list[FormPartnerOut] = []
+
+
+class CnpjIn(Schema):
+    document: Annotated[str, Field(max_length=14, pattern=r'^\d*$')]
+
+
+class CnpjAddressOut(Schema):
+    postal_code: str
+    street: str
+    number: str
+    complement: str
+    district: str
+    city: str
+    state: str
+
+
+class CnpjOut(Schema):
+    checked: bool
+    name: str
+    address: CnpjAddressOut | None
+
+
+class CepOut(Schema):
+    street: str
+    district: str
+    city: str
+    state: str
+
+
+class FormErrorsOut(Schema):
+    errors: dict[str, str]
 
 
 class SaleOut(ModelSchema):
@@ -433,6 +537,7 @@ class PartnerIn(Schema):
     marital_status: str = Field('', max_length=60)
     address: str = Field('', max_length=300)
     email: EmailStr | Literal[''] = ''
+    phone: str = Field('', max_length=50)
 
 
 class PartnerPatch(Schema):
@@ -442,12 +547,13 @@ class PartnerPatch(Schema):
     marital_status: str | None = Field(None, max_length=60)
     address: str | None = Field(None, max_length=300)
     email: EmailStr | Literal[''] | None = None
+    phone: str | None = Field(None, max_length=50)
 
 
 class PartnerOut(ModelSchema):
     class Meta:
         model = ContactPartner
-        fields = ['id', 'name', 'cpf', 'nationality', 'marital_status', 'address', 'email']
+        fields = ['id', 'name', 'cpf', 'nationality', 'marital_status', 'address', 'email', 'phone']
 
 
 class ContractSignedIn(Schema):

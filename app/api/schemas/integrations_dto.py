@@ -1,6 +1,8 @@
 import datetime as dt
 from decimal import Decimal
 
+from typing import Literal
+
 from ninja import Schema
 from pydantic import Field
 
@@ -65,6 +67,39 @@ class ZapSignConfigIn(Schema):
     require_selfie: bool
     send_email: bool
     email_code: bool
+
+
+class WhatsAppConfigOut(Schema):
+    has_key: bool
+    base_url: str
+    form_session: str
+    signature_session: str
+    group_session: str
+    review_group: str
+    auto_form: bool
+    auto_signature: bool
+    form_message: str
+    review_message: str
+    signature_message: str
+
+
+class WhatsAppConfigIn(Schema):
+    api_key: str | None = None  # write-only; empty keeps the current one
+    base_url: str = Field(min_length=1, max_length=200)
+    form_session: str = Field('', max_length=100)
+    signature_session: str = Field('', max_length=100)
+    group_session: str = Field('', max_length=100)
+    review_group: str = Field('', max_length=100)
+    auto_form: bool
+    auto_signature: bool
+    form_message: str = Field(min_length=1)
+    review_message: str = Field(min_length=1)
+    signature_message: str = Field(min_length=1)
+
+
+class WhatsAppTestIn(Schema):
+    session: Literal['form', 'signature', 'group']
+    phone: str = Field(min_length=8, max_length=20)
 
 
 class ChargesOut(Schema):

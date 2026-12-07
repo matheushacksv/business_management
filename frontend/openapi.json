@@ -6525,7 +6525,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/SignatureOut"
+         "$ref": "#/components/schemas/ContractSignatureOut"
         }
        }
       }
@@ -6622,6 +6622,290 @@
      {
       "CookieJWTAuth": []
      }
+    ]
+   }
+  },
+  "/api/sale/{sale_id}/contract/form": {
+   "get": {
+    "operationId": "api_endpoints_sales_get_contract_form_endpoint",
+    "summary": "Get Contract Form Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/ContractFormOut"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "post": {
+    "operationId": "api_endpoints_sales_create_contract_form_endpoint",
+    "summary": "Create Contract Form Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ContractFormOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/sale/{sale_id}/contract/form/send": {
+   "post": {
+    "operationId": "api_endpoints_sales_send_contract_form_endpoint",
+    "summary": "Send Contract Form Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ContractFormOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/public/contract-form/{token}": {
+   "get": {
+    "operationId": "api_endpoints_sales_public_contract_form_endpoint",
+    "summary": "Public Contract Form Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "schema": {
+       "title": "Token",
+       "type": "string"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PublicFormOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ]
+   },
+   "post": {
+    "operationId": "api_endpoints_sales_submit_public_contract_form_endpoint",
+    "summary": "Submit Public Contract Form Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "schema": {
+       "title": "Token",
+       "type": "string"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No Content"
+     },
+     "422": {
+      "description": "Unprocessable Content",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FormErrorsOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ContractFormIn"
+       }
+      }
+     },
+     "required": true
+    }
+   }
+  },
+  "/api/public/contract-form/{token}/cnpj": {
+   "post": {
+    "operationId": "api_endpoints_sales_public_contract_form_cnpj_endpoint",
+    "summary": "Public Contract Form Cnpj Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "schema": {
+       "title": "Token",
+       "type": "string"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CnpjOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Content",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FormErrorsOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CnpjIn"
+       }
+      }
+     },
+     "required": true
+    }
+   }
+  },
+  "/api/public/contract-form/{token}/cep/{cep}": {
+   "get": {
+    "operationId": "api_endpoints_sales_public_contract_form_cep_endpoint",
+    "summary": "Public Contract Form Cep Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "schema": {
+       "title": "Token",
+       "type": "string"
+      },
+      "required": true
+     },
+     {
+      "in": "path",
+      "name": "cep",
+      "schema": {
+       "title": "Cep",
+       "type": "string"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CepOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
     ]
    }
   },
@@ -12432,6 +12716,98 @@
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/ZapSignConfigIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/integrations/whatsapp": {
+   "get": {
+    "operationId": "api_endpoints_integrations_get_whatsapp_config",
+    "summary": "Get Whatsapp Config",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WhatsAppConfigOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Integrations"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "put": {
+    "operationId": "api_endpoints_integrations_update_whatsapp_config",
+    "summary": "Update Whatsapp Config",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WhatsAppConfigOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Integrations"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WhatsAppConfigIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/integrations/whatsapp/test": {
+   "post": {
+    "operationId": "api_endpoints_integrations_test_whatsapp",
+    "summary": "Test Whatsapp",
+    "parameters": [],
+    "responses": {
+     "204": {
+      "description": "No Content"
+     }
+    },
+    "tags": [
+     "Integrations"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WhatsAppTestIn"
        }
       }
      },
@@ -21646,6 +22022,50 @@
     "title": "PatchSale",
     "type": "object"
    },
+   "ContractSignatureOut": {
+    "properties": {
+     "status": {
+      "$ref": "#/components/schemas/SignatureStatus"
+     },
+     "sign_url": {
+      "title": "Sign Url",
+      "type": "string"
+     },
+     "signed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signed At"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "warnings": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+     }
+    },
+    "required": [
+     "status",
+     "sign_url",
+     "signed_at",
+     "created_at"
+    ],
+    "title": "ContractSignatureOut",
+    "type": "object"
+   },
    "ContractSignatureIn": {
     "properties": {
      "attachment_id": {
@@ -21674,6 +22094,483 @@
      "url"
     ],
     "title": "SignedFileOut",
+    "type": "object"
+   },
+   "ContractFormOut": {
+    "properties": {
+     "token": {
+      "title": "Token",
+      "type": "string"
+     },
+     "sent_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sent At"
+     },
+     "submitted_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Submitted At"
+     },
+     "closed": {
+      "title": "Closed",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "token",
+     "sent_at",
+     "submitted_at",
+     "closed"
+    ],
+    "title": "ContractFormOut",
+    "type": "object"
+   },
+   "FormPartnerOut": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "cpf": {
+      "title": "Cpf",
+      "type": "string"
+     },
+     "nationality": {
+      "title": "Nationality",
+      "type": "string"
+     },
+     "marital_status": {
+      "title": "Marital Status",
+      "type": "string"
+     },
+     "address": {
+      "title": "Address",
+      "type": "string"
+     },
+     "email": {
+      "title": "Email",
+      "type": "string"
+     },
+     "phone": {
+      "title": "Phone",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "cpf",
+     "nationality",
+     "marital_status",
+     "address",
+     "email",
+     "phone"
+    ],
+    "title": "FormPartnerOut",
+    "type": "object"
+   },
+   "PublicFormOut": {
+    "properties": {
+     "closed": {
+      "title": "Closed",
+      "type": "boolean"
+     },
+     "company_name": {
+      "title": "Company Name",
+      "type": "string"
+     },
+     "plan_name": {
+      "title": "Plan Name",
+      "type": "string"
+     },
+     "submitted": {
+      "default": false,
+      "title": "Submitted",
+      "type": "boolean"
+     },
+     "kind": {
+      "default": "company",
+      "enum": [
+       "company",
+       "person"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
+     },
+     "document": {
+      "default": "",
+      "title": "Document",
+      "type": "string"
+     },
+     "email": {
+      "default": "",
+      "title": "Email",
+      "type": "string"
+     },
+     "phone": {
+      "default": "",
+      "title": "Phone",
+      "type": "string"
+     },
+     "postal_code": {
+      "default": "",
+      "title": "Postal Code",
+      "type": "string"
+     },
+     "address_street": {
+      "default": "",
+      "title": "Address Street",
+      "type": "string"
+     },
+     "address_number": {
+      "default": "",
+      "title": "Address Number",
+      "type": "string"
+     },
+     "address_complement": {
+      "default": "",
+      "title": "Address Complement",
+      "type": "string"
+     },
+     "address_district": {
+      "default": "",
+      "title": "Address District",
+      "type": "string"
+     },
+     "address_city": {
+      "default": "",
+      "title": "Address City",
+      "type": "string"
+     },
+     "address_state": {
+      "default": "",
+      "title": "Address State",
+      "type": "string"
+     },
+     "partners": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/FormPartnerOut"
+      },
+      "title": "Partners",
+      "type": "array"
+     }
+    },
+    "required": [
+     "closed",
+     "company_name",
+     "plan_name"
+    ],
+    "title": "PublicFormOut",
+    "type": "object"
+   },
+   "FormErrorsOut": {
+    "properties": {
+     "errors": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Errors",
+      "type": "object"
+     }
+    },
+    "required": [
+     "errors"
+    ],
+    "title": "FormErrorsOut",
+    "type": "object"
+   },
+   "ContractFormIn": {
+    "properties": {
+     "kind": {
+      "enum": [
+       "company",
+       "person"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 160,
+      "pattern": "^[^<>]*$",
+      "title": "Name",
+      "type": "string"
+     },
+     "document": {
+      "maxLength": 14,
+      "pattern": "^\\d*$",
+      "title": "Document",
+      "type": "string"
+     },
+     "email": {
+      "maxLength": 100,
+      "pattern": "^[^<>\\s]*$",
+      "title": "Email",
+      "type": "string"
+     },
+     "phone": {
+      "maxLength": 13,
+      "pattern": "^\\d*$",
+      "title": "Phone",
+      "type": "string"
+     },
+     "postal_code": {
+      "maxLength": 8,
+      "pattern": "^\\d*$",
+      "title": "Postal Code",
+      "type": "string"
+     },
+     "address_street": {
+      "maxLength": 120,
+      "pattern": "^[^<>]*$",
+      "title": "Address Street",
+      "type": "string"
+     },
+     "address_number": {
+      "maxLength": 20,
+      "pattern": "^[^<>]*$",
+      "title": "Address Number",
+      "type": "string"
+     },
+     "address_complement": {
+      "default": "",
+      "maxLength": 60,
+      "pattern": "^[^<>]*$",
+      "title": "Address Complement",
+      "type": "string"
+     },
+     "address_district": {
+      "maxLength": 60,
+      "pattern": "^[^<>]*$",
+      "title": "Address District",
+      "type": "string"
+     },
+     "address_city": {
+      "maxLength": 80,
+      "pattern": "^[^<>]*$",
+      "title": "Address City",
+      "type": "string"
+     },
+     "address_state": {
+      "maxLength": 2,
+      "pattern": "^[A-Za-z]*$",
+      "title": "Address State",
+      "type": "string"
+     },
+     "partners": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/FormPartnerIn"
+      },
+      "maxItems": 10,
+      "title": "Partners",
+      "type": "array"
+     }
+    },
+    "required": [
+     "kind",
+     "name",
+     "document",
+     "email",
+     "phone",
+     "postal_code",
+     "address_street",
+     "address_number",
+     "address_district",
+     "address_city",
+     "address_state"
+    ],
+    "title": "ContractFormIn",
+    "type": "object"
+   },
+   "FormPartnerIn": {
+    "properties": {
+     "name": {
+      "maxLength": 160,
+      "pattern": "^[^<>]*$",
+      "title": "Name",
+      "type": "string"
+     },
+     "cpf": {
+      "maxLength": 11,
+      "pattern": "^\\d*$",
+      "title": "Cpf",
+      "type": "string"
+     },
+     "nationality": {
+      "maxLength": 60,
+      "pattern": "^[^<>]*$",
+      "title": "Nationality",
+      "type": "string"
+     },
+     "marital_status": {
+      "maxLength": 30,
+      "title": "Marital Status",
+      "type": "string"
+     },
+     "address": {
+      "maxLength": 300,
+      "pattern": "^[^<>]*$",
+      "title": "Address",
+      "type": "string"
+     },
+     "email": {
+      "maxLength": 100,
+      "pattern": "^[^<>\\s]*$",
+      "title": "Email",
+      "type": "string"
+     },
+     "phone": {
+      "maxLength": 13,
+      "pattern": "^\\d*$",
+      "title": "Phone",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "cpf",
+     "nationality",
+     "marital_status",
+     "address",
+     "email",
+     "phone"
+    ],
+    "title": "FormPartnerIn",
+    "type": "object"
+   },
+   "CnpjAddressOut": {
+    "properties": {
+     "postal_code": {
+      "title": "Postal Code",
+      "type": "string"
+     },
+     "street": {
+      "title": "Street",
+      "type": "string"
+     },
+     "number": {
+      "title": "Number",
+      "type": "string"
+     },
+     "complement": {
+      "title": "Complement",
+      "type": "string"
+     },
+     "district": {
+      "title": "District",
+      "type": "string"
+     },
+     "city": {
+      "title": "City",
+      "type": "string"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "postal_code",
+     "street",
+     "number",
+     "complement",
+     "district",
+     "city",
+     "state"
+    ],
+    "title": "CnpjAddressOut",
+    "type": "object"
+   },
+   "CnpjOut": {
+    "properties": {
+     "checked": {
+      "title": "Checked",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "address": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CnpjAddressOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "checked",
+     "name",
+     "address"
+    ],
+    "title": "CnpjOut",
+    "type": "object"
+   },
+   "CnpjIn": {
+    "properties": {
+     "document": {
+      "maxLength": 14,
+      "pattern": "^\\d*$",
+      "title": "Document",
+      "type": "string"
+     }
+    },
+    "required": [
+     "document"
+    ],
+    "title": "CnpjIn",
+    "type": "object"
+   },
+   "CepOut": {
+    "properties": {
+     "street": {
+      "title": "Street",
+      "type": "string"
+     },
+     "district": {
+      "title": "District",
+      "type": "string"
+     },
+     "city": {
+      "title": "City",
+      "type": "string"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "street",
+     "district",
+     "city",
+     "state"
+    ],
+    "title": "CepOut",
     "type": "object"
    },
    "ContractOut": {
@@ -21801,6 +22698,18 @@
        }
       ],
       "title": "Email"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "maxLength": 50,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
      }
     },
     "required": [
@@ -21853,6 +22762,12 @@
       ],
       "default": "",
       "title": "Email"
+     },
+     "phone": {
+      "default": "",
+      "maxLength": 50,
+      "title": "Phone",
+      "type": "string"
      }
     },
     "required": [
@@ -21939,6 +22854,18 @@
        }
       ],
       "title": "Email"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "maxLength": 50,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
      }
     },
     "title": "PartnerPatch",
@@ -27257,6 +28184,172 @@
      "email_code"
     ],
     "title": "ZapSignConfigIn",
+    "type": "object"
+   },
+   "WhatsAppConfigOut": {
+    "properties": {
+     "has_key": {
+      "title": "Has Key",
+      "type": "boolean"
+     },
+     "base_url": {
+      "title": "Base Url",
+      "type": "string"
+     },
+     "form_session": {
+      "title": "Form Session",
+      "type": "string"
+     },
+     "signature_session": {
+      "title": "Signature Session",
+      "type": "string"
+     },
+     "group_session": {
+      "title": "Group Session",
+      "type": "string"
+     },
+     "review_group": {
+      "title": "Review Group",
+      "type": "string"
+     },
+     "auto_form": {
+      "title": "Auto Form",
+      "type": "boolean"
+     },
+     "auto_signature": {
+      "title": "Auto Signature",
+      "type": "boolean"
+     },
+     "form_message": {
+      "title": "Form Message",
+      "type": "string"
+     },
+     "review_message": {
+      "title": "Review Message",
+      "type": "string"
+     },
+     "signature_message": {
+      "title": "Signature Message",
+      "type": "string"
+     }
+    },
+    "required": [
+     "has_key",
+     "base_url",
+     "form_session",
+     "signature_session",
+     "group_session",
+     "review_group",
+     "auto_form",
+     "auto_signature",
+     "form_message",
+     "review_message",
+     "signature_message"
+    ],
+    "title": "WhatsAppConfigOut",
+    "type": "object"
+   },
+   "WhatsAppConfigIn": {
+    "properties": {
+     "api_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Api Key"
+     },
+     "base_url": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Base Url",
+      "type": "string"
+     },
+     "form_session": {
+      "default": "",
+      "maxLength": 100,
+      "title": "Form Session",
+      "type": "string"
+     },
+     "signature_session": {
+      "default": "",
+      "maxLength": 100,
+      "title": "Signature Session",
+      "type": "string"
+     },
+     "group_session": {
+      "default": "",
+      "maxLength": 100,
+      "title": "Group Session",
+      "type": "string"
+     },
+     "review_group": {
+      "default": "",
+      "maxLength": 100,
+      "title": "Review Group",
+      "type": "string"
+     },
+     "auto_form": {
+      "title": "Auto Form",
+      "type": "boolean"
+     },
+     "auto_signature": {
+      "title": "Auto Signature",
+      "type": "boolean"
+     },
+     "form_message": {
+      "minLength": 1,
+      "title": "Form Message",
+      "type": "string"
+     },
+     "review_message": {
+      "minLength": 1,
+      "title": "Review Message",
+      "type": "string"
+     },
+     "signature_message": {
+      "minLength": 1,
+      "title": "Signature Message",
+      "type": "string"
+     }
+    },
+    "required": [
+     "base_url",
+     "auto_form",
+     "auto_signature",
+     "form_message",
+     "review_message",
+     "signature_message"
+    ],
+    "title": "WhatsAppConfigIn",
+    "type": "object"
+   },
+   "WhatsAppTestIn": {
+    "properties": {
+     "session": {
+      "enum": [
+       "form",
+       "signature",
+       "group"
+      ],
+      "title": "Session",
+      "type": "string"
+     },
+     "phone": {
+      "maxLength": 20,
+      "minLength": 8,
+      "title": "Phone",
+      "type": "string"
+     }
+    },
+    "required": [
+     "session",
+     "phone"
+    ],
+    "title": "WhatsAppTestIn",
     "type": "object"
    },
    "MetaAdsConfigOut": {

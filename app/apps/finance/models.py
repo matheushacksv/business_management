@@ -106,6 +106,7 @@ class ContactPartner(models.Model):
     marital_status = models.CharField(max_length=60, blank=True)
     address = models.CharField(max_length=300, blank=True)  # residential, free text
     email = models.EmailField(max_length=100, blank=True)
+    phone = models.CharField(max_length=50, blank=True)
     position = models.PositiveSmallIntegerField(default=0)  # order in the contract
     created_at = models.DateTimeField(auto_now_add=True)
 

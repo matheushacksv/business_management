@@ -20,6 +20,7 @@ from apps.finance.models import Contact, ContactKind, TransactionStatus
 from apps.finance.services import check_customer, parse_amount
 from apps.integrations.meta_ads import extract_ad_id
 from apps.integrations.models import AsaasConfig, EventStatus, PipedriveConfig, WebhookEvent
+from apps.sales.contract_form import send_form_automatically
 from apps.sales.models import CommissionKind, Plan, Product, Sale, Salesperson
 from apps.sales.services import create_commission_service, create_sale_service, generate_receivables_service
 from apps.users.models import User
@@ -244,7 +245,7 @@ def _import_deal(data: DealPayload) -> tuple[Sale, list[str]]:
             contact_id=contact.pk, product_id=product.pk if product else None, plan_id=plan.pk if plan else None,
             payment_method=data.payment_method[:60], installments_count=data.installments, notes=data.notes,
             pipedrive_id=data.deal_id, fbclid=data.fbclid, utm_content=data.utm_content,
-            ad_id=extract_ad_id(data.utm_content), **roles,
+            ad_id=extract_ad_id(data.utm_content), notify_form=False, **roles,
             commission_values={CommissionKind.ADVISOR: data.advisor_percent, CommissionKind.SCHEDULING: data.scheduler_amount},
         )
         warnings += _crm_commissions(user, sale, data)
@@ -261,6 +262,8 @@ def _import_deal(data: DealPayload) -> tuple[Sale, list[str]]:
         late = sale.receivables.filter(status=TransactionStatus.PLANNED, asaas_id='').count()
         if late:
             warnings.append(f'{late} parcela(s) vencida(s) sem cobrança no Asaas')
+    if failure := send_form_automatically(user, sale):
+        warnings.append(failure)
     return sale, warnings
 
 
