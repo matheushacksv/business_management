@@ -251,6 +251,12 @@ class ContractSignature(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
+class AdjustmentKind(models.TextChoices):
+    BONUS = 'bonus', 'Bônus'
+    DEDUCTION = 'deduction', 'Desconto'
+    OTHER = 'other', 'Outros'
+
+
 @pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
 class SaleContract(models.Model):
     """Draft of a sale's contract: the master filled with the sale's data, then edited by hand. Regenerating overwrites."""
@@ -268,12 +274,13 @@ class SaleContract(models.Model):
 
 @pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
 class Adjustment(models.Model):
-    """Bonus (+) or deduction (−) of one month outside the sales: goal hit, advance to discount...
-    Paid with the statement: bonuses as an outflow; deductions netted in the fixed pay outflow, or a reversal (inflow)
+    """Bonus/other credit (+) or deduction (−) of one month outside the sales.
+    Paid with the statement: credits as an outflow; deductions netted in the fixed pay outflow, or a reversal (inflow)
     when the fixed pay was already paid."""
 
     salesperson = models.ForeignKey(Salesperson, on_delete=models.PROTECT, related_name='adjustments')
     month = models.DateField()  # due month (1st day)
+    kind = models.CharField(max_length=12, choices=AdjustmentKind.choices, default=AdjustmentKind.BONUS)
     description = models.CharField(max_length=200)
     amount = models.DecimalField(max_digits=14, decimal_places=2)  # signed, never zero
     payment = models.ForeignKey(

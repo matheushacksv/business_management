@@ -11,7 +11,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('pghistory', '0007_auto_20250421_0444'),
-        ('sales', '0016_commission_release'),
+        ('sales', '0017_adjustment_kind'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

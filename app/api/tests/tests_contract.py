@@ -25,7 +25,7 @@ from apps.users.models import Role, User
 PLANNED, REALIZED = TransactionStatus.PLANNED, TransactionStatus.REALIZED
 DATA = Path(__file__).resolve().parents[2] / 'apps' / 'sales' / 'data'
 MASTER = (DATA / 'contract_master.html').read_text(encoding='utf-8')
-SEED = importlib.import_module('apps.sales.migrations.0018_seed_contract_data')
+SEED = importlib.import_module('apps.sales.migrations.0019_seed_contract_data')
 COMPANY_SEED = importlib.import_module('apps.companies.migrations.0007_seed_contract_text')
 
 

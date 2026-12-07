@@ -5626,6 +5626,11 @@ export interface components {
              */
             month: string;
         };
+        /**
+         * AdjustmentKind
+         * @enum {string}
+         */
+        AdjustmentKind: "bonus" | "deduction" | "other";
         /** AdjustmentOut */
         AdjustmentOut: {
             /** Id */
@@ -5637,6 +5642,7 @@ export interface components {
              * Format: date
              */
             month: string;
+            kind: components["schemas"]["AdjustmentKind"];
             /** Description */
             description: string;
             /** Amount */
@@ -5707,6 +5713,7 @@ export interface components {
              * Format: date
              */
             month: string;
+            kind?: components["schemas"]["AdjustmentKind"] | null;
             /** Description */
             description: string;
             /** Amount */

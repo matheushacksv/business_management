@@ -25,6 +25,6 @@ def seed(apps, schema_editor):
 
 class Migration(migrations.Migration):
 
-    dependencies = [('sales', '0017_sale_contract')]
+    dependencies = [('sales', '0018_sale_contract')]
 
     operations = [migrations.RunPython(seed, migrations.RunPython.noop)]

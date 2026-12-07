@@ -2,6 +2,7 @@
 import type { components } from '~/types/api'
 
 type Statement = components['schemas']['StatementOut']
+type AdjustmentKind = components['schemas']['AdjustmentKind']
 definePageMeta({ permission: ['sales', 'view'] })
 
 const { api, unwrap, raw, notifyError, notifySuccess } = useApi()
@@ -170,17 +171,17 @@ const openTotal = computed(() => (salaryOpen.value ? salary.value : 0)
 const printPage = () => openInTab(async () => URL.createObjectURL(await (await raw(
   `/api/commission/statement/pdf?salesperson_id=${filters.salesperson}&month=${filters.month}-01`)).blob()))
 
-// Adjustments: bonus (+) or deduction (−) of the month
-const adj = reactive({ open: false, saving: false, description: '', amount: 0, deduction: false })
+// Adjustments: bonus/other credit (+) or deduction (−) of the month
+const adj = reactive({ open: false, saving: false, description: '', amount: 0, kind: 'bonus' as AdjustmentKind })
 function openAdjustment() {
-  Object.assign(adj, { open: true, description: '', amount: 0, deduction: false })
+  Object.assign(adj, { open: true, description: '', amount: 0, kind: 'bonus' })
 }
 async function saveAdjustment() {
   adj.saving = true
   try {
     await unwrap(api.POST('/api/adjustment', { body: {
-      salesperson_id: filters.salesperson!, month: `${filters.month}-01`, description: adj.description,
-      amount: (adj.deduction ? -adj.amount : adj.amount).toFixed(2),
+      salesperson_id: filters.salesperson!, month: `${filters.month}-01`, description: adj.description, kind: adj.kind,
+      amount: (adj.kind === 'deduction' ? -adj.amount : adj.amount).toFixed(2),
     } }))
     adj.open = false
     load()
@@ -234,7 +235,7 @@ async function removeAdjustment(a: { id: number; description: string }) {
       <template #body>
         <div class="grid gap-3 sm:grid-cols-2">
           <UFormField label="Tipo">
-            <USelect v-model="adj.deduction" :items="[{ label: 'Bônus', value: false }, { label: 'Desconto', value: true }]" class="w-full" />
+            <USelect v-model="adj.kind" :items="Object.entries(LABELS.adjustmentKind).map(([value, label]) => ({ label, value }))" class="w-full" />
           </UFormField>
           <UFormField label="Valor">
             <UInputNumber v-model="adj.amount" :min="0" :step="0.01" :increment="false" :decrement="false"

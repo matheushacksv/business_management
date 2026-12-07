@@ -56,6 +56,23 @@ class ReleaseDateTests(Base):
         Transaction.objects.filter(pk=second.pk).update(status=REALIZED)
         self.assertEqual(self.released(), date(2026, 10, 25))
 
+    def test_other_kinds_release_on_the_first_part_paid(self):
+        self.api('post', f'/sale/{self.sale2.pk}/commissions', {'salesperson_id': self.amanda.pk, 'kind': 'scheduling', 'fixed_amount': '50'})
+        self.part(date(2026, 10, 3), SalePart.DEPOSIT)
+        self.part(date(2026, 10, 5), SalePart.DOWN_PAYMENT)
+        self.part(date(2026, 10, 25), SalePart.DOWN_PAYMENT, PLANNED)
+        released = {c.kind: c.first_payment for c in services.list_sale_commissions_service(user=self.admin, sale_id=self.sale2.pk)}
+        self.assertEqual(released, {'seller': None, 'scheduling': date(2026, 10, 5)})
+
+    def test_other_kinds_wait_for_the_contract_and_ignore_deposits(self):
+        self.api('post', f'/sale/{self.sale2.pk}/commissions', {'salesperson_id': self.amanda.pk, 'kind': 'crm', 'fixed_amount': '50'})
+        self.part(date(2026, 10, 3), SalePart.DEPOSIT)
+        crm = lambda: services.list_sale_commissions_service(user=self.admin, sale_id=self.sale2.pk).get(kind='crm').first_payment
+        self.assertIsNone(crm())
+        self.part(date(2026, 10, 8), SalePart.INSTALLMENT)
+        Sale.objects.filter(pk=self.sale2.pk).update(contract_signed_at=None)
+        self.assertIsNone(crm())
+
     def test_down_payment_paid_ignores_open_installments(self):
         self.part(date(2026, 10, 5), SalePart.DOWN_PAYMENT)
         self.part(date(2026, 11, 5), SalePart.INSTALLMENT, PLANNED)
