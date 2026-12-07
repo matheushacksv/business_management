@@ -132,7 +132,11 @@ async function saved() {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="sale?.contact_name ?? (sale ? `Venda #${sale.id}` : 'Venda')" :ui="{ content: 'sm:max-w-4xl' }">
+  <UModal v-model:open="open" :ui="{ content: 'sm:max-w-4xl' }">
+    <template #title>
+      <span>{{ sale?.contact_name ?? 'Venda' }}</span>
+      <span v-if="sale" class="ms-2 text-sm text-muted tabular">#{{ sale.id }}</span>
+    </template>
     <template #body>
       <USkeleton v-if="!sale" class="h-40 w-full" />
       <div v-else class="space-y-5">

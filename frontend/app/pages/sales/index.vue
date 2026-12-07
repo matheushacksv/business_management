@@ -44,7 +44,10 @@ onMounted(load)
 
 const statusOptions = Object.entries(LABELS.saleStatus).map(([value, label]) => ({ value, label }))
 const columns: TableColumn<Sale>[] = [
-  { accessorKey: 'date', header: 'Data', cell: ({ row }) => formatDate(row.original.date) },
+  { accessorKey: 'date', header: 'Data', cell: ({ row }) => h('div', [
+    h('p', formatDate(row.original.date)),
+    h('p', { class: 'text-xs text-dimmed tabular' }, `#${row.original.id}`),
+  ]) },
   { accessorKey: 'contact_name', header: 'Cliente', cell: ({ row }) => h('div', [
     h('p', { class: 'text-highlighted truncate max-w-64' }, row.original.contact_name ?? '—'),
     h('p', { class: 'text-xs text-dimmed' }, row.original.payment_terms || ''),
