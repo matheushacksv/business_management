@@ -2,7 +2,8 @@ from django.core.exceptions import ValidationError
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.text import slugify
-from ninja import Query, Router
+from ninja import File, Form, Query, Router
+from ninja.files import UploadedFile
 from ninja.pagination import PageNumberPagination, paginate
 
 from api.schemas.sales_dto import (
@@ -14,7 +15,12 @@ from api.schemas.sales_dto import (
     ContractOut,
     ContractSignatureIn,
     ContractSignedIn,
-    ContractTemplateIO,
+    ContractFilters,
+    ContractListOut,
+    ContractTemplateCreate,
+    ContractTemplateListOut,
+    ContractTemplateOut,
+    ContractTemplatePatch,
     PartnerIn,
     PartnerOut,
     PartnerPatch,
@@ -208,8 +214,8 @@ def get_contract_endpoint(request, sale_id: int):
 
 @router.post('/sale/{sale_id}/contract/generate', response=ContractOut)
 @require_permission('sales', CHANGE)
-def generate_contract_endpoint(request, sale_id: int):
-    return contract.generate_contract_service(user=request.user, sale_id=sale_id)
+def generate_contract_endpoint(request, sale_id: int, template_id: int | None = None):
+    return contract.generate_contract_service(user=request.user, sale_id=sale_id, template_id=template_id)
 
 
 @router.put('/sale/{sale_id}/contract', response=ContractOut)
@@ -255,17 +261,60 @@ def delete_partner_endpoint(request, sale_id: int, partner_id: int):
     return 204, None
 
 
-@router.get('/contract-template', response=ContractTemplateIO)
+@router.get('/contract', response=list[ContractListOut])
+@paginate(PageNumberPagination, page_size=50)
 @require_permission('sales', VIEW)
-def get_contract_template_endpoint(request):
-    return {'html': SalesConfig.get().contract_template, 'placeholders': contract.PLACEHOLDERS}
+def list_contracts_endpoint(request, filters: Query[ContractFilters]):
+    return contract.list_contracts_service(user=request.user, **filters.dict())
 
 
-@router.put('/contract-template', response=ContractTemplateIO)
+@router.get('/contract-key', response=list[str])
+@require_permission('sales', VIEW)
+def list_contract_keys_endpoint(request):
+    return contract.KEYS
+
+
+@router.get('/contract-template', response=list[ContractTemplateListOut])
+@require_permission('sales', VIEW)
+def list_contract_templates_endpoint(request):
+    return contract.list_templates_service(user=request.user)
+
+
+@router.post('/contract-template', response={201: ContractTemplateOut})
+@require_permission('sales', CREATE)
+def create_contract_template_endpoint(request, data: ContractTemplateCreate):
+    return 201, contract.create_template_service(user=request.user, **data.dict())
+
+
+@router.post('/contract-template/import', response={201: ContractTemplateOut})
+@require_permission('sales', CREATE)
+def import_contract_template_endpoint(request, company_id: Form[int], file: File[UploadedFile]):
+    return 201, contract.import_docx_service(user=request.user, company_id=company_id, file=file)
+
+
+@router.get('/contract-template/{template_id}', response=ContractTemplateOut)
+@require_permission('sales', VIEW)
+def get_contract_template_endpoint(request, template_id: int):
+    return contract.list_templates_service(user=request.user).get(pk=template_id)
+
+
+@router.patch('/contract-template/{template_id}', response=ContractTemplateOut)
 @require_permission('sales', CHANGE)
-def update_contract_template_endpoint(request, data: ContractIn):
-    config = contract.update_contract_template_service(html=data.html)
-    return {'html': config.contract_template, 'placeholders': contract.PLACEHOLDERS}
+def update_contract_template_endpoint(request, template_id: int, data: ContractTemplatePatch):
+    return contract.update_template_service(user=request.user, template_id=template_id, **data.dict(exclude_unset=True))
+
+
+@router.post('/contract-template/{template_id}/duplicate', response={201: ContractTemplateOut})
+@require_permission('sales', CREATE)
+def duplicate_contract_template_endpoint(request, template_id: int):
+    return 201, contract.duplicate_template_service(user=request.user, template_id=template_id)
+
+
+@router.delete('/contract-template/{template_id}', response={204: None})
+@require_permission('sales', DELETE)
+def delete_contract_template_endpoint(request, template_id: int):
+    contract.delete_template_service(user=request.user, template_id=template_id)
+    return 204, None
 
 
 @router.put('/sale/{sale_id}/contract/signed', response=SaleOut)

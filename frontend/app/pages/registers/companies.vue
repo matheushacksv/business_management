@@ -36,5 +36,9 @@ const fields = [
     :update="(id, d) => unwrap(api.PATCH('/api/company/{company_id}', { params: { path: { company_id: id } }, body: d as any }))"
     :remove="(id) => unwrap(api.DELETE('/api/company/{company_id}', { params: { path: { company_id: id } } }))"
     @changed="lookups.refresh('companies')"
-  />
+  >
+    <template #form-extra="{ id }">
+      <CompaniesContractSigners :key="id" :company-id="id" />
+    </template>
+  </AppCrud>
 </template>

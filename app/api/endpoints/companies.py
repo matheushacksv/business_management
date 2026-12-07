@@ -2,7 +2,9 @@ from typing import List
 
 from ninja import Router
 
-from api.schemas.companies_dto import CompanyCreateDTO, CompanyOut, CompanyUpdateDTO
+from api.schemas.companies_dto import (
+    CompanyCreateDTO, CompanyOut, CompanyUpdateDTO, ContractSignersIO, ContractSignersOut,
+)
 from apps.companies import services
 from apps.users.permissions import CHANGE, CREATE, DELETE, VIEW, require_permission
 
@@ -45,3 +47,17 @@ def delete_company_endpoint(request, company_id: int):
     return 204, services.delete_company_service(
         user=request.user, company_id=company_id
     )
+
+
+@router.get('/company/{company_id}/contract-signers', response=ContractSignersOut)
+@require_permission('companies', VIEW)
+def get_contract_signers_endpoint(request, company_id: int):
+    return services.get_contract_signers_service(user=request.user, company_id=company_id)
+
+
+@router.put('/company/{company_id}/contract-signers', response=ContractSignersOut)
+@require_permission('companies', CHANGE)
+def set_contract_signers_endpoint(request, company_id: int, data: ContractSignersIO):
+    return services.set_contract_signers_service(
+        user=request.user, company_id=company_id, contractor=data.contractor and data.contractor.dict(),
+        witnesses=[w.dict() for w in data.witnesses])

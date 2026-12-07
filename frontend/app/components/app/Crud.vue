@@ -185,6 +185,10 @@ async function destroy() {
                     :disabled="!!editingId && f.readonlyOnEdit" class="w-full" />
           </UFormField>
 
+          <div v-if="$slots['form-extra'] && editingId" class="sm:col-span-2">
+            <slot name="form-extra" :id="editingId" />
+          </div>
+
           <div class="flex items-center gap-2 sm:col-span-2 pt-2">
             <UButton v-if="editingId && remove && can('delete')" label="Excluir" icon="i-lucide-trash-2" color="error"
                      variant="ghost" @click="destroy" />
