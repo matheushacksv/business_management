@@ -24,7 +24,7 @@ async function lookup(search: string) {
     })),
     auth.can('sales') && unwrap(api.GET('/api/sale', { params: { query } })).then(r => ({
       id: 'sales', label: 'Vendas',
-      items: r.items.slice(0, LIMIT).map(s => ({ label: s.contact_name ?? `Venda #${s.id}`, suffix: `${formatDate(s.date)} · ${formatMoney(s.amount)}`,
+      items: r.items.slice(0, LIMIT).map(s => ({ label: s.contact_name ?? 'Venda', suffix: `#${s.id} · ${formatDate(s.date)} · ${formatMoney(s.amount)}`,
         icon: 'i-lucide-handshake', to: `/sales?sale=${s.id}` })),
     })),
     auth.can('transactions') && unwrap(api.GET('/api/transaction', { params: { query } })).then(r => ({
@@ -44,7 +44,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 watch(term, (value) => {
   clearTimeout(timer)
   const search = value.trim()
-  if (search.length < 2) {
+  if (search.length < 2 && !/^#?\d+$/.test(search)) {
     found.value = []
     loading.value = false
     return

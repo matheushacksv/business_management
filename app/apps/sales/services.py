@@ -230,10 +230,14 @@ def filter_sales(
         lookups[f'{key}__in' if isinstance(value, (list, tuple, set)) else key] = value
     qs = _sales_for(user).filter(**lookups)
     if search:
-        qs = qs.filter(
+        search = search.removeprefix('#')
+        condition = (
             Q(contact__name__icontains=search) | Q(contact__company_name__icontains=search)
             | Q(notes__icontains=search) | Q(payment_terms__icontains=search)
         )
+        if search.isdigit():
+            condition |= Q(pk=int(search))
+        qs = qs.filter(condition)
     if ordering:
         if ordering not in SALE_ORDERING:
             raise ValidationError(f'Invalid ordering: {ordering}')

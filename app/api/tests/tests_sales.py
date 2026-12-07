@@ -192,6 +192,16 @@ class SaleCrudTests(SalesBase):
         self.assertEqual(ids('search=elos'), [a.pk])
         self.assertEqual(ids('ordering=date'), [a.pk, b.pk])
 
+    def test_search_by_id(self):
+        sale = self.sale()
+        self.sale()
+
+        for query in (f'search={sale.pk}', f'search=%23{sale.pk}'):
+            with self.subTest(query=query):
+                response = self.req('get', f'/api/sale?{query}')
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertEqual([s['id'] for s in response.json()['items']], [sale.pk])
+
     def test_get_update_delete(self):
         sale = self.sale()
 

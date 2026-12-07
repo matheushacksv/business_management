@@ -82,7 +82,7 @@ async function loadSales() {
   try {
     const data = await unwrap(api.GET('/api/sale', { params: { query: { ...query, ordering: '-date' } as any } }))
     sales.value = data.items.map(s => ({
-      label: `${s.contact_name ?? '—'} · ${formatDate(s.date)} · ${formatMoney(s.amount)}`, value: s.id!,
+      label: `${s.contact_name ?? '—'} · #${s.id} · ${formatDate(s.date)} · ${formatMoney(s.amount)}`, value: s.id!,
     }))
   } catch (e) {
     notifyError(e)
