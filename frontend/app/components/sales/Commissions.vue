@@ -23,13 +23,17 @@ async function load() {
 watch(() => props.saleId, load, { immediate: true })
 
 const total = computed(() => items.value.reduce((s, c) => s + Number(c.amount), 0))
-const isPercent = (kind: string) => PERCENT_COMMISSION_KINDS.includes(kind)
+const isFlexible = (kind: string) => FLEXIBLE_COMMISSION_KINDS.includes(kind)
+const modeItems = [{ label: '%', value: 'percent' }, { label: 'R$', value: 'fixed' }]
 const kindItems = Object.entries(LABELS.commissionKind).map(([value, label]) => ({ label, value }))
 const people = computed(() => lookups.options.salespeople.value)
 
 // New line
-const form = reactive({ kind: 'seller' as Kind, salesperson_id: undefined as number | undefined, value: 10, description: '' })
-watch(() => form.kind, k => { form.value = isPercent(k) ? 10 : 0 })
+const form = reactive({ kind: 'seller' as Kind, mode: 'percent' as 'percent' | 'fixed', salesperson_id: undefined as number | undefined, value: 10, description: '' })
+watch(() => form.kind, k => {
+  if (!isFlexible(k)) form.mode = PERCENT_COMMISSION_KINDS.includes(k) ? 'percent' : 'fixed'
+})
+watch(() => form.mode, m => { form.value = m === 'percent' ? 10 : 0 })
 const saving = ref(false)
 async function add() {
   if (!form.salesperson_id || form.value == null) return
@@ -39,7 +43,7 @@ async function add() {
       params: { path: { sale_id: props.saleId } },
       body: {
         kind: form.kind, salesperson_id: form.salesperson_id, description: form.description,
-        ...(isPercent(form.kind) ? { percent: form.value.toFixed(2) } : { fixed_amount: form.value.toFixed(2) }),
+        ...(form.mode === 'percent' ? { percent: form.value.toFixed(2) } : { fixed_amount: form.value.toFixed(2) }),
       },
     }))
     form.salesperson_id = undefined
@@ -62,12 +66,13 @@ async function remove(c: Commission) {
   }
 }
 
-async function setValue(c: Commission, value: number | null) {
+const isPercent = (c: Commission) => c.percent != null
+async function setValue(c: Commission, value: number | null, percent = isPercent(c)) {
   if (value == null) return  // 0 is valid: an owner (Henrique) on the sale earns nothing
   try {
     await unwrap(api.PATCH('/api/commission/{commission_id}', {
       params: { path: { commission_id: c.id } },
-      body: isPercent(c.kind) ? { percent: value.toFixed(2) } : { fixed_amount: value.toFixed(2) },
+      body: percent ? { percent: value.toFixed(2) } : { fixed_amount: value.toFixed(2) },
     }))
   } catch (e) {
     notifyError(e)
@@ -77,15 +82,15 @@ async function setValue(c: Commission, value: number | null) {
 
 // Split one total equally among the unpaid lines of the same kind (cents go to the last one)
 const split = reactive({ open: false, kind: '' as string, total: 10 })
-const value = (c: Commission) => Number(isPercent(c.kind) ? c.percent : c.fixed_amount)
-const splitLines = computed(() => items.value.filter(c => c.kind === split.kind && !c.payment_id && value(c) > 0))  // zeroed (owner) stays at 0
-// ponytail: only % kinds split equally; fixed kinds (CRM 500 + 250) are typed per person
-const kindsToSplit = computed(() => PERCENT_COMMISSION_KINDS
-  .filter(k => items.value.filter(c => c.kind === k && !c.payment_id && value(c) > 0).length > 1))
+const value = (c: Commission) => Number(c.percent)
+const splittable = (c: Commission) => isPercent(c) && !c.payment_id && value(c) > 0
+const splitLines = computed(() => items.value.filter(c => c.kind === split.kind && splittable(c)))  // zeroed (owner) stays at 0
+// ponytail: only % lines split equally; fixed ones (CRM 500 + 250) are typed per person
+const kindsToSplit = computed(() => Object.keys(LABELS.commissionKind)
+  .filter(k => items.value.filter(c => c.kind === k && splittable(c)).length > 1))
 function openSplit(kind: string) {
-  const lines = items.value.filter(c => c.kind === kind && !c.payment_id && value(c) > 0)
   split.kind = kind
-  split.total = lines.reduce((s, c) => s + Number(isPercent(kind) ? c.percent : c.fixed_amount), 0)
+  split.total = splitLines.value.reduce((s, c) => s + value(c), 0)
   split.open = true
 }
 async function applySplit() {
@@ -97,7 +102,7 @@ async function applySplit() {
       const value = ((i === lines.length - 1 ? cents - each * (lines.length - 1) : each) / 100).toFixed(2)
       return unwrap(api.PATCH('/api/commission/{commission_id}', {
         params: { path: { commission_id: c.id } },
-        body: isPercent(c.kind) ? { percent: value } : { fixed_amount: value },
+        body: { percent: value },
       }))
     }))
     split.open = false
@@ -119,14 +124,17 @@ async function applySplit() {
           </p>
         </div>
         <template v-if="canChange && !c.payment_id">
-          <UInputNumber v-if="isPercent(c.kind)" :model-value="Number(c.percent)" :min="0" :max="100" :step="0.01"
+          <USelect v-if="isFlexible(c.kind)" :model-value="isPercent(c) ? 'percent' : 'fixed'" :items="modeItems" size="xs"
+                   class="w-16" aria-label="Tipo de valor"
+                   @update:model-value="m => setValue(c, Number(c.percent ?? c.fixed_amount), m === 'percent')" />
+          <UInputNumber v-if="isPercent(c)" :model-value="Number(c.percent)" :min="0" :max="100" :step="0.01"
                         :increment="false" :decrement="false" size="xs" class="w-20" aria-label="Percentual"
                         @update:model-value="v => setValue(c, v)" />
           <UInputNumber v-else :model-value="Number(c.fixed_amount)" :min="0" :step="0.01" :increment="false" :decrement="false"
                         :format-options="{ style: 'currency', currency: 'BRL' }" locale="pt-BR" size="xs" class="w-28"
                         aria-label="Valor" @update:model-value="v => setValue(c, v)" />
         </template>
-        <span v-else-if="isPercent(c.kind)" class="text-xs text-muted tabular">{{ Number(c.percent).toLocaleString('pt-BR') }}%</span>
+        <span v-else-if="isPercent(c)" class="text-xs text-muted tabular">{{ Number(c.percent).toLocaleString('pt-BR') }}%</span>
         <UBadge :label="c.payment_id ? 'Paga' : c.first_payment ? 'A pagar' : 'Aguardando cliente'"
                 :color="c.payment_id ? 'success' : c.first_payment ? 'warning' : 'neutral'" variant="subtle" size="sm" />
         <span class="w-28 text-right tabular">{{ formatMoney(c.amount) }}</span>
@@ -153,12 +161,15 @@ async function applySplit() {
         <UFormField label="Profissional">
           <USelectMenu v-model="form.salesperson_id" :items="people" value-key="value" class="w-full" />
         </UFormField>
-        <UFormField :label="isPercent(form.kind) ? 'Percentual (%)' : 'Valor'">
-          <UInputNumber v-if="isPercent(form.kind)" v-model="form.value" :min="0" :max="100" :step="0.01" class="w-full" />
-          <UInputNumber v-else v-model="form.value" :min="0" :step="0.01" :increment="false" :decrement="false"
-                        :format-options="{ style: 'currency', currency: 'BRL' }" locale="pt-BR" class="w-full" />
+        <UFormField :label="form.mode === 'percent' ? 'Percentual (%)' : 'Valor'">
+          <UFieldGroup class="w-full">
+            <USelect v-if="isFlexible(form.kind)" v-model="form.mode" :items="modeItems" class="w-20" aria-label="Tipo de valor" />
+            <UInputNumber v-if="form.mode === 'percent'" v-model="form.value" :min="0" :max="100" :step="0.01" class="w-full" />
+            <UInputNumber v-else v-model="form.value" :min="0" :step="0.01" :increment="false" :decrement="false"
+                          :format-options="{ style: 'currency', currency: 'BRL' }" locale="pt-BR" class="w-full" />
+          </UFieldGroup>
         </UFormField>
-        <UFormField v-if="form.kind === 'other'" label="Descrição">
+        <UFormField v-if="isFlexible(form.kind)" label="Descrição">
           <UInput v-model="form.description" class="w-full" />
         </UFormField>
       </div>
@@ -168,10 +179,8 @@ async function applySplit() {
 
     <UModal v-model:open="split.open" :title="`Dividir ${LABELS.commissionKind[split.kind] ?? ''} entre ${splitLines.length}`">
       <template #body>
-        <UFormField :label="isPercent(split.kind) ? 'Total (%)' : 'Total'">
-          <UInputNumber v-if="isPercent(split.kind)" v-model="split.total" :min="0" :max="100" :step="0.01" class="w-full" />
-          <UInputNumber v-else v-model="split.total" :min="0" :step="0.01" :increment="false" :decrement="false"
-                        :format-options="{ style: 'currency', currency: 'BRL' }" locale="pt-BR" class="w-full" />
+        <UFormField label="Total (%)">
+          <UInputNumber v-model="split.total" :min="0" :max="100" :step="0.01" class="w-full" />
         </UFormField>
       </template>
       <template #footer>

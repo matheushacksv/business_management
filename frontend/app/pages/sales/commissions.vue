@@ -11,6 +11,8 @@ const auth = useAuth()
 const lookups = useLookups()
 lookups.ensure('companies', 'salespeople', 'subgroups').catch(notifyError)
 const UBadge = resolveComponent('UBadge')
+const UButton = resolveComponent('UButton')
+const confirm = useConfirm()
 
 // Month the commissions are due (sales of the previous month)
 const filters = reactive({
@@ -120,7 +122,21 @@ const columns = computed<TableColumn<Commission>[]>(() => [
     label: row.original.payment_id ? `Paga ${formatDate(row.original.paid_on)}` : row.original.first_payment ? 'A pagar' : 'Prevista',
     color: row.original.payment_id ? 'success' : row.original.first_payment ? 'warning' : 'neutral', variant: 'subtle',
   }) },
+  ...(auth.can('sales', 'change') ? [{ id: 'actions', header: '', cell: ({ row }) => row.original.payment_id ? null : h(UButton, {
+    icon: 'i-lucide-trash-2', color: 'neutral', variant: 'ghost', size: 'xs', 'aria-label': 'Remover', onClick: () => remove(row.original),
+  }) } as TableColumn<Commission>] : []),
 ])
+
+async function remove(c: Commission) {
+  if (!await confirm({ title: `Remover comissão de ${c.salesperson_name}?`, confirmLabel: 'Remover', color: 'error' })) return
+  try {
+    await unwrap(api.DELETE('/api/commission/{commission_id}', { params: { path: { commission_id: c.id } } }))
+    selection.clear()
+    load()
+  } catch (e) {
+    notifyError(e)
+  }
+}
 
 // Pay: one outflow per professional and company
 const pay = reactive({ open: false, date: today(), subgroup_id: undefined as number | undefined, saving: false })

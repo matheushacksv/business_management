@@ -81,7 +81,8 @@ export const LABELS = {
   adjustmentKind: { bonus: 'Bônus', deduction: 'Desconto', other: 'Outros' } as Record<string, string>,
   // Legal kanban columns, in order (mirrors apps.legal.models.CaseStage)
   commissionKind: {
-    seller: 'Vendedor', advisor: 'Assessor', scheduling: 'Agendamento', crm: 'Implementação de CRM', other: 'Outro',
+    seller: 'Venda', advisor: 'Assessoria', scheduling: 'Agendamento', crm: 'Implementação de CRM', traffic: 'Tráfego Pago',
+    projects: 'Projetos e Desenvolvimento', customer_success: 'Sucesso ao Cliente', other: 'Outros',
   } as Record<string, string>,
   investmentKind: {
     cdb: 'CDB', lci_lca: 'LCI/LCA', treasury: 'Tesouro Direto', fund: 'Fundo', stocks: 'Ações', savings: 'Poupança', other: 'Outro',
@@ -147,8 +148,10 @@ export function fillTemplate(text: string, card: {
 
 export const LEGAL_FEE_RATE = 0.2  // lawyer fees: always 20% of what the customer pays on an agreement
 
-/** Sellers and advisors earn a % of the sale after tax; the other kinds a fixed value (same rule as the backend). */
+/** Seller and advisor commissions are always a % of the sale after tax, scheduling and CRM a fixed value; the rest
+ *  is chosen per line (same rule as the backend). Everywhere else the line decides: `percent != null`. */
 export const PERCENT_COMMISSION_KINDS = ['seller', 'advisor']
+export const FLEXIBLE_COMMISSION_KINDS = ['traffic', 'projects', 'customer_success', 'other']
 
 export const TYPE_OPTIONS = [
   { label: 'Entrada', value: 'inflow' },

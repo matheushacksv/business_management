@@ -130,14 +130,21 @@ class Sale(models.Model):
 
 
 class CommissionKind(models.TextChoices):
-    SELLER = 'seller', 'Vendedor'
-    ADVISOR = 'advisor', 'Assessor'
+    SELLER = 'seller', 'Venda'
+    ADVISOR = 'advisor', 'Assessoria'
     SCHEDULING = 'scheduling', 'Agendamento'
     CRM = 'crm', 'Implementação de CRM'
-    OTHER = 'other', 'Outro'
+    TRAFFIC = 'traffic', 'Tráfego Pago'
+    PROJECTS = 'projects', 'Projetos e Desenvolvimento'
+    CUSTOMER_SUCCESS = 'customer_success', 'Sucesso ao Cliente'
+    OTHER = 'other', 'Outros'
 
 
-PERCENT_KINDS = {CommissionKind.SELLER, CommissionKind.ADVISOR}  # % of the sale after tax; the rest is a fixed value
+# % of the sale after tax (percent required) / fixed value (fixed_amount required); the other kinds take exactly one
+PERCENT_KINDS = {CommissionKind.SELLER, CommissionKind.ADVISOR}
+FIXED_KINDS = {CommissionKind.SCHEDULING, CommissionKind.CRM}
+# Released only when the down payment is fully paid; every other kind on the first part paid
+FULL_RELEASE_KINDS = {CommissionKind.SELLER, CommissionKind.ADVISOR}
 
 
 @pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
@@ -147,7 +154,7 @@ class Commission(models.Model):
 
     sale = models.ForeignKey(Sale, on_delete=models.CASCADE, related_name='commissions')
     salesperson = models.ForeignKey(Salesperson, on_delete=models.PROTECT, related_name='commissions')
-    kind = models.CharField(max_length=12, choices=CommissionKind.choices)
+    kind = models.CharField(max_length=20, choices=CommissionKind.choices)
     percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     fixed_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     description = models.CharField(max_length=120, blank=True)
