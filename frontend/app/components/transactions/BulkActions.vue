@@ -52,9 +52,11 @@ const FIELDS = computed(() => [
   { label: 'Forma de pagamento', value: 'account_id' },
   { label: 'Empresa', value: 'company_id' },
   { label: 'Data', value: 'date' },
+  { label: 'Competência', value: 'competence' },
   { label: 'Adiantar/adiar dias', value: 'shift_days' },
   ...(auth.can('sales', 'change') ? [{ label: 'Venda', value: 'sale_id' }] : []),
 ])
+const monthItems = monthOptions()
 const editOpen = ref(false)
 const field = ref<keyof Omit<Change, 'ids'>>('subgroup_id')
 const value = ref<any>(null)
@@ -114,6 +116,7 @@ watch(field, f => { if (f === 'sale_id') loadSales() })
           <USelect v-else-if="field === 'account_id'" v-model="value" :items="accounts" placeholder="Nenhuma" class="w-full" />
           <USelect v-else-if="field === 'company_id'" v-model="value" :items="lookups.options.companies.value" class="w-full" />
           <UInput v-else-if="field === 'date'" v-model="value" type="date" class="w-full" />
+          <USelect v-else-if="field === 'competence'" v-model="value" :items="monthItems" class="w-full" />
           <UInputNumber v-else-if="field === 'shift_days'" v-model="value" class="w-full" />
           <USelectMenu v-else-if="field === 'sale_id'" v-model="value" v-model:search-term="saleSearch" :items="sales"
                        value-key="value" ignore-filter clear placeholder="Buscar venda" class="w-full" />
@@ -123,7 +126,7 @@ watch(field, f => { if (f === 'sale_id') loadSales() })
     <template #footer>
       <div class="flex w-full justify-end gap-2">
         <UButton label="Cancelar" color="neutral" variant="ghost" @click="editOpen = false" />
-        <UButton label="Aplicar" :loading="busy" :disabled="!ready" @click="apply({ [field]: value ?? null })" />
+        <UButton label="Aplicar" :loading="busy" :disabled="!ready" @click="apply({ [field]: field === 'competence' ? `${value}-01` : value ?? null })" />
       </div>
     </template>
   </UModal>

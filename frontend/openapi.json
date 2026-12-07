@@ -1579,6 +1579,40 @@
      },
      {
       "in": "query",
+      "name": "competence_from",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Competence From"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "competence_to",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Competence To"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
       "name": "ordering",
       "schema": {
        "anyOf": [
@@ -1586,6 +1620,8 @@
          "enum": [
           "date",
           "-date",
+          "competence",
+          "-competence",
           "amount",
           "-amount",
           "created_at",
@@ -1910,6 +1946,40 @@
      },
      {
       "in": "query",
+      "name": "competence_from",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Competence From"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "competence_to",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Competence To"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
       "name": "ordering",
       "schema": {
        "anyOf": [
@@ -1917,6 +1987,8 @@
          "enum": [
           "date",
           "-date",
+          "competence",
+          "-competence",
           "amount",
           "-amount",
           "created_at",
@@ -2207,6 +2279,40 @@
      },
      {
       "in": "query",
+      "name": "competence_from",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Competence From"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "competence_to",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Competence To"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
       "name": "ordering",
       "schema": {
        "anyOf": [
@@ -2214,6 +2320,8 @@
          "enum": [
           "date",
           "-date",
+          "competence",
+          "-competence",
           "amount",
           "-amount",
           "created_at",
@@ -16830,6 +16938,11 @@
       "title": "Date",
       "type": "string"
      },
+     "competence": {
+      "format": "date",
+      "title": "Competence",
+      "type": "string"
+     },
      "amount": {
       "title": "Amount",
       "type": "string"
@@ -16917,6 +17030,7 @@
      "company",
      "subgroup",
      "date",
+     "competence",
      "amount",
      "type",
      "created_at",
@@ -16939,6 +17053,18 @@
       "format": "date",
       "title": "Date",
       "type": "string"
+     },
+     "competence": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Competence"
      },
      "amount": {
       "anyOf": [
@@ -17230,12 +17356,38 @@
       ],
       "title": "Date To"
      },
+     "competence_from": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Competence From"
+     },
+     "competence_to": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Competence To"
+     },
      "ordering": {
       "anyOf": [
        {
         "enum": [
          "date",
          "-date",
+         "competence",
+         "-competence",
          "amount",
          "-amount",
          "created_at",
@@ -17465,6 +17617,11 @@
       "title": "Date",
       "type": "string"
      },
+     "competence": {
+      "format": "date",
+      "title": "Competence",
+      "type": "string"
+     },
      "amount": {
       "title": "Amount",
       "type": "string"
@@ -17559,6 +17716,7 @@
      "company",
      "subgroup",
      "date",
+     "competence",
      "amount",
      "type",
      "created_at",
@@ -17669,6 +17827,18 @@
       ],
       "title": "Date"
      },
+     "competence": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Competence"
+     },
      "shift_days": {
       "anyOf": [
        {
@@ -17731,6 +17901,18 @@
        }
       ],
       "title": "Date"
+     },
+     "competence": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Competence"
      },
      "amount": {
       "anyOf": [
@@ -23615,6 +23797,18 @@
      "subgroup_id": {
       "title": "Subgroup Id",
       "type": "integer"
+     },
+     "month": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Month"
      }
     },
     "required": [

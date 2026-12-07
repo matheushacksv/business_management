@@ -359,6 +359,7 @@ class PayCommissions(Schema):
     ids: list[int] = Field(min_length=1, max_length=1000)
     date: dt.date
     subgroup_id: int
+    month: dt.date | None = None  # the statement's month
 
 
 class CommissionOut(Schema):

@@ -307,6 +307,7 @@ def create_transaction_service(
     *, user: User, company_id: int, subgroup_id: int, date, amount, type: str,
     status: str = TransactionStatus.PLANNED, account_id: int | None = None,
     contact_id: int | None = None, reference: str = '', notes: str = '', invoice_kinds: list[str] | None = None,
+    competence: dt.date | None = None,  # result month (DRE); default: the month of `date`
 ) -> Transaction:
     from apps.legal.services import agreement_case_for
 
@@ -317,7 +318,7 @@ def create_transaction_service(
         with transaction.atomic(), pghistory.context(user=user.pk):
             tx = Transaction.objects.create(
                 company=company, subgroup_id=subgroup_id, account_id=account_id,
-                contact_id=contact_id, date=date, amount=amount, type=type, status=status,
+                contact_id=contact_id, date=date, competence=competence, amount=amount, type=type, status=status,
                 reference=reference.strip(), notes=notes.strip(),
                 collection_case_id=case_id, agreement_installment=case_id is not None,
             )
@@ -347,7 +348,7 @@ def parse_amount(text: str) -> Decimal | None:
         return None
 
 
-TRANSACTION_ORDERING = ('date', '-date', 'amount', '-amount', 'created_at', '-created_at')
+TRANSACTION_ORDERING = ('date', '-date', 'competence', '-competence', 'amount', '-amount', 'created_at', '-created_at')
 
 
 # "Previsto" = money expected; "Jurídico" (legal) = planned but suspended in a lawsuit
@@ -370,15 +371,15 @@ INVOICE_FILTERS = {
 
 
 def list_transactions_service(
-    *, user: User, company_id=None, date_from=None, date_to=None, status=None, type=None,
-    group=None, subgroup_id=None, account_id=None, contact_id=None,
+    *, user: User, company_id=None, date_from=None, date_to=None, competence_from=None, competence_to=None,
+    status=None, type=None, group=None, subgroup_id=None, account_id=None, contact_id=None,
     amount_min=None, amount_max=None, search: str | None = None, ordering: str | None = None, invoice=None,
 ):
     _extend_recurring_daily()
     # Every filter is optional; list values become `__in` lookups (multi-select)
     filters = {
         'company_id': company_id, 'date__gte': date_from, 'date__lte': date_to,
-        'type': type, 'subgroup__group': group, 'subgroup_id': subgroup_id,
+        'competence__gte': competence_from, 'competence__lte': competence_to, 'type': type, 'subgroup__group': group, 'subgroup_id': subgroup_id,
         'account_id': account_id, 'contact_id': contact_id,
         'amount__gte': amount_min, 'amount__lte': amount_max,
     }
@@ -487,10 +488,11 @@ def split_transaction_service(*, user: User, transaction_id: int, amount: Decima
     part = Transaction(
         company_id=tx.company_id, subgroup_id=tx.subgroup_id, account_id=tx.account_id, contact_id=tx.contact_id,  # type:ignore
         sale_id=tx.sale_id, sale_part=tx.sale_part, collection_case_id=tx.collection_case_id, agreement_installment=tx.agreement_installment,  # type:ignore
-        type=tx.type, status=TransactionStatus.PLANNED, date=date, amount=amount, notes=tx.notes,
-        reference=f'{ref}a' if ref else 'Pagamento parcial',
+        type=tx.type, status=TransactionStatus.PLANNED, date=date, competence=tx.competence, amount=amount,
+        notes=tx.notes, reference=f'{ref}a' if ref else 'Pagamento parcial',
     )
     tx.amount, tx.date = tx.amount - amount, rest_date
+    tx.keep_competence_baseline()  # both parts stay in the installment's competence
     tx.flex_due = None
     if ref:
         tx.reference = f'{ref}b'
@@ -571,11 +573,12 @@ def bulk_update_transactions_service(*, user: User, ids: list[int], shift_days: 
         if t.pk in realized or (t.pk not in kept and t.date != original_date):
             t.flex_due = None
         t.updated_at = now
+        t.apply_competence_rule()  # bulk_update skips save()
     if flexes:
         from apps.dunning.services import flex
         for (card, due), group in flexes.items():
             flex(user, card, group, due)
-    update_fields = [*fields, *extra, 'flex_due', 'updated_at', *(['date'] if shift_days else []), *(['sale_part'] if 'sale_id' in fields else [])]
+    update_fields = [*dict.fromkeys([*fields, *extra, 'competence']), 'flex_due', 'updated_at', *(['date'] if shift_days else []), *(['sale_part'] if 'sale_id' in fields else [])]
     if realized:
         from apps.integrations.asaas import receive_in_cash
         for t in txs:  # ponytail: one Asaas call per charged installment; fine for the handful settled at once

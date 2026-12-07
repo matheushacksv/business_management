@@ -12,6 +12,7 @@ class CreateTransaction(Schema):
     company_id: int
     subgroup_id: int
     date: dt.date
+    competence: dt.date | None = None  # result month (DRE); default: the month of date
     amount: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
     type: TransactionType
     status: TransactionStatus = TransactionStatus.PLANNED
@@ -25,6 +26,7 @@ class CreateTransaction(Schema):
 class PatchTransaction(Schema):
     subgroup_id: int | None = None
     date: dt.date | None = None
+    competence: dt.date | None = None
     amount: Decimal | None = Field(None, gt=0, max_digits=14, decimal_places=2)
     type: TransactionType | None = None
     status: TransactionStatus | None = None
@@ -37,7 +39,7 @@ class PatchTransaction(Schema):
     # account_id/contact_id accept null (unlink); the rest can't be nulled
     @model_validator(mode='after')
     def reject_null_on_required(self):
-        for field in ('subgroup_id', 'date', 'amount', 'type', 'status', 'reference', 'notes', 'sale_part'):
+        for field in ('subgroup_id', 'date', 'competence', 'amount', 'type', 'status', 'reference', 'notes', 'sale_part'):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f'{field} cannot be null')
         return self
@@ -55,6 +57,7 @@ class BulkUpdateTransactions(BulkIds):
     company_id: int | None = None
     sale_id: int | None = None  # null = unlink
     date: dt.date | None = None
+    competence: dt.date | None = None
     shift_days: int | None = Field(None, ge=-3650, le=3650)
 
     @model_validator(mode='after')
@@ -64,7 +67,7 @@ class BulkUpdateTransactions(BulkIds):
             raise ValueError('nothing to change')
         if {'date', 'shift_days'} <= changes:
             raise ValueError('use date or shift_days, not both')
-        for field in ('status', 'subgroup_id', 'company_id', 'date', 'shift_days'):
+        for field in ('status', 'subgroup_id', 'company_id', 'date', 'competence', 'shift_days'):
             if field in changes and getattr(self, field) is None:
                 raise ValueError(f'{field} cannot be null')
         return self
@@ -88,7 +91,9 @@ class ReportFilters(Schema):
 class TransactionFilters(ReportFilters):
     date_from: dt.date | None = None
     date_to: dt.date | None = None
-    ordering: Literal['date', '-date', 'amount', '-amount', 'created_at', '-created_at'] | None = None
+    competence_from: dt.date | None = None
+    competence_to: dt.date | None = None
+    ordering: Literal['date', '-date', 'competence', '-competence', 'amount', '-amount', 'created_at', '-created_at'] | None = None
     invoice: list[Literal['pending', 'done', 'missing_attachment', 'none']] | None = None  # NF situation
 
 
@@ -111,7 +116,7 @@ class TransactionOut(ModelSchema):
     class Meta:
         model = Transaction
         fields = [
-            'id', 'company', 'subgroup', 'account', 'contact', 'date', 'amount',
+            'id', 'company', 'subgroup', 'account', 'contact', 'date', 'competence', 'amount',
             'type', 'status', 'reference', 'notes', 'asaas_id', 'flex_due', 'created_at', 'updated_at',
         ]
 

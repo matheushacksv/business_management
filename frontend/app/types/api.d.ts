@@ -4183,6 +4183,11 @@ export interface components {
              * Format: date
              */
             date: string;
+            /**
+             * Competence
+             * Format: date
+             */
+            competence: string;
             /** Amount */
             amount: string;
             /** Type */
@@ -4222,6 +4227,8 @@ export interface components {
              * Format: date
              */
             date: string;
+            /** Competence */
+            competence?: string | null;
             /** Amount */
             amount: number | string;
             type: components["schemas"]["TransactionType"];
@@ -4298,8 +4305,12 @@ export interface components {
             date_from?: string | null;
             /** Date To */
             date_to?: string | null;
+            /** Competence From */
+            competence_from?: string | null;
+            /** Competence To */
+            competence_to?: string | null;
             /** Ordering */
-            ordering?: ("date" | "-date" | "amount" | "-amount" | "created_at" | "-created_at") | null;
+            ordering?: ("date" | "-date" | "competence" | "-competence" | "amount" | "-amount" | "created_at" | "-created_at") | null;
             /** Invoice */
             invoice?: ("pending" | "done" | "missing_attachment" | "none")[] | null;
         };
@@ -4361,6 +4372,11 @@ export interface components {
              * Format: date
              */
             date: string;
+            /**
+             * Competence
+             * Format: date
+             */
+            competence: string;
             /** Amount */
             amount: string;
             /** Type */
@@ -4413,6 +4429,8 @@ export interface components {
             sale_id?: number | null;
             /** Date */
             date?: string | null;
+            /** Competence */
+            competence?: string | null;
             /** Shift Days */
             shift_days?: number | null;
         };
@@ -4427,6 +4445,8 @@ export interface components {
             subgroup_id?: number | null;
             /** Date */
             date?: string | null;
+            /** Competence */
+            competence?: string | null;
             /** Amount */
             amount?: number | string | null;
             type?: components["schemas"]["TransactionType"] | null;
@@ -6296,6 +6316,8 @@ export interface components {
             date: string;
             /** Subgroup Id */
             subgroup_id: number;
+            /** Month */
+            month?: string | null;
         };
         /** StatementParams */
         StatementParams: {
@@ -9652,7 +9674,9 @@ export interface operations {
                 search?: string | null;
                 date_from?: string | null;
                 date_to?: string | null;
-                ordering?: ("date" | "-date" | "amount" | "-amount" | "created_at" | "-created_at") | null;
+                competence_from?: string | null;
+                competence_to?: string | null;
+                ordering?: ("date" | "-date" | "competence" | "-competence" | "amount" | "-amount" | "created_at" | "-created_at") | null;
                 invoice?: ("pending" | "done" | "missing_attachment" | "none")[] | null;
                 page?: number;
                 page_size?: number | null;
@@ -9713,7 +9737,9 @@ export interface operations {
                 search?: string | null;
                 date_from?: string | null;
                 date_to?: string | null;
-                ordering?: ("date" | "-date" | "amount" | "-amount" | "created_at" | "-created_at") | null;
+                competence_from?: string | null;
+                competence_to?: string | null;
+                ordering?: ("date" | "-date" | "competence" | "-competence" | "amount" | "-amount" | "created_at" | "-created_at") | null;
                 invoice?: ("pending" | "done" | "missing_attachment" | "none")[] | null;
             };
             header?: never;
@@ -9746,7 +9772,9 @@ export interface operations {
                 search?: string | null;
                 date_from?: string | null;
                 date_to?: string | null;
-                ordering?: ("date" | "-date" | "amount" | "-amount" | "created_at" | "-created_at") | null;
+                competence_from?: string | null;
+                competence_to?: string | null;
+                ordering?: ("date" | "-date" | "competence" | "-competence" | "amount" | "-amount" | "created_at" | "-created_at") | null;
                 invoice?: ("pending" | "done" | "missing_attachment" | "none")[] | null;
             };
             header?: never;

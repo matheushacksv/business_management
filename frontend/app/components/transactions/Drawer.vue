@@ -120,6 +120,7 @@ const fields = computed(() => {
   return <[string, string][]>[
     ['Empresa', t.company_name],
     ['Data', formatDate(t.date)],
+    ['Competência', formatCompetence(t.competence)],
     ['Subgrupo', t.subgroup_name],
     ['Cliente/Fornecedor', t.contact_name ?? '—'],
     ['Forma de pagamento', t.account_name ?? '—'],

@@ -33,11 +33,15 @@ async function realize(t: Transaction) {
   }
 }
 
+const monthItems = monthOptions()
+
 // Filters (all server-side, same names as the API)
 const filters = reactive({
   search: '',
   date_from: '',
   date_to: '',
+  competence_from: '',  // month (YYYY-MM)
+  competence_to: '',
   company_id: [] as number[],
   group: [] as string[],
   subgroup_id: [] as number[],
@@ -57,7 +61,7 @@ const query = computed(() => {
   const q: Record<string, unknown> = { page: page.value, ordering: filters.ordering }
   for (const [key, value] of Object.entries(filters)) {
     if (key === 'ordering') continue
-    if (Array.isArray(value) ? value.length : value) q[key] = value
+    if (Array.isArray(value) ? value.length : value) q[key] = key.startsWith('competence_') ? `${value}-01` : value
   }
   return q
 })
@@ -93,7 +97,7 @@ watch(page, load)
 onMounted(load)
 
 function clearFilters() {
-  Object.assign(filters, { search: '', date_from: '', date_to: '', company_id: [], group: [], subgroup_id: [], account_id: [], type: [], status: [], invoice: [] })
+  Object.assign(filters, { search: '', date_from: '', date_to: '', competence_from: '', competence_to: '', company_id: [], group: [], subgroup_id: [], account_id: [], type: [], status: [], invoice: [] })
 }
 const activeFilters = computed(() => Object.entries(filters).filter(([k, v]) => k !== 'ordering' && (Array.isArray(v) ? v.length : v)).length)
 
@@ -147,6 +151,8 @@ const columns: TableColumn<Transaction>[] = [
       h('p', { class: 'text-xs text-dimmed' }, lookups.groupLabel(row.original.group)),
     ]),
   },
+  { accessorKey: 'competence', header: 'Competência', cell: ({ row }) => row.original.competence.slice(0, 7) === row.original.date.slice(0, 7)
+    ? null : h('p', formatCompetence(row.original.competence)) },
   { accessorKey: 'company_name', header: 'Empresa', meta: { class: { td: 'text-muted' } } },
   { accessorKey: 'account_name', header: 'Forma de pagamento', cell: ({ row }) => row.original.account_name ?? '—', meta: { class: { td: 'text-muted' } } },
   { accessorKey: 'status', header: 'Status', cell: ({ row }) => row.original.status === 'planned' && row.original.collection_case_id && !row.original.agreement_installment
@@ -189,6 +195,8 @@ onUnmounted(() => { assistantSelection.value = null })
 const orderings = [
   { label: 'Mais recentes', value: '-date' },
   { label: 'Mais antigos', value: 'date' },
+  { label: 'Competência recente', value: '-competence' },
+  { label: 'Competência antiga', value: 'competence' },
   { label: 'Maior valor', value: '-amount' },
   { label: 'Menor valor', value: 'amount' },
   { label: 'Criados por último', value: '-created_at' },
@@ -251,6 +259,8 @@ watch(createOpen, (value) => { if (!value) copy.value = null })
       <UInput v-model="filters.search" icon="i-lucide-search" placeholder="Buscar contato, referência, valor…" class="w-64" />
       <UInput v-model="filters.date_from" type="date" class="w-40" aria-label="De" />
       <UInput v-model="filters.date_to" type="date" class="w-40" aria-label="Até" />
+      <USelectMenu v-model="filters.competence_from" :items="monthItems" value-key="value" clear placeholder="Competência de" class="w-44" />
+      <USelectMenu v-model="filters.competence_to" :items="monthItems" value-key="value" clear placeholder="Competência até" class="w-44" />
       <USelectMenu v-model="filters.company_id" :items="lookups.options.companies.value" value-key="value" multiple
                    placeholder="Empresas" class="w-44" />
       <USelectMenu v-model="filters.group" :items="lookups.options.groups.value" value-key="value" multiple

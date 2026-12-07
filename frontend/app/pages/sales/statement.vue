@@ -125,7 +125,7 @@ const pay = reactive({
   adjustment_subgroup_id: undefined as number | undefined,
 })
 function openPay() {
-  pay.date = previousMonthEnd(filters.month)
+  pay.date = today()
   pay.company_id ??= lookups.cache.value.companies?.[0]?.id ?? undefined
   pay.salary_subgroup_id ??= findSubgroup(/sal[aá]rio|fixo|folha|pr[oó]-?labore/i)
   pay.commission_subgroup_id ??= findSubgroup(/comiss/i)
@@ -153,7 +153,7 @@ async function confirmPay() {
     }
     if (pendingCommissions.value.length) {
       await unwrap(api.POST('/api/commission/pay', { body: {
-        ids: pendingCommissions.value.map(c => c.id), date: pay.date, subgroup_id: pay.commission_subgroup_id!,
+        ids: pendingCommissions.value.map(c => c.id), date: pay.date, subgroup_id: pay.commission_subgroup_id!, month: `${filters.month}-01`,
       } }))
     }
     notifySuccess('Pagamento lançado')
