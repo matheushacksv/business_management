@@ -1,6 +1,7 @@
 """Customer form of the contract: a public link where the customer fills in the company and partners (checked against
 the Receita), WhatsApp delivery of the link, the review notice to the group and the signing links."""
 
+import itertools
 import logging
 import re
 
@@ -30,6 +31,16 @@ def fill(template: str, **values: str) -> str:
     for key, value in values.items():
         template = template.replace('{' + key + '}', value)
     return template
+
+
+TITLES = {'dr', 'dra', 'sr', 'sra', 'srta', 'prof', 'profa', 'eng'}
+
+
+def first_name(name: str) -> str:
+    """Greeting name: 'Dr. MATHEUS Silva' and 'M A T H E U S' -> 'Matheus'."""
+    words = [w for w in re.findall(r"[^\W\d_][\w'-]*", name) if w.lower() not in TITLES]
+    letters = list(itertools.takewhile(lambda w: len(w) == 1, words))  # a name typed letter by letter
+    return (''.join(letters) if len(letters) > 1 else next(iter(words), '')).title()
 
 
 def _base_url(base_url: str | None) -> str:
@@ -226,7 +237,7 @@ def send_contract_form_service(*, user: User, sale_id: int, base_url: str | None
     if not is_open(form):  # type:ignore
         raise ValidationError('O contrato já foi enviado para assinatura')
     chat_id = openwa.chat_id_for_phone(config.form_session, contact.phone)
-    openwa.send_text(config.form_session, chat_id, fill(config.form_message, cliente=contact.name,
+    openwa.send_text(config.form_session, chat_id, fill(config.form_message, cliente=first_name(contact.name),
                                                        link=f'{_base_url(base_url)}{FORM_PATH}{form.token}'))  # type:ignore
     form.sent_at = timezone.now()  # type:ignore
     with pghistory.context(user=user.pk):
@@ -277,7 +288,7 @@ def send_signing_links(people, signers: list[dict]) -> list[str]:
         try:
             chat_id = openwa.chat_id_for_phone(config.signature_session, person.phone)
             openwa.send_text(config.signature_session, chat_id,
-                             fill(config.signature_message, nome=person.name, link=zapsign_signer['sign_url']))
+                             fill(config.signature_message, nome=first_name(person.name), link=zapsign_signer['sign_url']))
         except ValidationError as e:
             warnings.append(f'Link não enviado a {person.name}: {"; ".join(e.messages)}')
     if skipped:

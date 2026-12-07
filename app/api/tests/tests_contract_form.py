@@ -137,6 +137,14 @@ class ConfigTests(FormBase):
         self.assertIn('WhatsApp: Session not active', r.json()['detail'])
 
 
+class FirstNameTests(TestCase):
+    def test_first_name(self):
+        from apps.sales.contract_form import first_name
+        for name, expected in [('MATHEUS', 'Matheus'), ('Dr. Matheus Silva', 'Matheus'), ('M A T H E U S', 'Matheus'),
+                               ('dra joão', 'João'), ('ANA-CLARA souza', 'Ana-Clara'), ('', '')]:
+            self.assertEqual(first_name(name), expected, name)
+
+
 class OpenWATests(FormBase):
     def test_send_text_request(self):
         openwa.send_text('suporte', '5511912345678@c.us', 'oi')
@@ -408,7 +416,7 @@ class SigningLinksTests(FormBase):
         body = self.send()
         self.assertEqual(body['warnings'], [])
         self.assertEqual([(s[0], s[1]) for s in self.net.sent], [('assinatura', '5511998887777@c.us'), ('assinatura', '5511977776666@c.us')])
-        self.assertIn('Maria Souza', self.net.sent[0][2])
+        self.assertIn('Olá, Maria!', self.net.sent[0][2])
         self.assertIn('https://app.zapsign.com.br/verificar/0', self.net.sent[0][2])
         self.assertIn('https://app.zapsign.com.br/verificar/1', self.net.sent[1][2])  # João: the second signer
 
