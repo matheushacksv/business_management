@@ -12,7 +12,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ('companies', '0008_contract_templates_and_signers'),
         ('pghistory', '0007_auto_20250421_0444'),
-        ('sales', '0019_seed_contract_data'),
+        ('sales', '0021_commission_standalone'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

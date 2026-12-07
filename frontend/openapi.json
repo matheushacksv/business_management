@@ -7614,6 +7614,41 @@
    }
   },
   "/api/commission": {
+   "post": {
+    "operationId": "api_endpoints_sales_create_standalone_commission_endpoint",
+    "summary": "Create Standalone Commission Endpoint",
+    "parameters": [],
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CommissionOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateStandaloneCommission"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
    "get": {
     "operationId": "api_endpoints_sales_list_commissions_endpoint",
     "summary": "List Commissions Endpoint",
@@ -22308,6 +22343,9 @@
      "advisor",
      "scheduling",
      "crm",
+     "traffic",
+     "projects",
+     "customer_success",
      "other"
     ],
     "title": "CommissionKind",
@@ -22320,8 +22358,15 @@
       "type": "integer"
      },
      "sale_id": {
-      "title": "Sale Id",
-      "type": "integer"
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sale Id"
      },
      "sale_date": {
       "format": "date",
@@ -22329,8 +22374,15 @@
       "type": "string"
      },
      "sale_amount": {
-      "title": "Sale Amount",
-      "type": "string"
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sale Amount"
      },
      "contact_name": {
       "anyOf": [
@@ -22437,6 +22489,7 @@
      "sale_id",
      "sale_date",
      "sale_amount",
+     "contact_name",
      "company_id",
      "company_name",
      "tax_rate",
@@ -22503,6 +22556,55 @@
      "kind"
     ],
     "title": "CreateCommission",
+    "type": "object"
+   },
+   "CreateStandaloneCommission": {
+    "description": "Commission on no sale: fixed value on a company, released and due on `date`.",
+    "properties": {
+     "salesperson_id": {
+      "title": "Salesperson Id",
+      "type": "integer"
+     },
+     "company_id": {
+      "title": "Company Id",
+      "type": "integer"
+     },
+     "date": {
+      "format": "date",
+      "title": "Date",
+      "type": "string"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/CommissionKind"
+     },
+     "fixed_amount": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Fixed Amount"
+     },
+     "description": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Description",
+      "type": "string"
+     }
+    },
+    "required": [
+     "salesperson_id",
+     "company_id",
+     "date",
+     "kind",
+     "fixed_amount",
+     "description"
+    ],
+    "title": "CreateStandaloneCommission",
     "type": "object"
    },
    "CommissionFilters": {
@@ -23121,6 +23223,29 @@
        }
       ],
       "title": "Salesperson Id"
+     },
+     "company_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     },
+     "date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date"
      },
      "kind": {
       "anyOf": [

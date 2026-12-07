@@ -31,7 +31,7 @@ from apps.users.models import Role, User
 PLANNED, REALIZED = TransactionStatus.PLANNED, TransactionStatus.REALIZED
 DATA = Path(__file__).resolve().parents[2] / 'apps' / 'sales' / 'data'
 SEED = importlib.import_module('apps.sales.migrations.0019_seed_contract_data')
-TEMPLATE_SEED = importlib.import_module('apps.sales.migrations.0021_seed_contract_templates')
+TEMPLATE_SEED = importlib.import_module('apps.sales.migrations.0023_seed_contract_templates')
 OLD_MASTER = (DATA / 'contract_master.html').read_text(encoding='utf-8')  # the first master, as migration 0019 loaded it
 MASTER = TEMPLATE_SEED.convert_master(OLD_MASTER)
 COMPANY_SEED = importlib.import_module('apps.companies.migrations.0007_seed_contract_text')

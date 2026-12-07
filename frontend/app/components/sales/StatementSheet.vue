@@ -75,7 +75,7 @@ const today = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'l
             </tr>
             <tr v-for="c in g.rows" :key="c.id" class="border-b border-muted">
               <td class="py-1.5 pl-3">
-                <p class="text-toned">{{ c.contact_name ?? `Venda #${c.sale_id}` }}{{ c.description ? ` · ${c.description}` : '' }}</p>
+                <p class="text-toned">{{ c.contact_name ?? `Venda #${c.sale_id}` }}{{ c.sale_id && c.description ? ` · ${c.description}` : '' }}</p>
                 <p class="text-xs text-dimmed">{{ formatDate(c.sale_date) }} · {{ c.company_name }}</p>
               </td>
               <td class="py-1.5 text-right">
@@ -128,7 +128,7 @@ const today = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'l
             <thead><tr><th>Cliente</th><th>Venda</th><th>Valor</th></tr></thead>
             <tbody>
               <tr v-for="c in g.rows" :key="c.id">
-                <td>{{ c.contact_name ?? `Venda #${c.sale_id}` }}{{ c.description ? ` · ${c.description}` : '' }}<small>{{ c.company_name }}</small></td>
+                <td>{{ c.contact_name ?? `Venda #${c.sale_id}` }}{{ c.sale_id && c.description ? ` · ${c.description}` : '' }}<small>{{ c.company_name }}</small></td>
                 <td>{{ formatDate(c.sale_date) }}</td>
                 <td>{{ formatMoney(c.amount) }}</td>
               </tr>

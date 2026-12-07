@@ -217,8 +217,20 @@ class CreateCommission(Schema):
     description: str = ''
 
 
+class CreateStandaloneCommission(Schema):
+    """Commission on no sale: fixed value on a company, released and due on `date`."""
+    salesperson_id: int
+    company_id: int
+    date: dt.date
+    kind: CommissionKind
+    fixed_amount: Decimal = Field(ge=0, max_digits=14, decimal_places=2)
+    description: str = Field(min_length=1, max_length=120)
+
+
 class PatchCommission(Schema):
     salesperson_id: int | None = None
+    company_id: int | None = None
+    date: dt.date | None = None
     kind: CommissionKind | None = None
     percent: Decimal | None = Field(None, ge=0, le=100, max_digits=5, decimal_places=2)
     fixed_amount: Decimal | None = Field(None, ge=0, max_digits=14, decimal_places=2)
@@ -226,7 +238,7 @@ class PatchCommission(Schema):
 
     @model_validator(mode='after')
     def reject_null_on_required(self):
-        for field in ('salesperson_id', 'kind', 'description'):
+        for field in ('salesperson_id', 'company_id', 'date', 'kind', 'description'):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f'{field} cannot be null')
         return self
@@ -247,12 +259,12 @@ class PayCommissions(Schema):
 
 class CommissionOut(Schema):
     id: int
-    sale_id: int
-    sale_date: dt.date = Field(alias='sale.date')
-    sale_amount: Decimal = Field(alias='sale.amount')
-    contact_name: str | None = Field(None, alias='sale.contact.name')
-    company_id: int = Field(alias='sale.company_id')
-    company_name: str = Field(alias='sale.company.name')
+    sale_id: int | None  # None: commission on no sale
+    sale_date: dt.date  # without a sale: the commission's own date
+    sale_amount: Decimal | None
+    contact_name: str | None  # without a sale: the description
+    company_id: int
+    company_name: str
     tax_rate: Decimal  # of the sale's month
     salesperson_id: int
     salesperson_name: str = Field(alias='salesperson.name')
@@ -264,6 +276,26 @@ class CommissionOut(Schema):
     payment_id: int | None
     paid_on: dt.date | None = Field(None, alias='payment.date')
     first_payment: dt.date | None = None  # customer's first payment: releases the commission
+
+    @staticmethod
+    def resolve_sale_date(obj) -> dt.date:
+        return obj.ref_date
+
+    @staticmethod
+    def resolve_sale_amount(obj) -> Decimal | None:
+        return obj.sale.amount if obj.sale_id else None
+
+    @staticmethod
+    def resolve_contact_name(obj) -> str | None:
+        return obj.description if not obj.sale_id else obj.sale.contact.name if obj.sale.contact else None
+
+    @staticmethod
+    def resolve_company_id(obj) -> int:
+        return obj.owner_id
+
+    @staticmethod
+    def resolve_company_name(obj) -> str:
+        return obj.owner.name
 
     @staticmethod
     def resolve_amount(obj) -> Decimal:

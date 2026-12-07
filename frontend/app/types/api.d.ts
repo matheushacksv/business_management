@@ -1491,7 +1491,8 @@ export interface paths {
         /** List Commissions Endpoint */
         get: operations["api_endpoints_sales_list_commissions_endpoint"];
         put?: never;
-        post?: never;
+        /** Create Standalone Commission Endpoint */
+        post: operations["api_endpoints_sales_create_standalone_commission_endpoint"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5836,22 +5837,22 @@ export interface components {
          * CommissionKind
          * @enum {string}
          */
-        CommissionKind: "seller" | "advisor" | "scheduling" | "crm" | "other";
+        CommissionKind: "seller" | "advisor" | "scheduling" | "crm" | "traffic" | "projects" | "customer_success" | "other";
         /** CommissionOut */
         CommissionOut: {
             /** Id */
             id: number;
             /** Sale Id */
-            sale_id: number;
+            sale_id: number | null;
             /**
              * Sale Date
              * Format: date
              */
             sale_date: string;
             /** Sale Amount */
-            sale_amount: string;
+            sale_amount: string | null;
             /** Contact Name */
-            contact_name?: string | null;
+            contact_name: string | null;
             /** Company Id */
             company_id: number;
             /** Company Name */
@@ -5891,6 +5892,26 @@ export interface components {
              * Description
              * @default
              */
+            description: string;
+        };
+        /**
+         * CreateStandaloneCommission
+         * @description Commission on no sale: fixed value on a company, released and due on `date`.
+         */
+        CreateStandaloneCommission: {
+            /** Salesperson Id */
+            salesperson_id: number;
+            /** Company Id */
+            company_id: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            kind: components["schemas"]["CommissionKind"];
+            /** Fixed Amount */
+            fixed_amount: number | string;
+            /** Description */
             description: string;
         };
         /** CommissionFilters */
@@ -6109,6 +6130,10 @@ export interface components {
         PatchCommission: {
             /** Salesperson Id */
             salesperson_id?: number | null;
+            /** Company Id */
+            company_id?: number | null;
+            /** Date */
+            date?: string | null;
             kind?: components["schemas"]["CommissionKind"] | null;
             /** Percent */
             percent?: number | string | null;
@@ -11460,6 +11485,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CommissionOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_create_standalone_commission_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStandaloneCommission"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionOut"];
                 };
             };
         };

@@ -207,11 +207,12 @@ def commissions(user: User, month: str, salesperson_id: int | None = None, statu
             c_status = 'paid' if c.payment_id is not None else ('planned' if c.first_payment is None else 'pending')  # type:ignore[attr-defined]
             rows.append({
                 'id': c.pk, 'salesperson_id': c.salesperson_id, 'salesperson': c.salesperson.name,  # type:ignore[attr-defined]
-                'sale_id': c.sale_id, 'sale_date': c.sale.date.isoformat(),  # type:ignore[attr-defined]
-                'customer': c.sale.contact.name if c.sale.contact else None, 'company': c.sale.company.name,
+                'sale_id': c.sale_id, 'sale_date': c.ref_date.isoformat(),  # type:ignore[attr-defined]
+                'customer': (c.sale.contact.name if c.sale.contact else None) if c.sale_id else c.description,  # type:ignore[attr-defined]
+                'company': c.owner.name,  # type:ignore[attr-defined]
                 'kind': c.kind, 'amount': _money(amt), 'status': c_status,
                 'paid_on': c.payment.date.isoformat() if c.payment else None,
-                'link': f'/sales?sale={c.sale_id}',  # type:ignore[attr-defined]
+                'link': f'/sales?sale={c.sale_id}' if c.sale_id else '/sales/commissions',  # type:ignore[attr-defined]
             })
     return {
         'month': month_date.strftime('%Y-%m'),

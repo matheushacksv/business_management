@@ -26,6 +26,7 @@ from api.schemas.sales_dto import (
     PartnerPatch,
     CommissionOut,
     CreateCommission,
+    CreateStandaloneCommission,
     PatchCommission,
     PayCommissions,
     PaySalary,
@@ -349,6 +350,12 @@ def list_sale_commissions_endpoint(request, sale_id: int):
 @require_permission('sales', CHANGE)
 def create_commission_endpoint(request, sale_id: int, data: CreateCommission):
     return 201, services.create_commission_service(user=request.user, sale_id=sale_id, **data.dict())
+
+
+@router.post('/commission', response={201: CommissionOut})
+@require_permission('sales', CHANGE)
+def create_standalone_commission_endpoint(request, data: CreateStandaloneCommission):
+    return 201, services.create_standalone_commission_service(user=request.user, **data.dict())
 
 
 @router.get('/commission', response=list[CommissionOut])
