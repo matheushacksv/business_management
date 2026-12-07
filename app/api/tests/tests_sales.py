@@ -229,7 +229,7 @@ class SaleCrudTests(SalesBase):
         for _ in range(5):
             self.sale(product_id=self.advisory.pk, salesperson_id=self.amanda.pk, contact_id=self.client_contact.pk)
 
-        with self.assertNumQueries(3):  # user + count + page (totals are annotations)
+        with self.assertNumQueries(4):  # user + count + page (totals are annotations) + add-ons
             self.req('get', '/api/sale')
 
     def test_history_records_user(self):

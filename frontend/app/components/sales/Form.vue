@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { components } from '~/types/api'
+import type { ReceivablesDraft } from './ReceivablesFields.vue'
 
 type Sale = components['schemas']['SaleOut']
 const props = defineProps<{ sale?: Sale | null }>()
@@ -7,7 +8,8 @@ const emit = defineEmits<{ saved: [id: number]; cancel: [] }>()
 
 const { api, unwrap, notifyError, notifySuccess } = useApi()
 const lookups = useLookups()
-lookups.ensure('companies', 'products', 'plans', 'salespeople').catch(notifyError)
+const toast = useToast()
+lookups.ensure('companies', 'products', 'plans', 'addOns', 'salespeople').catch(notifyError)
 
 const s = props.sale
 const state = reactive({
@@ -26,7 +28,9 @@ const state = reactive({
   invoice_mode: s?.invoice_mode ?? 'split',
   status: s?.status ?? 'active',
   notes: s?.notes ?? '',
+  add_on_ids: [...(s?.add_on_ids ?? [])] as number[],
 })
+const gen = reactive<ReceivablesDraft>({ first_date: today(), installments: 1, down_payment: 0 })
 watch(lookups.options.companies, (c) => {
   if (!state.company_id && c.length) state.company_id = c[0]!.value as number
 }, { immediate: true })
@@ -45,13 +49,19 @@ async function submit() {
     product_id: state.product_id ?? null, plan_id: state.plan_id ?? null, salesperson_id: state.salesperson_id ?? null,
     delivery_responsible_id: state.delivery_responsible_id ?? null, scheduler_id: state.scheduler_id ?? null, payment_method: state.payment_method,
     payment_terms: state.payment_terms, installments_count: state.installments_count || null, invoice_mode: state.invoice_mode as any,
-    status: state.status as any, notes: state.notes,
+    status: state.status as any, notes: state.notes, add_on_ids: state.add_on_ids,
   }
   try {
     const saved = s
       ? await unwrap(api.PATCH('/api/sale/{sale_id}', { params: { path: { sale_id: s.id! } }, body }))
-      : await unwrap(api.POST('/api/sale', { body: { ...body, company_id: state.company_id, contract_extras: '' } }))
+      : await unwrap(api.POST('/api/sale', { body: {
+        ...body, company_id: state.company_id, contract_extras: '',
+        receivables: gen.subgroup_id
+          ? { ...gen, subgroup_id: gen.subgroup_id, account_id: gen.account_id ?? null, down_payment: gen.down_payment.toFixed(2), down_payment_date: gen.down_payment_date || null }
+          : null,
+      } }))
     notifySuccess(s ? 'Venda atualizada' : 'Venda registrada')
+    if ('warnings' in saved && saved.warnings?.length) toast.add({ title: 'Venda registrada com avisos', description: saved.warnings.join('\n'), color: 'warning', icon: 'i-lucide-triangle-alert' })
     emit('saved', saved.id!)
   } catch (e) {
     notifyError(e)
@@ -82,6 +92,9 @@ async function submit() {
     <UFormField label="Plano">
       <USelect v-model="state.plan_id" :items="lookups.options.plans.value" placeholder="Opcional" class="w-full" />
     </UFormField>
+    <UFormField label="Adicionais" class="sm:col-span-2">
+      <USelectMenu v-model="state.add_on_ids" :items="lookups.options.addOns.value" value-key="value" multiple placeholder="Opcional" class="w-full" />
+    </UFormField>
     <UFormField label="Vendedor">
       <USelect v-model="state.salesperson_id" :items="lookups.options.salespeople.value" placeholder="Opcional" class="w-full" />
     </UFormField>
@@ -109,6 +122,9 @@ async function submit() {
     <UFormField label="Observações" class="sm:col-span-2">
       <UTextarea v-model="state.notes" :rows="2" class="w-full" />
     </UFormField>
+    <SPanel v-if="!s" title="Programar recebimento" class="sm:col-span-2">
+      <SalesReceivablesFields v-model="gen" :company-id="state.company_id" />
+    </SPanel>
     <div class="flex justify-end gap-2 sm:col-span-2">
       <UButton label="Cancelar" color="neutral" variant="ghost" @click="emit('cancel')" />
       <UButton type="submit" :label="s ? 'Salvar' : 'Registrar venda'" :loading="saving" />

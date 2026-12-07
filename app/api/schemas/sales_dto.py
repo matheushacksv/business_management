@@ -6,7 +6,7 @@ from ninja import ModelSchema, Schema
 from pydantic import EmailStr, Field, model_validator
 
 from apps.finance.models import ContactPartner
-from apps.sales.models import AdjustmentKind, CommissionDue, CommissionKind, InvoiceMode, Plan, Product, Sale, Salesperson, SaleStatus, SignatureStatus
+from apps.sales.models import AdjustmentKind, CommissionDue, CommissionKind, AddOn, InvoiceMode, Plan, Product, Sale, Salesperson, SaleStatus, SignatureStatus
 
 
 class NamedCreate(Schema):
@@ -46,6 +46,14 @@ class SalespersonPatch(ProductPatch):
     earns_commission: bool | None = None
 
 
+class AddOnCreate(NamedCreate):
+    deliverables: str = ''
+
+
+class AddOnPatch(ProductPatch):
+    deliverables: str | None = None
+
+
 class ProductOut(ModelSchema):
     class Meta:
         model = Product
@@ -58,12 +66,27 @@ class PlanOut(ModelSchema):
         fields = ['id', 'name', 'active', 'nfe_skus', 'deliverables', 'handouts']
 
 
+class AddOnOut(ModelSchema):
+    class Meta:
+        model = AddOn
+        fields = ['id', 'name', 'active', 'deliverables']
+
+
 class SalespersonOut(ModelSchema):
     user_id: int | None
 
     class Meta:
         model = Salesperson
         fields = ['id', 'name', 'email', 'active', 'monthly_salary', 'crm_amount', 'earns_commission']
+
+
+class GenerateReceivables(Schema):
+    subgroup_id: int
+    first_date: dt.date
+    installments: int = Field(ge=1, le=120)
+    down_payment: Decimal = Field(Decimal('0'), ge=0, max_digits=14, decimal_places=2)
+    down_payment_date: dt.date | None = None
+    account_id: int | None = None
 
 
 class CreateSale(Schema):
@@ -83,6 +106,8 @@ class CreateSale(Schema):
     status: SaleStatus = SaleStatus.ACTIVE
     notes: str = ''
     contract_extras: str = ''
+    add_on_ids: list[int] = []
+    receivables: GenerateReceivables | None = None  # scheduled together with the sale
 
 
 class PatchSale(Schema):
@@ -101,6 +126,7 @@ class PatchSale(Schema):
     status: SaleStatus | None = None
     notes: str | None = None
     contract_extras: str | None = None
+    add_on_ids: list[int] | None = None
 
     @model_validator(mode='after')
     def reject_null_on_required(self):
@@ -123,6 +149,7 @@ class ContractSignatureOut(SignatureOut):
 
 class ContractFormOut(Schema):
     token: str
+    due_day: int | None = None
     sent_at: dt.datetime | None
     submitted_at: dt.datetime | None
     closed: bool
@@ -158,6 +185,7 @@ class ContractFormIn(Schema):
     address_city: Annotated[str, Field(max_length=80, pattern=r'^[^<>]*$')]
     address_state: Annotated[str, Field(max_length=2, pattern=r'^[A-Za-z]*$')]
     partners: list[FormPartnerIn] = Field([], max_length=10)
+    due_day: int | str | None = None  # checked by the service (only sales with installments ask for it)
 
 
 class FormPartnerOut(Schema):
@@ -175,6 +203,8 @@ class PublicFormOut(Schema):
     company_name: str
     plan_name: str
     submitted: bool = False
+    due_days: list[int] = []
+    asks_due_day: bool = False
     kind: Literal['company', 'person'] = 'company'
     name: str = ''
     document: str = ''
@@ -238,6 +268,9 @@ class SaleOut(ModelSchema):
     pending_amount: Decimal    # sale amount - received
     is_traffic: bool           # came from a Meta ad click
     contract_signature: SignatureOut | None  # ZapSign document of the contract
+    add_on_ids: list[int]
+    add_on_names: list[str]
+    warnings: list[str] = []  # only when created: charges not generated on Asaas
 
     class Meta:
         model = Sale
@@ -247,6 +280,14 @@ class SaleOut(ModelSchema):
     @staticmethod
     def resolve_contract_signature(obj: Sale):
         return getattr(obj, 'contract_signature', None)
+
+    @staticmethod
+    def resolve_add_on_ids(obj: Sale) -> list[int]:
+        return [a.pk for a in obj.add_ons.all()]
+
+    @staticmethod
+    def resolve_add_on_names(obj: Sale) -> list[str]:
+        return [a.name for a in obj.add_ons.all()]
 
     @staticmethod
     def resolve_pending_amount(obj: Sale) -> Decimal:
@@ -268,15 +309,6 @@ class SaleFilters(Schema):
     contact_id: list[int] | None = None
     search: str | None = None
     ordering: Literal['date', '-date', 'amount', '-amount', 'created_at', '-created_at'] | None = None
-
-
-class GenerateReceivables(Schema):
-    subgroup_id: int
-    first_date: dt.date
-    installments: int = Field(ge=1, le=120)
-    down_payment: Decimal = Field(Decimal('0'), ge=0, max_digits=14, decimal_places=2)
-    down_payment_date: dt.date | None = None
-    account_id: int | None = None
 
 
 class SalesReportParams(Schema):

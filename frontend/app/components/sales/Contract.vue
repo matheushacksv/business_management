@@ -103,7 +103,7 @@ type Form = components['schemas']['ContractFormOut']
 const form = ref<Form | null>(null)
 const formBusy = ref(false)
 const formStatus = computed(() => {
-  if (form.value?.submitted_at) return `Respondido em ${formatDateTime(form.value.submitted_at)}`
+  if (form.value?.submitted_at) return `Respondido em ${formatDateTime(form.value.submitted_at)}${form.value.due_day ? ` · vencimento dia ${form.value.due_day}` : ''}`
   if (form.value?.sent_at) return `Enviado em ${formatDateTime(form.value.sent_at)}`
   return 'Não enviado'
 })

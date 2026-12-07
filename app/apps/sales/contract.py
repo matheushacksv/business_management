@@ -181,7 +181,7 @@ def _values(sale, partners: list[ContactPartner], missing: list[str]) -> dict[st
         'razao_social': html.escape(contact.company_name or contact.name, quote=False),
         'plano': html.escape(plan.name, quote=False),
         'entregaveis': _list(plan.deliverables),
-        'adicionais': _list(sale.contract_extras),
+        'adicionais': _list('\n'.join([*(a.deliverables for a in sale.add_ons.all()), sale.contract_extras])),
         'apostilas': _list(plan.handouts),
         'forma_de_pagamento': html.escape(payment.rstrip('.'), quote=False),  # the master continues the sentence
         'metade': money(sale.amount / 2).removeprefix('R$ '),

@@ -19,11 +19,14 @@ const missing = ref(false)
 const companyName = ref('')
 const planName = ref('')
 const sending = ref(false)
+const dueDays = ref<number[]>([])
+const asksDueDay = ref(false)
 const errors = ref<Record<string, string>>({})
 const form = reactive({
   kind: 'company' as 'company' | 'person', name: '', document: '', email: '', phone: '', postal_code: '',
   address_street: '', address_number: '', address_complement: '', address_district: '', address_city: '', address_state: '',
   partners: [blankPartner()] as Partner[],
+  due_day: undefined as number | undefined,
 })
 
 onMounted(async () => {
@@ -38,7 +41,9 @@ onMounted(async () => {
   planName.value = data.plan_name
   closed.value = data.closed
   if (data.closed) return
-  const { partners, submitted, closed: _c, company_name, plan_name, ...fields } = data
+  const { partners, submitted, closed: _c, company_name, plan_name, due_days, asks_due_day, ...fields } = data
+  dueDays.value = due_days ?? []
+  asksDueDay.value = !!asks_due_day
   Object.assign(form, fields, { partners: partners?.length ? partners : [blankPartner()] })
 })
 
@@ -86,7 +91,7 @@ async function submit() {
       params: { path: { token } },
       body: {
         ...form, document: digits(form.document), phone: digits(form.phone), postal_code: digits(form.postal_code),
-        address_state: form.address_state.toUpperCase(),
+        address_state: form.address_state.toUpperCase(), due_day: asksDueDay.value ? form.due_day : null,
         partners: isCompany.value ? form.partners.map(p => ({ ...p, cpf: digits(p.cpf), phone: digits(p.phone) })) : [],
       },
     })
@@ -174,6 +179,10 @@ const err = (key: string) => errors.value[key]
           </div>
         </div>
       </section>
+
+      <UFormField v-if="asksDueDay" label="Dia de vencimento das parcelas" required :error="err('due_day')" :data-error="err('due_day') ? '' : undefined">
+        <USelect v-model="form.due_day" :items="dueDays.map(d => ({ label: `Dia ${d}`, value: d }))" class="w-full" />
+      </UFormField>
 
       <UButton type="submit" label="Enviar" size="lg" block :loading="sending" />
     </form>

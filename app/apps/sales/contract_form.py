@@ -1,6 +1,7 @@
 """Customer form of the contract: a public link where the customer fills in the company and partners (checked against
 the Receita), WhatsApp delivery of the link, the review notice to the group and the signing links."""
 
+import datetime as dt
 import itertools
 import logging
 import re
@@ -12,7 +13,8 @@ from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
 
-from apps.finance.models import Contact, ContactPartner
+from apps.finance.models import Contact, ContactPartner, SalePart, TransactionStatus, TransactionType
+from apps.finance.services import update_transaction_service
 from apps.integrations import lookups, openwa
 from apps.integrations.models import WhatsAppConfig
 from apps.sales.contract import generate_contract_service
@@ -24,6 +26,7 @@ logger = logging.getLogger(__name__)
 
 MARITAL_STATUS = ['solteiro(a)', 'casado(a)', 'divorciado(a)', 'viúvo(a)', 'em união estável']
 FORM_PATH = '/c/'
+DUE_DAYS = (5, 10, 15, 20, 25)  # days of the month the customer may pick for the installments
 
 
 def fill(template: str, **values: str) -> str:
@@ -60,6 +63,12 @@ def form_by_token(token: str) -> ContractForm:
     return ContractForm.objects.select_related('sale__contact', 'sale__company', 'sale__plan', 'created_by').get(token=token)
 
 
+def asks_due_day(sale: Sale) -> bool:
+    """Only installment sales (more than one inflow) with a planned installment left let the customer pick the day."""
+    inflows = sale.receivables.filter(type=TransactionType.INFLOW)
+    return inflows.count() > 1 and inflows.filter(sale_part=SalePart.INSTALLMENT, status=TransactionStatus.PLANNED).exists()
+
+
 def public_form_service(*, token: str) -> dict:
     """Only what the customer needs to see."""
     form = form_by_token(token)
@@ -69,6 +78,7 @@ def public_form_service(*, token: str) -> dict:
         return {**base, 'closed': True}
     return {
         **base, 'closed': False, 'submitted': form.submitted_at is not None,
+        'due_days': list(DUE_DAYS), 'asks_due_day': asks_due_day(sale),
         'kind': 'person' if len(contact.document) == 11 else 'company',
         'name': (contact.company_name or contact.name) if len(contact.document) != 11 else contact.name,
         'document': contact.document, 'email': contact.email, 'phone': contact.phone, 'postal_code': contact.postal_code,
@@ -164,6 +174,35 @@ def _validate(data: dict) -> tuple[dict[str, str], list[str], bool]:
     return errors, warnings, checked
 
 
+def _next_month(day: dt.date) -> dt.date:
+    return dt.date(day.year + day.month // 12, day.month % 12 + 1, day.day)  # due days are at most 25: always valid
+
+
+def reschedule_installments(form: ContractForm, due_day: int) -> list[str]:
+    """The planned installments move to `due_day`, one month apart, the first one after today and after the sale's
+    down payment/deposit. Amounts, paid ones and the down payment stay. Returns the Asaas failures: the local date
+    changes anyway."""
+    inflows = list(form.sale.receivables.filter(type=TransactionType.INFLOW))
+    parcels = sorted((r for r in inflows if r.sale_part == SalePart.INSTALLMENT and r.status == TransactionStatus.PLANNED),
+                     key=lambda r: (r.date, r.pk))
+    upfront = [r.date for r in inflows if r.sale_part in (SalePart.DEPOSIT, SalePart.DOWN_PAYMENT)]
+    floor = max([timezone.localdate(), *upfront])
+    due = parcels[0].date.replace(day=due_day)
+    while due <= floor:
+        due = _next_month(due)
+    warnings = []
+    for tx in parcels:
+        if tx.date != due:
+            try:
+                update_transaction_service(user=form.created_by, transaction_id=tx.pk, date=due)
+            except (ValidationError, ObjectDoesNotExist) as e:
+                warnings.append(f'Vencimento no Asaas não alterado: {"; ".join(getattr(e, "messages", None) or [str(e)])}')
+                tx.date = due
+                tx.save(update_fields=['date', 'updated_at'])  # competence follows in save()
+        due = _next_month(due)
+    return warnings
+
+
 def _review_notice(form: ContractForm, warnings: list[str], base_url: str | None) -> None:
     config = WhatsAppConfig.get()
     if not config.review_group:
@@ -184,10 +223,17 @@ def submit_contract_form_service(*, token: str, data: dict, base_url: str | None
     if 'document' not in errors:
         if Contact.objects.filter(document=data['document']).exclude(pk=contact.pk).exists():
             errors['document'] = 'Não foi possível usar este documento: fale com o atendimento'
+    asks = asks_due_day(form.sale)
+    due_day = data.get('due_day')
+    if asks and not (type(due_day) is int and due_day in DUE_DAYS):
+        errors['due_day'] = 'Escolha um dos dias'
     if errors:
         raise ValidationError(errors)
     company = data['kind'] == 'company'
     with transaction.atomic(), pghistory.context(source='contract_form'):
+        if asks:
+            warnings += reschedule_installments(form, due_day)
+            form.due_day = due_day
         contact.document, contact.email, contact.phone = data['document'], data['email'], data['phone']
         if company:
             contact.company_name = data['name']
@@ -203,7 +249,7 @@ def submit_contract_form_service(*, token: str, data: dict, base_url: str | None
             for i, p in enumerate(data['partners'] if company else [])])
         form.submitted_at, form.cnpj_checked = timezone.now(), checked
         form.notes = '\n'.join(warnings)
-        form.save(update_fields=['submitted_at', 'cnpj_checked', 'notes'])
+        form.save(update_fields=['submitted_at', 'cnpj_checked', 'notes', 'due_day'])
     try:  # outside the transaction: the data stays even when the contract cannot be generated
         generate_contract_service(user=form.created_by, sale_id=form.sale_id)
     except (ValidationError, ObjectDoesNotExist) as e:

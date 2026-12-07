@@ -184,6 +184,23 @@ def _update_payment(config: AsaasConfig, payment: dict, due: dt.date, value: Dec
     })
 
 
+def charge_sale_warnings(*, user: User, sale: Sale) -> list[str]:
+    """After the receivables are committed: ASAAS sales of a company with a key get their charges. Never raises:
+    what failed comes back as warnings (a charge must not point to rolled-back receivables, nor undo the sale)."""
+    if 'ASAAS' not in sale.payment_method.upper() or not sale.receivables.exists() \
+            or not AsaasConfig.objects.filter(company_id=sale.company_id).exclude(api_key='').exists():
+        return []
+    warnings = []
+    try:
+        create_charges_service(user=user, sale_id=sale.pk)
+    except ValidationError as e:
+        warnings.append(f'Cobranças no Asaas não geradas: {"; ".join(e.messages)}')
+    late = sale.receivables.filter(status=TransactionStatus.PLANNED, asaas_id='').count()
+    if late:
+        warnings.append(f'{late} parcela(s) vencida(s) sem cobrança no Asaas')
+    return warnings
+
+
 def ensure_charge(tx: Transaction, due: dt.date) -> str:
     """Link of the receivable's charge, created on Asaas (due on `due`: past dates are refused there) when it has
     none. Company without Asaas: ''. Customer data missing or Asaas refusing: ValidationError."""

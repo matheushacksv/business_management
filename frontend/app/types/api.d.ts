@@ -1111,6 +1111,42 @@ export interface paths {
         patch: operations["api_endpoints_sales_update_plan_endpoint"];
         trace?: never;
     };
+    "/api/add-on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Add Ons Endpoint */
+        get: operations["api_endpoints_sales_list_add_ons_endpoint"];
+        put?: never;
+        /** Create Add On Endpoint */
+        post: operations["api_endpoints_sales_create_add_on_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/add-on/{add_on_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Add On Endpoint */
+        delete: operations["api_endpoints_sales_delete_add_on_endpoint"];
+        options?: never;
+        head?: never;
+        /** Update Add On Endpoint */
+        patch: operations["api_endpoints_sales_update_add_on_endpoint"];
+        trace?: never;
+    };
     "/api/salesperson": {
         parameters: {
             query?: never;
@@ -5461,6 +5497,39 @@ export interface components {
             /** Handouts */
             handouts?: string | null;
         };
+        /** AddOnOut */
+        AddOnOut: {
+            /** ID */
+            id?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Active
+             * @default true
+             */
+            active: boolean;
+            /** Deliverables */
+            deliverables?: string | null;
+        };
+        /** AddOnCreate */
+        AddOnCreate: {
+            /** Name */
+            name: string;
+            /**
+             * Deliverables
+             * @default
+             */
+            deliverables: string;
+        };
+        /** AddOnPatch */
+        AddOnPatch: {
+            /** Name */
+            name?: string | null;
+            /** Active */
+            active?: boolean | null;
+            /** Deliverables */
+            deliverables?: string | null;
+        };
         /** SalespersonOut */
         SalespersonOut: {
             /** User Id */
@@ -5563,6 +5632,15 @@ export interface components {
             /** Is Traffic */
             is_traffic: boolean;
             contract_signature: components["schemas"]["SignatureOut"] | null;
+            /** Add On Ids */
+            add_on_ids: number[];
+            /** Add On Names */
+            add_on_names: string[];
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
             /** ID */
             id?: number | null;
             /**
@@ -5672,6 +5750,33 @@ export interface components {
              * @default
              */
             contract_extras: string;
+            /**
+             * Add On Ids
+             * @default []
+             */
+            add_on_ids: number[];
+            receivables?: components["schemas"]["GenerateReceivables"] | null;
+        };
+        /** GenerateReceivables */
+        GenerateReceivables: {
+            /** Subgroup Id */
+            subgroup_id: number;
+            /**
+             * First Date
+             * Format: date
+             */
+            first_date: string;
+            /** Installments */
+            installments: number;
+            /**
+             * Down Payment
+             * @default 0
+             */
+            down_payment: number | string;
+            /** Down Payment Date */
+            down_payment_date?: string | null;
+            /** Account Id */
+            account_id?: number | null;
         };
         /**
          * InvoiceMode
@@ -5743,6 +5848,8 @@ export interface components {
             notes?: string | null;
             /** Contract Extras */
             contract_extras?: string | null;
+            /** Add On Ids */
+            add_on_ids?: number[] | null;
         };
         /** ContractSignatureOut */
         ContractSignatureOut: {
@@ -5776,6 +5883,8 @@ export interface components {
         ContractFormOut: {
             /** Token */
             token: string;
+            /** Due Day */
+            due_day?: number | null;
             /** Sent At */
             sent_at: string | null;
             /** Submitted At */
@@ -5813,6 +5922,16 @@ export interface components {
              * @default false
              */
             submitted: boolean;
+            /**
+             * Due Days
+             * @default []
+             */
+            due_days: number[];
+            /**
+             * Asks Due Day
+             * @default false
+             */
+            asks_due_day: boolean;
             /**
              * Kind
              * @default company
@@ -5924,6 +6043,8 @@ export interface components {
              * @default []
              */
             partners: components["schemas"]["FormPartnerIn"][];
+            /** Due Day */
+            due_day?: number | string | null;
         };
         /** FormPartnerIn */
         FormPartnerIn: {
@@ -6191,27 +6312,6 @@ export interface components {
         ContractSignedIn: {
             /** Signed On */
             signed_on?: string | null;
-        };
-        /** GenerateReceivables */
-        GenerateReceivables: {
-            /** Subgroup Id */
-            subgroup_id: number;
-            /**
-             * First Date
-             * Format: date
-             */
-            first_date: string;
-            /** Installments */
-            installments: number;
-            /**
-             * Down Payment
-             * @default 0
-             */
-            down_payment: number | string;
-            /** Down Payment Date */
-            down_payment_date?: string | null;
-            /** Account Id */
-            account_id?: number | null;
         };
         /**
          * CommissionKind
@@ -11111,6 +11211,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_list_add_ons_endpoint: {
+        parameters: {
+            query?: {
+                active?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddOnOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_create_add_on_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddOnCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddOnOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_delete_add_on_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                add_on_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_endpoints_sales_update_add_on_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                add_on_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddOnPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddOnOut"];
                 };
             };
         };
