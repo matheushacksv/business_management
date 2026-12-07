@@ -318,7 +318,7 @@ def generate_receivables_service(
 
 # Commissions
 # On the full sale amount, released once the contract is signed and the customer paid the down payment (the
-# first installment when there is none), computed live so edited dates just work. Due the month
+# first installment when there is none; other kinds than seller/advisor: the first part paid), computed live so edited dates just work. Due the month
 # after that payment or after the sale (SalesConfig). Sellers and advisors get a % of the sale after the
 # company's tax; the other kinds a fixed value.
 
@@ -344,11 +344,14 @@ def commission_amount(c: Commission) -> Decimal:
 
 def _commissions_for(user: User):
     """`first_payment` = release date of the commission (NULL = not released): the later of the sale's payment
-    (down payment fully paid; with none, the first installment paid; deposits never count) and its contract
-    signature. Blank `sale_part` counts as an installment. Paid commissions keep the oldest realized inflow."""
+    (sellers/advisors: down payment fully paid, with none the first installment paid; other kinds: the first
+    receivable paid, even one part of a split down payment; deposits never count) and its contract signature.
+    Blank `sale_part` counts as an installment. Paid commissions keep the oldest realized inflow."""
     inflows = Transaction.objects.filter(sale=OuterRef('sale_id'), type=TransactionType.INFLOW)
     down = inflows.filter(sale_part=SalePart.DOWN_PAYMENT)
     first = inflows.exclude(sale_part__in=[SalePart.DEPOSIT, SalePart.DOWN_PAYMENT]).order_by('date', 'id')
+    earliest = inflows.exclude(sale_part=SalePart.DEPOSIT).order_by('date', 'id')
+    full_release = Q(kind__in=list(PERCENT_KINDS))  # the others are released on the first part paid
     legacy = inflows.filter(status=TransactionStatus.REALIZED).order_by('date').values('date')[:1]
     return Commission.objects.filter(sale__company__in=list_companies_service(user=user)).select_related(
         'sale__company', 'sale__contact', 'salesperson', 'payment'
@@ -356,9 +359,12 @@ def _commissions_for(user: User):
         has_down=Exists(down), down_open=Exists(down.exclude(status=TransactionStatus.REALIZED)),
         down_date=Subquery(down.order_by('-date').values('date')[:1]),
         first_date=Subquery(first.values('date')[:1]), first_status=Subquery(first.values('status')[:1]),
+        earliest_date=Subquery(earliest.values('date')[:1]), earliest_status=Subquery(earliest.values('status')[:1]),
         contract_date=TruncDate('sale__contract_signed_at'),
     ).annotate(
         paid_on=Case(
+            When(~full_release & Q(earliest_status=TransactionStatus.REALIZED), then='earliest_date'),
+            When(~full_release, then=Value(None)),
             When(has_down=True, down_open=False, then='down_date'), When(has_down=True, then=Value(None)),
             When(first_status=TransactionStatus.REALIZED, then='first_date'),
             default=Value(None), output_field=DateField()),
