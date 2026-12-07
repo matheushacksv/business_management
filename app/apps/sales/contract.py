@@ -1,21 +1,28 @@
 """Sale contract: the master (HTML with {{placeholders}}) filled with the sale's data into an editable draft,
 rendered to PDF with WeasyPrint. Every block is built deterministically, no AI."""
+import base64
 import html
 import re
+from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 
+import mammoth
+import nh3
 import pghistory
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import F, Max, Q, Value
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from weasyprint import CSS, HTML
 from weasyprint.text.fonts import FontConfiguration
 from weasyprint.urls import URLFetcher, URLFetchingError
 
+from apps.companies.models import ContractSigner, SignerRole
+from apps.companies.services import list_companies_service
 from apps.finance.models import Contact, ContactPartner, SalePart, TransactionStatus, TransactionType
-from apps.sales.models import SaleContract, SalesConfig
+from apps.sales.models import ContractTemplate, SaleContract
 from apps.sales.services import _sales_for
 from apps.sales.statement_pdf import MONTHS, money
 from apps.users.models import User
@@ -23,6 +30,10 @@ from apps.users.models import User
 DATA = Path(__file__).parent / 'data'
 PLACEHOLDERS = ['texto', 'contratada', 'contratada_nome', 'cnpj_contratada', 'cidade', 'razao_social', 'plano',
                 'entregaveis', 'adicionais', 'apostilas', 'forma_de_pagamento', 'metade', 'data_extenso']
+SIGNATURE_BLOCKS = {'assinatura_contratante': 'client', 'assinatura_contratada': 'contractor',
+                    'assinatura_testemunhas': 'witness'}  # filled when the PDF is rendered, from the company's signers
+KEYS = PLACEHOLDERS + list(SIGNATURE_BLOCKS)
+MAX_DOCX_SIZE = 20 * 1024 * 1024  # like the attachments
 _PLACEHOLDER = re.compile(r'\{\{\s*(\w+)\s*\}\}')
 _BOLD = re.compile(r'\*\*(.+?)\*\*')
 KIWIFY, ASAAS = 'kiwify', 'asaas'
@@ -178,11 +189,45 @@ def _values(sale, partners: list[ContactPartner], missing: list[str]) -> dict[st
     }
 
 
-def generate_contract_service(*, user: User, sale_id: int) -> SaleContract:
-    """Fills the master with the sale's data and stores it as the sale's draft, overwriting the previous one."""
+# What the editor can produce; everything else (scripts, handlers, external URLs, styles) is dropped
+_TAGS = {'p', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'strong', 'b', 'em', 'i', 'u', 's',
+         'blockquote', 'hr', 'img', 'div', 'span'}
+_INLINE_IMAGE = re.compile(r'data:image/(?:png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=\s]+\Z')
+
+
+def _attribute(tag: str, attr: str, value: str) -> str | None:
+    return value if attr != 'src' or _INLINE_IMAGE.match(value) else None
+
+
+_IMG_WITHOUT_SRC = re.compile(r'<img(?![^>]*\ssrc=)[^>]*>')
+
+
+def clean_html(raw: str) -> str:
+    return _IMG_WITHOUT_SRC.sub('', nh3.clean(raw, tags=_TAGS, clean_content_tags={'script', 'style'}, url_schemes={'data'}, link_rel=None,
+                     attributes={'*': {'style', 'data-type', 'data-id', 'data-label'}, 'img': {'src', 'alt', 'width', 'height'}},
+                     filter_style_properties={'text-align'}, attribute_filter=_attribute))
+
+
+_KEY_PARAGRAPH = re.compile(r'<p>\s*\{\{\s*(\w+)\s*\}\}\s*</p>')
+
+
+def _fill(template: str, values: dict[str, str]) -> str:
+    """Plain replacement of {{key}}; a block value (list, signatures) takes the place of the paragraph holding the key."""
+    def block(match):
+        value = values.get(match[1])
+        return value if value is not None and (not value or value.startswith(('<ul', '<div'))) else match[0]
+    return _PLACEHOLDER.sub(lambda m: values.get(m[1], m[0]), _KEY_PARAGRAPH.sub(block, template))
+
+
+def generate_contract_service(*, user: User, sale_id: int, template_id: int | None = None) -> SaleContract:
+    """Fills the template (the company's default one when none is chosen) with the sale's data and stores it as the
+    sale's draft, overwriting the previous one."""
     sale = _sales_for(user).select_related('company', 'contact', 'plan').get(pk=sale_id)
-    master = SalesConfig.get().contract_template
-    missing = [] if master.strip() else ['modelo de contrato']
+    templates = ContractTemplate.objects.filter(company=sale.company)
+    template = templates.filter(pk=template_id).first() if template_id else templates.filter(is_default=True).first()
+    if template_id and template is None:
+        raise ValidationError('Modelo de contrato não encontrado')
+    missing = [] if template and template.html.strip() else ['modelo de contrato']
     partners = list(sale.contact.partners.all()) if sale.contact else []
     values = _values(sale, partners, missing)
     if missing:
@@ -190,7 +235,7 @@ def generate_contract_service(*, user: User, sale_id: int) -> SaleContract:
     now = timezone.now()
     with transaction.atomic(), pghistory.context(user=user.pk):
         contract, _ = SaleContract.objects.update_or_create(sale=sale, defaults={
-            'html': _PLACEHOLDER.sub(lambda m: values.get(m[1], m[0]), master), 'generated_at': now, 'updated_at': now, 'generated_by': user})
+            'html': _fill(template.html, values), 'template': template, 'generated_at': now, 'updated_at': now, 'generated_by': user})
     return contract
 
 
@@ -203,6 +248,7 @@ def update_contract_service(*, user: User, sale_id: int, html: str) -> SaleContr
     contract = get_contract_service(user=user, sale_id=sale_id)
     if contract is None:
         raise ValidationError('Gere o contrato primeiro')
+    html = clean_html(html)
     if not html.strip():
         raise ValidationError('O contrato não pode ficar vazio')
     contract.html, contract.updated_at = html, timezone.now()
@@ -211,13 +257,93 @@ def update_contract_service(*, user: User, sale_id: int, html: str) -> SaleContr
     return contract
 
 
-# Master (SalesConfig singleton)
+# Templates (one default per company)
 
-def update_contract_template_service(*, html: str) -> SalesConfig:
-    config = SalesConfig.get()
-    config.contract_template = html
-    config.save(update_fields=['contract_template'])
-    return config
+def list_templates_service(*, user: User):
+    return ContractTemplate.objects.filter(company__in=list_companies_service(user=user)).select_related('company')
+
+
+def _template(user: User, template_id: int) -> ContractTemplate:
+    return list_templates_service(user=user).get(pk=template_id)
+
+
+def _make_default(template: ContractTemplate) -> None:
+    ContractTemplate.objects.filter(company_id=template.company_id, is_default=True).exclude(pk=template.pk).update(is_default=False)
+    template.is_default = True
+    template.save(update_fields=['is_default'])
+
+
+def create_template_service(*, user: User, name: str, company_id: int, html: str = '', is_default: bool = False) -> ContractTemplate:
+    company = list_companies_service(user=user).get(pk=company_id)
+    with transaction.atomic(), pghistory.context(user=user.pk):
+        template = ContractTemplate.objects.create(
+            name=name.strip(), company=company, html=clean_html(html), created_by=user, updated_by=user)
+        if is_default or not ContractTemplate.objects.filter(company=company, is_default=True).exists():
+            _make_default(template)
+    return template
+
+
+def update_template_service(*, user: User, template_id: int, **fields) -> ContractTemplate:
+    template = _template(user, template_id)
+    is_default = fields.pop('is_default', None)
+    if 'name' in fields:
+        fields['name'] = fields['name'].strip()
+    if 'html' in fields:
+        fields['html'] = clean_html(fields['html'])
+    for field, value in fields.items():
+        setattr(template, field, value)
+    template.updated_by = user
+    with transaction.atomic(), pghistory.context(user=user.pk):
+        template.save(update_fields=[*fields, 'updated_by', 'updated_at'])
+        if is_default:
+            _make_default(template)
+        elif is_default is False and template.is_default:
+            raise ValidationError('Escolha outro modelo como padrão')
+    return template
+
+
+def duplicate_template_service(*, user: User, template_id: int) -> ContractTemplate:
+    template = _template(user, template_id)
+    return create_template_service(user=user, name=f'{template.name} (cópia)'[:120], company_id=template.company_id, html=template.html)
+
+
+def delete_template_service(*, user: User, template_id: int) -> None:
+    template = _template(user, template_id)
+    with transaction.atomic(), pghistory.context(user=user.pk):
+        template.delete()
+        if template.is_default and (other := ContractTemplate.objects.filter(company_id=template.company_id).first()):
+            _make_default(other)
+
+
+def import_docx_service(*, user: User, company_id: int, file) -> ContractTemplate:
+    """A .docx (untrusted) converted to HTML, images inline, then sanitized, as a new template."""
+    if not file.name.lower().endswith('.docx'):
+        raise ValidationError('Envie um arquivo .docx')
+    if not file.size or file.size > MAX_DOCX_SIZE:
+        raise ValidationError(f'Arquivo inválido (máx. {MAX_DOCX_SIZE // (1024 * 1024)} MB)')
+    try:
+        converted = mammoth.convert_to_html(file, style_map='u => u').value
+    except Exception:  # not a zip / not a Word document
+        raise ValidationError('Não foi possível ler o arquivo .docx')
+    cleaned = clean_html(converted)
+    if not cleaned.strip():
+        raise ValidationError('O arquivo está vazio')
+    return create_template_service(user=user, name=Path(file.name).stem[:120], company_id=company_id, html=cleaned)
+
+
+# Every generated contract, with where it stands on the signature
+
+def list_contracts_service(*, user: User, company_id=None, status=None, search: str | None = None):
+    qs = SaleContract.objects.filter(sale__in=_sales_for(user)).select_related(
+        'sale__contact', 'sale__company', 'sale__contract_signature', 'template').annotate(
+        status=Coalesce(F('sale__contract_signature__status'), Value('draft')))  # draft = generated, not sent
+    if company_id:
+        qs = qs.filter(sale__company_id__in=company_id)
+    if status:
+        qs = qs.filter(status__in=status)
+    if search:
+        qs = qs.filter(Q(sale__contact__name__icontains=search) | Q(sale__contact__company_name__icontains=search))
+    return qs.order_by('-generated_at', '-id')
 
 
 # Partners of the sale's customer
@@ -273,13 +399,89 @@ def delete_partner_service(*, user: User, sale_id: int, partner_id: int) -> None
         _partner(user, sale_id, partner_id).delete()
 
 
-# PDF
+# Signers: the customer (contact and partners with an e-mail), then the company's contractor and witnesses
+
+@dataclass
+class Signer:
+    key: str
+    role: str  # client | contractor | witness
+    name: str
+    document: str  # label shown under the name, '' when unknown
+    email: str
+    phone: str = ''
+    selfie: bool = False
+    email_code: bool = False
+
+
+ROLE_LABEL = {'client': 'CONTRATANTE', 'contractor': 'CONTRATADA', 'witness': 'TESTEMUNHA'}
+QUALIFICATION = {'client': 'Contratante', 'contractor': 'Contratada', 'witness': 'Testemunha'}
+
+
+def signers_of(sale) -> list[Signer]:
+    company, contact = sale.company, sale.contact
+    signers = []
+    if contact:
+        document = {14: f'CNPJ {_cnpj(contact.document)}', 11: f'CPF {_cpf(contact.document)}'}.get(len(contact.document), '')
+        signers.append(Signer('client-0', 'client', contact.name, document, contact.email, contact.phone,
+                              company.contract_client_selfie, company.contract_client_email_code))
+        signers += [Signer(f'client-{p.pk}', 'client', p.name, f'CPF {_cpf(p.cpf)}', p.email, '',
+                           company.contract_client_selfie, company.contract_client_email_code)
+                    for p in contact.partners.exclude(email='')]
+    for signer in company.contract_signers.order_by('role', 'order', 'id'):  # contractor first
+        signers.append(Signer(f'{signer.role}-{signer.pk}', signer.role, signer.name, f'CPF {_cpf(signer.cpf)}' if signer.cpf else '',
+                              signer.email, signer.phone, signer.require_selfie, signer.email_code))
+    return signers
+
+
+def _sign_block(signer: Signer) -> str:
+    document = f'<p>{html.escape(signer.document)}</p>' if signer.document else ''
+    return (f'<div class="sign"><div class="sig-area" data-signer="{signer.key}"></div><div class="rule"></div>'
+            f'<p><b>{ROLE_LABEL[signer.role]}</b></p><p>{html.escape(signer.name)}</p>{document}</div>')
+
+
+def _signature_blocks(signers: list[Signer]) -> dict[str, str]:
+    blocks = {}
+    for key, role in SIGNATURE_BLOCKS.items():
+        boxes = ''.join(_sign_block(s) for s in signers if s.role == role)
+        blocks[key] = f'<div class="signs">{boxes}</div>' if boxes else ''
+    return blocks
+
+
+# PDF: fixed page, fonts, footer and signature boxes; the template and the draft are only the body
 
 _FONTS = [(DATA / f'Mulish-{style}.ttf', weight, 'italic' if 'talic' in style else 'normal')
           for style, weight in (('regular', 400), ('bold', 700), ('italic', 400), ('boldItalic', 700))]
 _FONT_CSS = ''.join(f'@font-face {{ font-family: Mulish; font-weight: {weight}; font-style: {slant}; '
                     f'src: url({path.as_uri()}); }}' for path, weight, slant in _FONTS)
 _ALLOWED_FILES = {path.as_uri() for path, *_ in _FONTS}
+_LOGO = 'data:image/png;base64,' + base64.b64encode((DATA / 'contract_logo.png').read_bytes()).decode()
+_PRINT_CSS = '''
+@page { size: A4; margin: 25.4mm 25.4mm 36mm;
+  @bottom-center { content: element(foot); vertical-align: top; }
+  @bottom-right { content: counter(page); font: 8pt Mulish, sans-serif; vertical-align: bottom; } }
+body { font: 12pt/1.15 Mulish, "DejaVu Sans", sans-serif; text-align: justify; color: #000; }
+h1 { font-size: 14pt; text-align: center; margin: 6pt 0 12pt; }
+h2 { font-size: 12pt; margin: 16pt 0 6pt; break-after: avoid; }
+h3, h4 { font-size: 12pt; margin: 12pt 0 6pt; break-after: avoid; }
+p { margin: 6pt 0; }
+img { max-width: 100%; }
+ul { margin: 6pt 0; padding-left: 22pt; }
+ul li { margin: 2pt 0; }
+li > p { margin: 0; }
+ol { list-style: none; counter-reset: l; margin: 6pt 0; padding-left: 22pt; }
+ol li { counter-increment: l; margin: 3pt 0; }
+ol li::before { content: counter(l, lower-alpha) ") "; }
+ol li > p:first-child { display: inline; }
+.signs { margin-top: 12pt; text-align: left; }
+.sign { display: inline-block; width: 46%; vertical-align: top; margin: 12pt 3% 0 0; break-inside: avoid; }
+.sign p { margin: 0; text-align: left; font-size: 10pt; }
+.sig-area { width: 160px; height: 92px; }
+.sign .rule { border-top: 1px solid #000; margin-bottom: 3pt; }
+.foot { position: running(foot); text-align: center; font-size: 9pt; }
+.foot img { height: 22pt; }
+.foot .rule { border-top: 1px solid #000; margin: 4pt 0; }
+.foot p { margin: 0; text-align: center; }
+'''
 
 
 class _LocalFetcher(URLFetcher):
@@ -291,8 +493,33 @@ class _LocalFetcher(URLFetcher):
         return super().fetch(url, headers)
 
 
-def contract_pdf(contract: SaleContract) -> bytes:
+def _positions(document) -> dict[str, dict]:
+    """Where each signature box landed, as ZapSign wants it: page (from 0) and % of the page from its left/bottom edge."""
+    found = {}
+    for number, page in enumerate(document.pages):
+        box = page._page_box
+        for node in box.descendants():
+            key = node.element.get('data-signer') if node.element is not None and node.element_tag == 'div' else None
+            if key and key not in found:
+                width, height = box.margin_width(), box.margin_height()
+                found[key] = {'page': number, 'left': node.border_box_x() / width * 100, 'width': node.border_width() / width * 100,
+                              'bottom': (height - node.border_box_y() - node.border_height()) / height * 100,
+                              'height': node.border_height() / height * 100}
+    return found
+
+
+def render_contract(contract: SaleContract) -> tuple[bytes, dict[str, dict]]:
+    """The PDF of the draft and the position of each signature box in it (keys of `signers_of`)."""
+    sale = contract.sale
+    body = _fill(contract.html, _signature_blocks(signers_of(sale)))
+    foot = f'<div class="foot"><img src="{_LOGO}" alt=""><div class="rule"></div><p>CNPJ {_cnpj(sale.company.cnpj)}</p></div>'
     fetcher = _LocalFetcher(allowed_protocols=('data', 'file'))
     fonts = FontConfiguration()
-    return HTML(string=contract.html, url_fetcher=fetcher).write_pdf(
-        stylesheets=[CSS(string=_FONT_CSS, url_fetcher=fetcher, font_config=fonts)], font_config=fonts)
+    document = HTML(string=f'<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"></head><body>{foot}{body}</body></html>',
+                    url_fetcher=fetcher).render(
+        stylesheets=[CSS(string=_FONT_CSS + _PRINT_CSS, url_fetcher=fetcher, font_config=fonts)], font_config=fonts)
+    return document.write_pdf(), _positions(document)
+
+
+def contract_pdf(contract: SaleContract) -> bytes:
+    return render_contract(contract)[0]

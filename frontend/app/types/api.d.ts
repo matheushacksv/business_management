@@ -196,6 +196,24 @@ export interface paths {
         patch: operations["api_endpoints_companies_update_company_endpoint"];
         trace?: never;
     };
+    "/api/company/{company_id}/contract-signers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Contract Signers Endpoint */
+        get: operations["api_endpoints_companies_get_contract_signers_endpoint"];
+        /** Set Contract Signers Endpoint */
+        put: operations["api_endpoints_companies_set_contract_signers_endpoint"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/subgroup": {
         parameters: {
             query?: never;
@@ -1305,7 +1323,76 @@ export interface paths {
         patch: operations["api_endpoints_sales_update_partner_endpoint"];
         trace?: never;
     };
+    "/api/contract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Contracts Endpoint */
+        get: operations["api_endpoints_sales_list_contracts_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contract-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Contract Keys Endpoint */
+        get: operations["api_endpoints_sales_list_contract_keys_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/contract-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Contract Templates Endpoint */
+        get: operations["api_endpoints_sales_list_contract_templates_endpoint"];
+        put?: never;
+        /** Create Contract Template Endpoint */
+        post: operations["api_endpoints_sales_create_contract_template_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contract-template/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Contract Template Endpoint */
+        post: operations["api_endpoints_sales_import_contract_template_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contract-template/{template_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1314,9 +1401,27 @@ export interface paths {
         };
         /** Get Contract Template Endpoint */
         get: operations["api_endpoints_sales_get_contract_template_endpoint"];
-        /** Update Contract Template Endpoint */
-        put: operations["api_endpoints_sales_update_contract_template_endpoint"];
+        put?: never;
         post?: never;
+        /** Delete Contract Template Endpoint */
+        delete: operations["api_endpoints_sales_delete_contract_template_endpoint"];
+        options?: never;
+        head?: never;
+        /** Update Contract Template Endpoint */
+        patch: operations["api_endpoints_sales_update_contract_template_endpoint"];
+        trace?: never;
+    };
+    "/api/contract-template/{template_id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duplicate Contract Template Endpoint */
+        post: operations["api_endpoints_sales_duplicate_contract_template_endpoint"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3512,6 +3617,16 @@ export interface components {
             contract_qualification?: string | null;
             /** Contract City */
             contract_city?: string | null;
+            /**
+             * Contract Client Selfie
+             * @default false
+             */
+            contract_client_selfie: boolean;
+            /**
+             * Contract Client Email Code
+             * @default false
+             */
+            contract_client_email_code: boolean;
         };
         /** CompanyCreateDTO */
         CompanyCreateDTO: {
@@ -3558,6 +3673,87 @@ export interface components {
             contract_qualification?: string | null;
             /** Contract City */
             contract_city?: string | null;
+            /** Contract Client Selfie */
+            contract_client_selfie?: boolean | null;
+            /** Contract Client Email Code */
+            contract_client_email_code?: boolean | null;
+        };
+        /** ContractSignerOut */
+        ContractSignerOut: {
+            /** Name */
+            name: string;
+            /**
+             * Email
+             * @default
+             */
+            email: string | "";
+            /**
+             * Cpf
+             * @default
+             */
+            cpf: string;
+            /**
+             * Phone
+             * @default
+             */
+            phone: string;
+            /**
+             * Require Selfie
+             * @default false
+             */
+            require_selfie: boolean;
+            /**
+             * Email Code
+             * @default false
+             */
+            email_code: boolean;
+            /** Id */
+            id: number;
+        };
+        /** ContractSignersOut */
+        ContractSignersOut: {
+            contractor: components["schemas"]["ContractSignerOut"] | null;
+            /** Witnesses */
+            witnesses: components["schemas"]["ContractSignerOut"][];
+        };
+        /** ContractSignerIn */
+        ContractSignerIn: {
+            /** Name */
+            name: string;
+            /**
+             * Email
+             * @default
+             */
+            email: string | "";
+            /**
+             * Cpf
+             * @default
+             */
+            cpf: string;
+            /**
+             * Phone
+             * @default
+             */
+            phone: string;
+            /**
+             * Require Selfie
+             * @default false
+             */
+            require_selfie: boolean;
+            /**
+             * Email Code
+             * @default false
+             */
+            email_code: boolean;
+        };
+        /** ContractSignersIO */
+        ContractSignersIO: {
+            contractor?: components["schemas"]["ContractSignerIn"] | null;
+            /**
+             * Witnesses
+             * @default []
+             */
+            witnesses: components["schemas"]["ContractSignerIn"][];
         };
         /** SubgroupOut */
         SubgroupOut: {
@@ -5419,6 +5615,8 @@ export interface components {
         ContractOut: {
             /** Html */
             html: string;
+            /** Template Id */
+            template_id: number | null;
             /**
              * Generated At
              * Format: date-time
@@ -5496,15 +5694,117 @@ export interface components {
             /** Email */
             email?: string | "" | null;
         };
-        /** ContractTemplateIO */
-        ContractTemplateIO: {
+        /** ContractFilters */
+        ContractFilters: {
+            /** Company Id */
+            company_id?: number[] | null;
+            /** Status */
+            status?: ("draft" | "pending" | "signed" | "refused" | "revoked")[] | null;
+            /** Search */
+            search?: string | null;
+        };
+        /** ContractListOut */
+        ContractListOut: {
+            /** Id */
+            id: number;
+            /** Sale Id */
+            sale_id: number;
+            /**
+             * Sale Date
+             * Format: date
+             */
+            sale_date: string;
+            /** Contact Name */
+            contact_name?: string | null;
+            /** Company Id */
+            company_id: number;
+            /** Company Name */
+            company_name: string;
+            /** Template Name */
+            template_name?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "pending" | "signed" | "refused" | "revoked";
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Signed At */
+            signed_at?: string | null;
+        };
+        /** PagedContractListOut */
+        PagedContractListOut: {
+            /** Items */
+            items: components["schemas"]["ContractListOut"][];
+            /** Count */
+            count: number;
+        };
+        /** ContractTemplateListOut */
+        ContractTemplateListOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Company Id */
+            company_id: number;
+            /** Company Name */
+            company_name: string;
+            /** Is Default */
+            is_default: boolean;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ContractTemplateOut */
+        ContractTemplateOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Company Id */
+            company_id: number;
+            /** Company Name */
+            company_name: string;
+            /** Is Default */
+            is_default: boolean;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
             /** Html */
             html: string;
+        };
+        /** ContractTemplateCreate */
+        ContractTemplateCreate: {
+            /** Name */
+            name: string;
+            /** Company Id */
+            company_id: number;
             /**
-             * Placeholders
-             * @default []
+             * Html
+             * @default
              */
-            placeholders: string[];
+            html: string;
+            /**
+             * Is Default
+             * @default false
+             */
+            is_default: boolean;
+        };
+        /** ContractTemplatePatch */
+        ContractTemplatePatch: {
+            /** Name */
+            name?: string | null;
+            /** Html */
+            html?: string | null;
+            /** Is Default */
+            is_default?: boolean | null;
         };
         /** ContractSignedIn */
         ContractSignedIn: {
@@ -8420,6 +8720,54 @@ export interface operations {
             };
         };
     };
+    api_endpoints_companies_get_contract_signers_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractSignersOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_companies_set_contract_signers_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractSignersIO"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractSignersOut"];
+                };
+            };
+        };
+    };
     api_endpoints_subgroups_list_subgroup_endpoint: {
         parameters: {
             query?: {
@@ -10619,7 +10967,9 @@ export interface operations {
     };
     api_endpoints_sales_generate_contract_endpoint: {
         parameters: {
-            query?: never;
+            query?: {
+                template_id?: number | null;
+            };
             header?: never;
             path: {
                 sale_id: number;
@@ -10755,7 +11105,33 @@ export interface operations {
             };
         };
     };
-    api_endpoints_sales_get_contract_template_endpoint: {
+    api_endpoints_sales_list_contracts_endpoint: {
+        parameters: {
+            query?: {
+                company_id?: number[] | null;
+                status?: ("draft" | "pending" | "signed" | "refused" | "revoked")[] | null;
+                search?: string | null;
+                page?: number;
+                page_size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedContractListOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_list_contract_keys_endpoint: {
         parameters: {
             query?: never;
             header?: never;
@@ -10770,12 +11146,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ContractTemplateIO"];
+                    "application/json": string[];
                 };
             };
         };
     };
-    api_endpoints_sales_update_contract_template_endpoint: {
+    api_endpoints_sales_list_contract_templates_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractTemplateListOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_create_contract_template_endpoint: {
         parameters: {
             query?: never;
             header?: never;
@@ -10784,7 +11180,107 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ContractIn"];
+                "application/json": components["schemas"]["ContractTemplateCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractTemplateOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_import_contract_template_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Company Id */
+                    company_id: number;
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractTemplateOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_get_contract_template_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractTemplateOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_delete_contract_template_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_endpoints_sales_update_contract_template_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractTemplatePatch"];
             };
         };
         responses: {
@@ -10794,7 +11290,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ContractTemplateIO"];
+                    "application/json": components["schemas"]["ContractTemplateOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_duplicate_contract_template_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractTemplateOut"];
                 };
             };
         };

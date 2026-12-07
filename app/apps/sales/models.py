@@ -176,7 +176,6 @@ class SalesConfig(models.Model):
     seller_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, default=Decimal('10'))
     advisor_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     scheduling_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
-    contract_template = models.TextField(blank=True)  # HTML master of the sale contract (placeholders {{name}})
 
     @classmethod
     def get(cls) -> 'SalesConfig':
@@ -258,10 +257,30 @@ class AdjustmentKind(models.TextChoices):
 
 
 @pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
+class ContractTemplate(models.Model):
+    """HTML master of a company's sale contracts ({{key}} placeholders); one per company is the default."""
+
+    name = models.CharField(max_length=120)
+    company = models.ForeignKey('companies.Company', on_delete=models.CASCADE, related_name='contract_templates')
+    is_default = models.BooleanField(default=False)
+    html = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey('users.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey('users.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
+    class Meta:
+        ordering = ['name', 'id']
+        constraints = [models.UniqueConstraint(fields=['company'], condition=models.Q(is_default=True),
+                                               name='unique_default_contract_template_per_company')]
+
+
+@pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
 class SaleContract(models.Model):
-    """Draft of a sale's contract: the master filled with the sale's data, then edited by hand. Regenerating overwrites."""
+    """Draft of a sale's contract: a template filled with the sale's data, then edited by hand. Regenerating overwrites."""
 
     sale = models.OneToOneField(Sale, on_delete=models.CASCADE, related_name='contract')
+    template = models.ForeignKey('ContractTemplate', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     html = models.TextField()
     generated_at = models.DateTimeField()
     generated_by = models.ForeignKey('users.User', on_delete=models.PROTECT, related_name='+')

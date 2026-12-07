@@ -4,7 +4,7 @@ import type { components } from '~/types/api'
 type Sale = components['schemas']['SaleOut']
 type Transaction = components['schemas']['TransactionOut']
 const open = defineModel<boolean>('open', { default: false })
-const props = defineProps<{ saleId: number | null }>()
+const props = defineProps<{ saleId: number | null; initialTab?: string }>()
 const emit = defineEmits<{ changed: [] }>()
 
 const { api, unwrap, notifyError, notifySuccess } = useApi()
@@ -38,7 +38,7 @@ async function load() {
   }
 }
 watch(() => [props.saleId, open.value], () => {
-  if (open.value) { tab.value = 'summary'; editing.value = false; load() }
+  if (open.value) { tab.value = props.initialTab ?? 'summary'; editing.value = false; load() }
 }, { immediate: true })
 
 const received = computed(() => (sale.value ? Math.min(100, (Number(sale.value.received_amount) / Number(sale.value.amount)) * 100) : 0))

@@ -16,6 +16,9 @@ class Company(models.Model):
     # Contract (CONTRATADO): qualification paragraph (`**x**` = bold) and the city of the signature line
     contract_qualification = models.TextField(blank=True)
     contract_city = models.CharField(max_length=80, blank=True)
+    # Authentication of the contract signers of the customer side (contact and partners)
+    contract_client_selfie = models.BooleanField(default=False)
+    contract_client_email_code = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -33,3 +36,28 @@ class MonthlyTax(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['company', 'month'], name='unique_monthly_tax')]
+
+
+class SignerRole(models.TextChoices):
+    CONTRACTOR = 'contractor', 'Contratada'
+    WITNESS = 'witness', 'Testemunha'
+
+
+@pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
+class ContractSigner(models.Model):
+    """Who signs the company's sale contracts besides the customer: the contractor (one) and the witnesses."""
+
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name='contract_signers')
+    role = models.CharField(max_length=12, choices=SignerRole.choices)
+    name = models.CharField(max_length=160)
+    email = models.EmailField(blank=True)
+    cpf = models.CharField(max_length=11, blank=True)
+    phone = models.CharField(max_length=20, blank=True)
+    require_selfie = models.BooleanField(default=False)
+    email_code = models.BooleanField(default=False)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ['order', 'id']
+        constraints = [models.UniqueConstraint(fields=['company'], condition=models.Q(role='contractor'),
+                                               name='unique_contractor_signer_per_company')]

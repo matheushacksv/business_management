@@ -6,7 +6,9 @@ from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError, QuerySet
 from django.shortcuts import get_object_or_404
 
-from apps.companies.models import Company
+import pghistory
+
+from apps.companies.models import Company, ContractSigner, SignerRole
 from apps.users.models import User
 from apps.users.permissions import CHANGE, CREATE, DELETE, check_permission
 
@@ -73,3 +75,27 @@ def delete_company_service(user: User, company_id: int) -> None:
         raise ValidationError('Company has linked records and cannot be deleted')
     except Company.DoesNotExist:
         raise Company.DoesNotExist
+
+def get_contract_signers_service(user: User, company_id: int) -> dict:
+    company = get_company_service(user=user, company_id=company_id)
+    signers = list(company.contract_signers.all())
+    return {'contractor': next((s for s in signers if s.role == SignerRole.CONTRACTOR), None),
+            'witnesses': [s for s in signers if s.role == SignerRole.WITNESS]}
+
+
+def set_contract_signers_service(user: User, company_id: int, contractor: dict | None, witnesses: list[dict]) -> dict:
+    """Replaces the company's contract signers (contractor and witnesses) with the given ones."""
+    check_permission(user, 'companies', CHANGE)
+    company = get_company_service(user=user, company_id=company_id)
+    rows = [(SignerRole.CONTRACTOR, contractor)] * bool(contractor) + [(SignerRole.WITNESS, w) for w in witnesses]
+    signers = []
+    for order, (role, fields) in enumerate(rows):
+        fields = {**fields, 'name': fields['name'].strip(), 'email': fields['email'].strip().lower(),
+                  'cpf': re.sub(r'\D', '', fields['cpf'])}
+        if fields['cpf'] and len(fields['cpf']) != 11:
+            raise ValidationError('CPF inválido')
+        signers.append(ContractSigner(company=company, role=role, order=order, **fields))
+    with transaction.atomic(), pghistory.context(user=user.pk):
+        company.contract_signers.all().delete()
+        ContractSigner.objects.bulk_create(signers)
+    return get_contract_signers_service(user=user, company_id=company_id)

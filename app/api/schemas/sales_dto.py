@@ -339,6 +339,7 @@ class ContractSignatureIn(Schema):
 
 class ContractOut(Schema):
     html: str
+    template_id: int | None
     generated_at: dt.datetime
     updated_at: dt.datetime
     edited: bool
@@ -348,9 +349,49 @@ class ContractIn(Schema):
     html: str
 
 
-class ContractTemplateIO(Schema):
+class ContractTemplateListOut(Schema):
+    id: int
+    name: str
+    company_id: int
+    company_name: str = Field(alias='company.name')
+    is_default: bool
+    updated_at: dt.datetime
+
+
+class ContractTemplateOut(ContractTemplateListOut):
     html: str
-    placeholders: list[str] = []  # read only
+
+
+class ContractTemplateCreate(Schema):
+    name: str = Field(min_length=1, max_length=120)
+    company_id: int
+    html: str = ''
+    is_default: bool = False
+
+
+class ContractTemplatePatch(Schema):
+    name: str | None = Field(None, min_length=1, max_length=120)
+    html: str | None = None
+    is_default: bool | None = None
+
+
+class ContractFilters(Schema):
+    company_id: list[int] | None = None
+    status: list[Literal['draft', 'pending', 'signed', 'refused', 'revoked']] | None = None
+    search: str | None = None
+
+
+class ContractListOut(Schema):
+    id: int
+    sale_id: int
+    sale_date: dt.date = Field(alias='sale.date')
+    contact_name: str | None = Field(None, alias='sale.contact.name')
+    company_id: int = Field(alias='sale.company_id')
+    company_name: str = Field(alias='sale.company.name')
+    template_name: str | None = Field(None, alias='template.name')
+    status: Literal['draft', 'pending', 'signed', 'refused', 'revoked']
+    generated_at: dt.datetime
+    signed_at: dt.datetime | None = Field(None, alias='sale.contract_signature.signed_at')
 
 
 class PartnerIn(Schema):

@@ -39,7 +39,7 @@ const items = computed<NavigationMenuItem[][]>(() => {
 
   const sales = section('Comercial', [
     can('sales') && { label: 'Vendas e contratos', icon: 'i-lucide-handshake', to: '/sales', exact: true },
-    can('sales') && { label: 'Catálogo', icon: 'i-lucide-package', to: '/sales/products', active: ['/sales/products', '/sales/plans', '/sales/contract-template'].includes(route.path) },
+    can('sales') && { label: 'Catálogo', icon: 'i-lucide-package', to: '/sales/products', active: ['/sales/products', '/sales/plans', '/sales/contracts'].includes(route.path) || route.path.startsWith('/sales/contract-templates') },
     can('sales') && { label: 'Equipe', icon: 'i-lucide-users-round', to: '/sales/salespeople', active: ['/sales/salespeople', '/sales/commissions'].includes(route.path) },
     can('proposals') && { label: 'Propostas', icon: 'i-lucide-presentation', to: '/proposals' },
     can('traffic') && { label: 'Tráfego', icon: 'i-lucide-megaphone', to: '/traffic' },

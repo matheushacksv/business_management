@@ -640,11 +640,17 @@ def _phone_digits(phone: str) -> str:
     return digits[2:] if len(digits) > 11 and digits.startswith('55') else digits
 
 
-def _signer(config: ZapSignConfig, name: str, email: str, phone: str = '') -> dict:
-    auth_mode = 'assinaturaTela-tokenEmail' if config.email_code and email else 'assinaturaTela'
+def _signer(config: ZapSignConfig, name: str, email: str, phone: str = '', *, selfie: bool | None = None,
+            email_code: bool | None = None, qualification: str = '') -> dict:
+    """A ZapSign signer; authentication defaults to the ZapSign config (statements), contracts pass the company's."""
+    email_code = config.email_code if email_code is None else email_code
+    auth_mode = 'assinaturaTela-tokenEmail' if email_code and email else 'assinaturaTela'
     signer = {'name': name, 'lock_name': True, 'auth_mode': auth_mode,
-              'send_automatic_email': config.send_email, 'require_selfie_photo': config.require_selfie,
+              'send_automatic_email': config.send_email,
+              'require_selfie_photo': config.require_selfie if selfie is None else selfie,
               'send_automatic_whatsapp': False}
+    if qualification:
+        signer['qualification'] = qualification
     if email:
         signer.update(email=email, lock_email=True)
     if phone := _phone_digits(phone):
@@ -653,21 +659,24 @@ def _signer(config: ZapSignConfig, name: str, email: str, phone: str = '') -> di
 
 
 def request_contract_signature_service(*, user: User, sale_id: int, attachment_id: int | None = None) -> ContractSignature:
-    """Sends the contract to the customer (and the partners with an e-mail): the sale's generated contract rendered
-    to PDF and saved as an attachment, or one PDF already attached (`attachment_id`). A pending previous document is replaced."""
-    from apps.sales.contract import contract_pdf, get_contract_service
+    """Sends the contract to everyone who signs it (the customer and partners with an e-mail, the company's contractor
+    and witnesses): the sale's generated contract rendered to PDF and saved as an attachment, or one PDF already
+    attached (`attachment_id`). Signatures go where the template's signature blocks are. A pending previous document
+    is replaced."""
+    from apps.sales.contract import QUALIFICATION, get_contract_service, render_contract, signers_of
     config = ZapSignConfig.get()
     zapsign.check_configured(config)
-    sale = _sales_for(user).select_related('contact').get(pk=sale_id)
+    sale = _sales_for(user).select_related('contact', 'company').get(pk=sale_id)
     contact = sale.contact
     if contact is None:
         raise ValidationError('Informe o cliente da venda')
     name = f'Contrato - {contact.name} - {sale.date:%d/%m/%Y}'
+    positions = {}
     if attachment_id is None:
         contract = get_contract_service(user=user, sale_id=sale_id)
         if contract is None:
             raise ValidationError('Gere o contrato primeiro')
-        pdf, attachment = contract_pdf(contract), None
+        (pdf, positions), attachment = render_contract(contract), None
     else:
         attachment = sale.attachments.filter(pk=attachment_id).first()  # type:ignore
         if attachment is None or not attachment.name.lower().endswith('.pdf'):
@@ -676,17 +685,30 @@ def request_contract_signature_service(*, user: User, sale_id: int, attachment_i
             pdf = f.read()
     if config.send_email and not contact.email:
         raise ValidationError(f'Cadastre o e-mail de {contact.name}')
+    people = signers_of(sale)
+    for person in people:
+        if person.role != 'client' and not person.email:
+            raise ValidationError(f'Cadastre o e-mail de {person.name} nas assinaturas do contrato da empresa')
     previous = ContractSignature.objects.filter(sale=sale).first()
     if previous and previous.status == SignatureStatus.PENDING:  # a signed one is kept on ZapSign
         _delete_on_zapsign(previous)
-    signers = [_signer(config, contact.name, contact.email, contact.phone)]
-    signers += [_signer(config, p.name, p.email) for p in contact.partners.exclude(email='')]
     doc = zapsign.request('POST', '/docs/', {
         'name': name[:255],
         'base64_pdf': base64.b64encode(pdf).decode(), 'lang': 'pt-br', 'disable_signer_emails': not config.send_email,
         'external_id': f'contract-{sale.pk}',
-        'signers': signers,
+        'signers': [_signer(config, p.name, p.email, p.phone, selfie=p.selfie, email_code=p.email_code,
+                            qualification=QUALIFICATION[p.role]) for p in people],
     })
+    rubricas = [{'type': 'signature', 'page': at['page'], 'signer_token': zapsign_signer['token'],
+                 'relative_position_left': round(at['left'], 2), 'relative_position_bottom': round(at['bottom'], 2),
+                 'relative_size_x': round(at['width'], 2), 'relative_size_y': round(at['height'], 2)}
+                for p, zapsign_signer in zip(people, doc['signers']) if (at := positions.get(p.key))]
+    if rubricas:
+        try:
+            zapsign.request('POST', f'/docs/{doc["token"]}/place-signatures/', {'rubricas': rubricas})
+        except ValidationError:  # do not leave a document with signatures in the wrong place
+            _delete_on_zapsign(ContractSignature(doc_token=doc['token']))  # type:ignore
+            raise
     with transaction.atomic(), pghistory.context(user=user.pk):
         if attachment is None:  # keep what was sent
             Attachment.objects.create(

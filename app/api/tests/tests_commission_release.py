@@ -201,8 +201,8 @@ class ContractSignatureTests(Base):
         self.assertEqual(base64.b64decode(body['base64_pdf']), b'%PDF-1.4 contract')
         self.assertEqual(body['signers'], [{
             'name': 'Cliente', 'email': 'cli@test.com', 'lock_email': True, 'lock_name': True,
-            'auth_mode': 'assinaturaTela-tokenEmail', 'send_automatic_email': True, 'require_selfie_photo': True,
-            'send_automatic_whatsapp': False, 'phone_country': '55', 'phone_number': '11912345678'}])
+            'auth_mode': 'assinaturaTela', 'send_automatic_email': True, 'require_selfie_photo': False,  # the company's client options
+            'send_automatic_whatsapp': False, 'qualification': 'Contratante', 'phone_country': '55', 'phone_number': '11912345678'}])
         sale = self.api('get', f'/sale/{self.sale.pk}').json()
         self.assertEqual(sale['contract_signature']['status'], 'pending')
         self.assertIsNone(sale['contract_signed_at'])

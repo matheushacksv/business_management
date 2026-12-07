@@ -9,7 +9,7 @@ type PartnerRow = { id?: number; name: string; cpf: string; nationality: string;
 const props = defineProps<{ sale: Sale; editable: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 
-const { api, unwrap, download, notifyError, notifySuccess } = useApi()
+const { api, unwrap, raw, download, notifyError, notifySuccess } = useApi()
 const auth = useAuth()
 const confirm = useConfirm()
 
@@ -98,11 +98,39 @@ async function removePartner(row: PartnerRow) {
 }
 
 // Generated contract
+type Template = components['schemas']['ContractTemplateListOut']
 const draft = ref<Draft | null>(null)
 const editing = ref(false)
 const editedHtml = ref('')
 const generating = ref(false)
 const savingDraft = ref(false)
+const keys = ref<string[]>([])
+const templates = ref<Template[]>([])
+const templateId = ref<number | undefined>()
+const previewUrl = ref('')
+
+async function loadTemplates() {
+  try {
+    const [list, names] = await Promise.all([unwrap(api.GET('/api/contract-template')), unwrap(api.GET('/api/contract-key'))])
+    templates.value = list.filter(t => t.company_id === props.sale.company_id)
+    keys.value = names
+    templateId.value = draft.value?.template_id ?? templates.value.find(t => t.is_default)?.id
+  } catch (e) {
+    notifyError(e)
+  }
+}
+// The PDF is what gets signed: the preview is the rendered file
+async function loadPreview() {
+  URL.revokeObjectURL(previewUrl.value)
+  previewUrl.value = ''
+  if (!draft.value) return
+  try {
+    previewUrl.value = URL.createObjectURL(await (await raw(`/api/sale/${props.sale.id}/contract/pdf`)).blob())
+  } catch (e) {
+    notifyError(e)
+  }
+}
+onBeforeUnmount(() => URL.revokeObjectURL(previewUrl.value))
 
 async function loadDraft() {
   try {
@@ -110,6 +138,7 @@ async function loadDraft() {
   } catch (e) {
     notifyError(e)
   }
+  await Promise.all([loadTemplates(), loadPreview()])
 }
 watch(() => props.sale.id, () => { editing.value = false; loadDraft() }, { immediate: true })
 
@@ -117,9 +146,12 @@ async function generate() {
   if (draft.value?.edited && !await confirm({ title: 'Gerar novamente?', description: 'As edições feitas no contrato serão perdidas.', confirmLabel: 'Gerar novamente' })) return
   generating.value = true
   try {
-    draft.value = await unwrap(api.POST('/api/sale/{sale_id}/contract/generate', { params: { path: { sale_id: props.sale.id! } } }))
+    draft.value = await unwrap(api.POST('/api/sale/{sale_id}/contract/generate', {
+      params: { path: { sale_id: props.sale.id! }, query: { template_id: templateId.value } },
+    }))
     editing.value = false
     source.value = 'generated'
+    await loadPreview()
   } catch (e) {
     notifyError(e)
   } finally {
@@ -135,6 +167,7 @@ async function saveDraft() {
   try {
     draft.value = await unwrap(api.PUT('/api/sale/{sale_id}/contract', { params: { path: { sale_id: props.sale.id! } }, body: { html: editedHtml.value } }))
     editing.value = false
+    await loadPreview()
   } catch (e) {
     notifyError(e)
   } finally {
@@ -244,6 +277,7 @@ function setSignedOn(date: string) {
     <section class="space-y-3">
       <div class="flex flex-wrap items-center gap-2">
         <h3 class="mr-2 text-sm font-medium text-highlighted">Contrato</h3>
+        <USelect v-if="editable && templates.length" v-model="templateId" :items="templates.map(t => ({ label: t.name, value: t.id }))" size="sm" class="w-48" />
         <UButton v-if="editable" :label="draft ? 'Gerar novamente' : 'Gerar contrato'" icon="i-lucide-wand-sparkles" color="neutral" variant="outline" size="sm"
                  :loading="generating" @click="generate" />
         <UButton v-if="editable && draft && !editing" label="Editar" icon="i-lucide-pencil" color="neutral" variant="outline" size="sm" @click="startEdit" />
@@ -252,13 +286,13 @@ function setSignedOn(date: string) {
       </div>
       <template v-if="draft">
         <template v-if="editing">
-          <UTextarea v-model="editedHtml" :rows="24" class="w-full" :ui="{ base: 'font-mono text-xs' }" />
+          <SalesContractEditor v-model="editedHtml" :keys="keys" />
           <div class="flex gap-2">
             <UButton label="Salvar" icon="i-lucide-check" size="sm" :loading="savingDraft" @click="saveDraft" />
             <UButton label="Cancelar" color="neutral" variant="outline" size="sm" @click="editing = false" />
           </div>
         </template>
-        <iframe v-else sandbox="" :srcdoc="draft.html" title="Contrato" class="h-[70vh] w-full rounded-lg border border-default bg-white" />
+        <iframe v-else-if="previewUrl" :src="previewUrl" title="Contrato" class="h-[70vh] w-full rounded-lg border border-default bg-white" />
       </template>
     </section>
 
