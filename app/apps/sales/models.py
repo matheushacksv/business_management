@@ -145,6 +145,9 @@ PERCENT_KINDS = {CommissionKind.SELLER, CommissionKind.ADVISOR}
 FIXED_KINDS = {CommissionKind.SCHEDULING, CommissionKind.CRM}
 # Released only when the down payment is fully paid; every other kind on the first part paid
 FULL_RELEASE_KINDS = {CommissionKind.SELLER, CommissionKind.ADVISOR}
+# Kinds that can also be added with no sale (an internal project): then a fixed value on a company and a date
+STANDALONE_KINDS = {CommissionKind.CRM, CommissionKind.TRAFFIC, CommissionKind.PROJECTS,
+                    CommissionKind.CUSTOMER_SUCCESS, CommissionKind.OTHER}
 
 
 @pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
@@ -152,7 +155,10 @@ class Commission(models.Model):
     """Who earns what on a sale. Released once the contract is signed and the customer paid the down payment
     (or the first installment when there is none); due the month after that payment or after the sale (SalesConfig)."""
 
-    sale = models.ForeignKey(Sale, on_delete=models.CASCADE, related_name='commissions')
+    sale = models.ForeignKey(Sale, on_delete=models.CASCADE, null=True, blank=True, related_name='commissions')
+    # Without a sale: the company that pays it and the date it is released and due (as if sold that day)
+    company = models.ForeignKey('companies.Company', on_delete=models.PROTECT, null=True, blank=True, related_name='+')
+    date = models.DateField(null=True, blank=True)
     salesperson = models.ForeignKey(Salesperson, on_delete=models.PROTECT, related_name='commissions')
     kind = models.CharField(max_length=20, choices=CommissionKind.choices)
     percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
@@ -168,6 +174,16 @@ class Commission(models.Model):
 
     class Meta:
         ordering = ['sale__date', 'id']
+        constraints = [
+            models.CheckConstraint(name='commission_sale_or_company_date', condition=(
+                models.Q(sale__isnull=False, company__isnull=True, date__isnull=True)
+                | models.Q(sale__isnull=True, company__isnull=False, date__isnull=False, percent__isnull=True))),
+        ]
+
+    @property
+    def owner(self):
+        """Company the commission belongs to."""
+        return self.sale.company if self.sale_id else self.company  # type:ignore
 
 
 class CommissionDue(models.TextChoices):

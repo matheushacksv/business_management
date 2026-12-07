@@ -7,7 +7,7 @@ from django.utils import timezone
 from weasyprint import HTML
 from weasyprint.urls import URLFetchingError
 
-from apps.sales.services import commission_amount
+from apps.sales.services import commission_amount, commission_client
 
 MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
           'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
@@ -35,13 +35,10 @@ def _month(day: dt.date) -> str:
 
 
 def _row(c, amount: Decimal) -> dict:
-    contact = c.sale.contact
-    title = contact.name if contact else None
-    if title is None:
-        title = f'Venda #{c.sale_id}'
-    if c.description:
+    title = commission_client(c)
+    if c.description and c.sale_id:
         title += f' · {c.description}'
-    return {'title': title, 'company_name': c.sale.company.name, 'sale_date': _date(c.sale.date),
+    return {'title': title, 'company_name': c.owner.name, 'sale_date': _date(c.ref_date),
             'amount': money(amount)}
 
 

@@ -20,7 +20,7 @@ from apps.finance.models import Contact, SalePart, SubGroup, Transaction, Transa
 from apps.finance.services import create_contact_service, create_series_service, create_transaction_service
 from apps.integrations import zapsign
 from apps.integrations.models import ZapSignConfig
-from apps.sales.models import FIXED_KINDS, FULL_RELEASE_KINDS, PERCENT_KINDS, Adjustment, AdjustmentKind, Commission, ContractSignature, CommissionDue, CommissionKind, Plan, Product, SalaryPayment, Sale, Salesperson, SaleStatus, SalesConfig, SignatureStatus, StatementShare, StatementSignature
+from apps.sales.models import FIXED_KINDS, FULL_RELEASE_KINDS, PERCENT_KINDS, STANDALONE_KINDS, Adjustment, AdjustmentKind, Commission, ContractSignature, CommissionDue, CommissionKind, Plan, Product, SalaryPayment, Sale, Salesperson, SaleStatus, SalesConfig, SignatureStatus, StatementShare, StatementSignature
 from apps.users.models import User
 
 ZERO = Decimal('0')
@@ -332,11 +332,20 @@ CENT = Decimal('0.01')
 
 
 def tax_rate_for(c: Commission) -> Decimal:
-    """Tax of the sale's month (annotated by _commissions_for), else the company's."""
+    """Tax of the sale's month (annotated by _commissions_for), else the company's. Zero without a sale."""
+    if not c.sale_id:  # type:ignore
+        return ZERO
     if not hasattr(c, 'month_tax'):
         c.month_tax = MonthlyTax.objects.filter(  # type:ignore
             company_id=c.sale.company_id, month=c.sale.date.replace(day=1)).values_list('rate', flat=True).first()
     return c.month_tax if c.month_tax is not None else c.sale.company.tax_rate  # type:ignore
+
+
+def commission_client(c: Commission) -> str:
+    """Who it was sold to; without a sale, what it is for."""
+    if not c.sale_id:  # type:ignore
+        return c.description
+    return c.sale.contact.name if c.sale.contact else f'Venda #{c.sale_id}'  # type:ignore
 
 
 def commission_amount(c: Commission) -> Decimal:
@@ -352,15 +361,19 @@ def _commissions_for(user: User):
     """`first_payment` = release date of the commission (NULL = not released): the later of the sale's payment
     (sellers/advisors: down payment fully paid, with none the first installment paid; other kinds: the first
     receivable paid, even one part of a split down payment; deposits never count) and its contract signature.
-    Blank `sale_part` counts as an installment. Paid commissions keep the oldest realized inflow."""
+    Blank `sale_part` counts as an installment. Paid commissions keep the oldest realized inflow. Without a sale it
+    is released on its own date. `owner_id` / `ref_date`: company and date of the sale, or of the commission itself."""
     inflows = Transaction.objects.filter(sale=OuterRef('sale_id'), type=TransactionType.INFLOW)
     down = inflows.filter(sale_part=SalePart.DOWN_PAYMENT)
     first = inflows.exclude(sale_part__in=[SalePart.DEPOSIT, SalePart.DOWN_PAYMENT]).order_by('date', 'id')
     earliest = inflows.exclude(sale_part=SalePart.DEPOSIT).order_by('date', 'id')
     full_release = Q(kind__in=list(FULL_RELEASE_KINDS))  # the others are released on the first part paid
     legacy = inflows.filter(status=TransactionStatus.REALIZED).order_by('date').values('date')[:1]
-    return Commission.objects.filter(sale__company__in=list_companies_service(user=user)).select_related(
-        'sale__company', 'sale__contact', 'salesperson', 'payment'
+    companies = list_companies_service(user=user)
+    return Commission.objects.filter(Q(sale__company__in=companies) | Q(company__in=companies)).select_related(
+        'sale__company', 'sale__contact', 'company', 'salesperson', 'payment'
+    ).annotate(
+        owner_id=Coalesce('sale__company_id', 'company_id'), ref_date=Coalesce('sale__date', 'date'),
     ).annotate(
         has_down=Exists(down), down_open=Exists(down.exclude(status=TransactionStatus.REALIZED)),
         down_date=Subquery(down.order_by('-date').values('date')[:1]),
@@ -376,6 +389,7 @@ def _commissions_for(user: User):
             default=Value(None), output_field=DateField()),
     ).annotate(
         first_payment=Case(
+            When(sale__isnull=True, then='date'),
             When(payment__isnull=False, then=Subquery(legacy)),
             When(paid_on__isnull=False, contract_date__isnull=False, then=Greatest('paid_on', 'contract_date')),
             default=Value(None), output_field=DateField()),
@@ -398,6 +412,31 @@ def _commission_values(kind: str, percent, fixed_amount):
     if (percent is None) == (fixed_amount is None):
         raise ValidationError('This kind of commission needs either a percent or a fixed amount')
     return percent, fixed_amount
+
+
+def _check_standalone(kind: str, percent, description: str) -> None:
+    if kind not in STANDALONE_KINDS:
+        raise ValidationError('This kind of commission needs a sale')
+    if percent is not None:
+        raise ValidationError('A commission without a sale takes a fixed amount')
+    if not description:
+        raise ValidationError('A commission without a sale needs a description')
+
+
+def create_standalone_commission_service(
+    *, user: User, salesperson_id: int, company_id: int, date: dt.date, kind: str, fixed_amount, description: str,
+    percent=None,
+) -> Commission:
+    """Commission on no sale (e.g. an internal project): released and due on `date`."""
+    description = description.strip()
+    _check_standalone(kind, percent, description)
+    company = list_companies_service(user=user).get(pk=company_id)
+    _check_sale_refs(salesperson_id=salesperson_id)
+    percent, fixed_amount = _commission_values(kind, percent, fixed_amount)
+    with transaction.atomic(), pghistory.context(user=user.pk):
+        c = Commission.objects.create(salesperson_id=salesperson_id, company=company, date=date, kind=kind,
+                                      fixed_amount=fixed_amount, description=description)
+    return _commissions_for(user).get(pk=c.pk)
 
 
 def list_sale_commissions_service(*, user: User, sale_id: int):
@@ -432,6 +471,10 @@ def update_commission_service(*, user: User, commission_id: int, **fields) -> Co
         _check_sale_refs(salesperson_id=fields['salesperson_id'])
     if 'description' in fields:
         fields['description'] = fields['description'].strip()
+    if 'company_id' in fields:
+        list_companies_service(user=user).get(pk=fields['company_id'])
+    if c.sale_id and ({'date', 'company_id'} & fields.keys()):  # type:ignore
+        raise ValidationError('Date and company come from the sale')
     for field, value in fields.items():
         setattr(c, field, value)
     # Switching % <-> R$ on a flexible kind: the value just set replaces the other one
@@ -439,6 +482,8 @@ def update_commission_service(*, user: User, commission_id: int, **fields) -> Co
         c.fixed_amount = None
     if fields.get('fixed_amount') is not None and 'percent' not in fields:
         c.percent = None
+    if not c.sale_id:  # type:ignore
+        _check_standalone(c.kind, c.percent, c.description)
     c.percent, c.fixed_amount = _commission_values(c.kind, c.percent, c.fixed_amount)
     with transaction.atomic(), pghistory.context(user=user.pk):
         c.save()
@@ -460,7 +505,7 @@ def sales_month_for(due_month: dt.date) -> tuple[dt.date, dt.date]:
 def list_commissions_service(*, user: User, month: dt.date | None = None, salesperson_id=None, company_id=None, status=None):
     # Canceled sale: its unpaid commissions disappear; paid ones stay on record. Zeroed ones (an owner on the sale,
     # e.g. Henrique) owe nothing: out of the list, so a batch payment never hits "Nothing to pay"
-    qs = (_commissions_for(user).exclude(sale__status=SaleStatus.CANCELED, payment__isnull=True)
+    qs = (_commissions_for(user).exclude(sale__status=SaleStatus.CANCELED, payment__isnull=True)  # no sale: stays
           .exclude(payment__isnull=True, percent=0).exclude(payment__isnull=True, fixed_amount=0))
     if status == 'planned':  # waiting for the customer's first payment: no due month yet
         qs, month, status = qs.filter(first_payment__isnull=True, payment__isnull=True), None, None
@@ -468,16 +513,16 @@ def list_commissions_service(*, user: User, month: dt.date | None = None, salesp
         qs = qs.filter(Q(first_payment__isnull=False) | Q(payment__isnull=False))  # released (or paid before the rule)
     if month:
         if SalesConfig.get().commission_due == CommissionDue.PAYMENT:
-            qs = qs.annotate(due_base=Coalesce('first_payment', 'sale__date')).filter(due_base__range=sales_month_for(month))
+            qs = qs.annotate(due_base=Coalesce('first_payment', 'ref_date')).filter(due_base__range=sales_month_for(month))
         else:
-            qs = qs.filter(sale__date__range=sales_month_for(month))
+            qs = qs.filter(ref_date__range=sales_month_for(month))
     if salesperson_id:
         qs = qs.filter(salesperson_id__in=salesperson_id)
     if company_id:
-        qs = qs.filter(sale__company_id__in=company_id)
+        qs = qs.filter(owner_id__in=company_id)
     if status:
         qs = qs.filter(payment__isnull=status == 'pending')
-    return qs.order_by('salesperson__name', 'sale__date', 'id')
+    return qs.order_by('salesperson__name', 'ref_date', 'id')
 
 
 def _contact_for(salesperson: Salesperson) -> Contact:
@@ -493,27 +538,26 @@ def pay_commissions_service(*, user: User, ids: list[int], date: dt.date, subgro
             raise Commission.DoesNotExist('One or more commissions do not exist')
         if any(c.payment_id is not None for c in items):  # type:ignore
             raise ValidationError('Some commissions are already paid')
-        if any(c.sale.status == SaleStatus.CANCELED for c in items):
+        if any(c.sale_id and c.sale.status == SaleStatus.CANCELED for c in items):  # type:ignore
             raise ValidationError('Commissions of canceled sales cannot be paid')
         if any(c.first_payment is None for c in items):  # type:ignore
             raise ValidationError('Comissão liberada só após o contrato assinado e a entrada (ou a 1ª parcela) paga')
         groups: dict[tuple[int, int], list[Commission]] = {}
         for c in items:
-            groups.setdefault((c.salesperson_id, c.sale.company_id), []).append(c)  # type:ignore
+            groups.setdefault((c.salesperson_id, c.owner_id), []).append(c)  # type:ignore
         payments = []
         for group in groups.values():
             amounts = [commission_amount(c) for c in group]
             total = sum(amounts, ZERO)
             if total <= 0:
                 raise ValidationError(f'Nothing to pay to {group[0].salesperson.name}')
-            months = sorted({c.sale.date.strftime('%m/%Y') for c in group})
+            months = sorted({c.ref_date.strftime('%m/%Y') for c in group})  # type:ignore
             tx = create_transaction_service(
-                user=user, company_id=group[0].sale.company_id, subgroup_id=subgroup_id, date=date,  # type:ignore
+                user=user, company_id=group[0].owner_id, subgroup_id=subgroup_id, date=date,  # type:ignore
                 amount=total, type=TransactionType.OUTFLOW, status=TransactionStatus.REALIZED,
                 contact_id=_contact_for(group[0].salesperson).pk,
                 reference=f'Comissões vendas {", ".join(months)}'[:120],
-                notes='\n'.join(f'{c.sale.contact.name if c.sale.contact else "Venda #" + str(c.sale_id)} · '  # type:ignore
-                                 f'{c.get_kind_display()}: {a}' for c, a in zip(group, amounts)),
+                notes='\n'.join(f'{commission_client(c)} · {c.get_kind_display()}: {a}' for c, a in zip(group, amounts)),
             )
             for c, a in zip(group, amounts):
                 c.payment, c.paid_amount = tx, a

@@ -40,7 +40,7 @@ TARGETS: dict[str, Target] = {
     'movement': Target(Movement, 'investments', lambda user, pk: Movement.objects.get(
         pk=pk, investment__company__in=list_companies_service(user=user))),
     'commission': Target(Commission, 'sales', lambda user, pk: Commission.objects.get(
-        pk=pk, sale__company__in=list_companies_service(user=user))),
+        models.Q(sale__company__in=list_companies_service(user=user)) | models.Q(company__in=list_companies_service(user=user)), pk=pk)),
 }
 
 

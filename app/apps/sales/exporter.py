@@ -6,7 +6,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font
 
 from apps.finance.exporter import MONEY_FORMAT, _report_sheet, _save
-from apps.sales.services import commission_amount, tax_rate_for
+from apps.sales.services import commission_amount, commission_client, tax_rate_for
 
 HEADERS = ['Profissional', 'Tipo', 'Cliente', 'Empresa', 'Data da venda', 'Valor da venda', 'Imposto %',
            'Comissão %', 'Valor fixo', 'Comissão', 'Status', 'Pago em']
@@ -21,8 +21,8 @@ def commissions_xlsx(queryset) -> bytes:
         cell.font = Font(bold=True)
     for c in queryset:
         ws.append([
-            c.salesperson.name, c.get_kind_display(), c.sale.contact.name if c.sale.contact else '',
-            c.sale.company.name, c.sale.date, c.sale.amount, tax_rate_for(c), c.percent, c.fixed_amount,
+            c.salesperson.name, c.get_kind_display(), commission_client(c) if not c.sale_id or c.sale.contact else '',
+            c.owner.name, c.ref_date, c.sale.amount if c.sale_id else None, tax_rate_for(c) if c.sale_id else None, c.percent, c.fixed_amount,
             commission_amount(c), 'Paga' if c.payment_id else 'A pagar', c.payment.date if c.payment else None,
         ])
     for row in ws.iter_rows(min_row=2):
