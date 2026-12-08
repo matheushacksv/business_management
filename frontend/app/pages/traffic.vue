@@ -3,8 +3,11 @@ import { h } from 'vue'
 import type { TableColumn } from '@nuxt/ui'
 import type { components } from '~/types/api'
 import TrafficPeek from '~/components/traffic/Peek.vue'
+import TrafficBudgetModal from '~/components/traffic/BudgetModal.vue'
 
 type Summary = components['schemas']['TrafficSummaryOut']
+type BudgetOverview = components['schemas']['TrafficBudgetOverviewOut']
+type BudgetStatus = components['schemas']['TrafficBudgetStatusOut']
 type Campaign = Summary['campaigns'][number]
 type Month = Summary['months'][number]
 type Sale = Summary['sales'][number]
@@ -34,6 +37,36 @@ async function load() {
   }
 }
 watch(filters, load, { immediate: true })
+
+const budget = ref<BudgetOverview>()
+const budgetLoading = ref(false)
+const budgetOpen = ref(false)
+async function loadBudget() {
+  budgetLoading.value = true
+  try {
+    budget.value = await unwrap(api.GET('/api/traffic/budget', { params: { query: {} } }))
+  } catch (e) {
+    notifyError(e)
+  } finally {
+    budgetLoading.value = false
+  }
+}
+loadBudget()
+
+const hasBudget = (status: BudgetStatus) => status.budget != null && Number(status.budget) > 0
+const budgetPercent = (value: string | null) => value == null
+  ? '—'
+  : `${Number(value).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })}%`
+const progressValue = (status: BudgetStatus) => Math.min(100, Math.max(0, Number(status.percent ?? 0)))
+function progressColor(status: BudgetStatus): 'neutral' | 'primary' | 'warning' | 'error' {
+  const value = Number(status.percent ?? 0)
+  const thresholds = budget.value?.thresholds ?? []
+  if (value >= 100) return 'error'
+  if (thresholds.length > 1 && value >= thresholds[thresholds.length - 2]!) return 'warning'
+  if (thresholds.length && value >= thresholds[0]!) return 'primary'
+  return 'neutral'
+}
+const inheritedBudget = (status: BudgetStatus) => status.budget_from && status.budget_from.slice(0, 7) !== today().slice(0, 7)
 
 const totals = computed(() => summary.value?.totals)
 const int = (v: number | null | undefined) => (v == null ? '—' : v.toLocaleString('pt-BR'))
@@ -104,6 +137,49 @@ const monthColumns: TableColumn<Month>[] = [
                @click="filters.company_id = undefined" />
     </template>
 
+    <SPanel title="Orçamento do mês" description="Orçamento consolidado do grupo por plataforma.">
+      <template v-if="auth.me.value?.is_admin" #actions>
+        <UButton label="Configurar orçamento" icon="i-lucide-settings-2" color="neutral" variant="outline" size="sm"
+                 @click="budgetOpen = true" />
+      </template>
+      <div v-if="budgetLoading && !budget" class="grid gap-3 sm:grid-cols-2">
+        <USkeleton class="h-32" />
+        <USkeleton class="h-32" />
+      </div>
+      <div v-else class="grid gap-3 sm:grid-cols-2">
+        <div v-for="status in budget?.status ?? []" :key="status.platform" class="rounded-xl border border-default p-4">
+          <div class="mb-3 flex items-center justify-between gap-3">
+            <h3 class="text-sm font-medium text-highlighted">{{ status.label }}</h3>
+            <span v-if="hasBudget(status) && status.spent != null" class="text-sm font-semibold tabular text-highlighted">
+              {{ budgetPercent(status.percent) }}
+            </span>
+          </div>
+
+          <template v-if="hasBudget(status) && status.spent != null">
+            <div class="mb-2 flex items-end justify-between gap-3 text-sm">
+              <span class="font-medium tabular text-highlighted">{{ formatMoney(status.spent) }}</span>
+              <span class="tabular text-muted">de {{ formatMoney(status.budget) }}</span>
+            </div>
+            <UProgress :model-value="progressValue(status)" :color="progressColor(status)" size="sm" />
+          </template>
+          <template v-else>
+            <p v-if="status.spent == null" class="text-sm text-muted">Sem dados de gasto</p>
+            <p v-else class="text-sm tabular text-highlighted">Gasto de {{ formatMoney(status.spent) }}</p>
+            <p class="mt-1 text-sm text-muted">
+              {{ hasBudget(status) ? `Orçamento de ${formatMoney(status.budget)}` : 'Sem orçamento' }}
+            </p>
+          </template>
+
+          <p v-if="status.platform === 'google' && status.spent == null && !budget?.google_subgroup_id" class="mt-2 text-xs text-warning">
+            Defina o plano de contas do Google Ads
+          </p>
+          <p v-else-if="hasBudget(status) && inheritedBudget(status)" class="mt-2 text-xs text-muted">
+            Vigente desde {{ formatCompetence(status.budget_from!) }}
+          </p>
+        </div>
+      </div>
+    </SPanel>
+
     <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <SStat label="Investimento" :value="formatMoney(totals?.spend)" :loading="loading" icon="i-lucide-megaphone" />
       <TrafficPeek v-if="summary?.charges.length" :items="chargePeek" @open="view = { title: 'Cobranças', charges: summary.charges }">
@@ -139,5 +215,7 @@ const monthColumns: TableColumn<Month>[] = [
         <UTable v-else :data="view?.sales ?? []" :columns="saleColumns" class="max-h-[60dvh]" />
       </template>
     </UModal>
+
+    <TrafficBudgetModal v-if="auth.me.value?.is_admin" v-model:open="budgetOpen" :data="budget ?? null" @saved="loadBudget" />
   </AppPage>
 </template>

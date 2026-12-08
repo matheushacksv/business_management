@@ -2,6 +2,9 @@ import datetime as dt
 from decimal import Decimal
 
 from ninja import Schema
+from pydantic import Field
+
+from apps.integrations.models import TrafficPlatform
 
 
 class TrafficParams(Schema):
@@ -73,3 +76,41 @@ class TrafficSummaryOut(Schema):
     months: list[TrafficMonthOut]
     sales: list[TrafficSaleOut]
     charges: list[TrafficChargeOut]
+
+
+class TrafficBudgetConfigOut(Schema):
+    thresholds: list[int]
+    google_subgroup_id: int | None
+
+
+class TrafficBudgetStatusOut(Schema):
+    platform: TrafficPlatform
+    label: str
+    budget: Decimal | None
+    budget_from: dt.date | None
+    spent: Decimal | None
+    percent: Decimal | None
+    alerted: list[int]
+
+
+class TrafficBudgetOut(Schema):
+    id: int
+    platform: TrafficPlatform
+    month: dt.date
+    amount: Decimal
+
+
+class TrafficBudgetOverviewOut(TrafficBudgetConfigOut):
+    status: list[TrafficBudgetStatusOut]
+    budgets: list[TrafficBudgetOut]
+
+
+class TrafficBudgetConfigIn(Schema):
+    thresholds: list[int]
+    google_subgroup_id: int | None = None
+
+
+class TrafficBudgetIn(Schema):
+    platform: TrafficPlatform
+    month: dt.date
+    amount: Decimal = Field(ge=0, max_digits=14, decimal_places=2)

@@ -15424,6 +15424,230 @@
      }
     ]
    }
+  },
+  "/api/traffic/budget": {
+   "get": {
+    "operationId": "api_endpoints_traffic_traffic_budget_endpoint",
+    "summary": "Traffic Budget Endpoint",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "month",
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Month"
+      },
+      "required": false
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrafficBudgetOverviewOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Traffic"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "put": {
+    "operationId": "api_endpoints_traffic_set_traffic_budget_endpoint",
+    "summary": "Set Traffic Budget Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrafficBudgetOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Traffic"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TrafficBudgetIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/traffic/budget/config": {
+   "put": {
+    "operationId": "api_endpoints_traffic_update_traffic_budget_config_endpoint",
+    "summary": "Update Traffic Budget Config Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrafficBudgetConfigOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Traffic"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TrafficBudgetConfigIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/traffic/budget/{budget_id}": {
+   "delete": {
+    "operationId": "api_endpoints_traffic_delete_traffic_budget_endpoint",
+    "summary": "Delete Traffic Budget Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "budget_id",
+      "schema": {
+       "title": "Budget Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No Content"
+     }
+    },
+    "tags": [
+     "Traffic"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/notification": {
+   "get": {
+    "operationId": "api_endpoints_notifications_list_notifications_endpoint",
+    "summary": "List Notifications Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NotificationListOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Notifications"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/notification/{notification_id}/read": {
+   "post": {
+    "operationId": "api_endpoints_notifications_mark_notification_read_endpoint",
+    "summary": "Mark Notification Read Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "notification_id",
+      "schema": {
+       "title": "Notification Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No Content"
+     }
+    },
+    "tags": [
+     "Notifications"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/notification/read-all": {
+   "post": {
+    "operationId": "api_endpoints_notifications_mark_all_notifications_read_endpoint",
+    "summary": "Mark All Notifications Read Endpoint",
+    "parameters": [],
+    "responses": {
+     "204": {
+      "description": "No Content"
+     }
+    },
+    "tags": [
+     "Notifications"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
   }
  },
  "components": {
@@ -31478,6 +31702,319 @@
      "all_roas"
     ],
     "title": "TrafficTotalsOut",
+    "type": "object"
+   },
+   "TrafficBudgetOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "platform": {
+      "$ref": "#/components/schemas/TrafficPlatform"
+     },
+     "month": {
+      "format": "date",
+      "title": "Month",
+      "type": "string"
+     },
+     "amount": {
+      "title": "Amount",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "platform",
+     "month",
+     "amount"
+    ],
+    "title": "TrafficBudgetOut",
+    "type": "object"
+   },
+   "TrafficBudgetOverviewOut": {
+    "properties": {
+     "thresholds": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Thresholds",
+      "type": "array"
+     },
+     "google_subgroup_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Google Subgroup Id"
+     },
+     "status": {
+      "items": {
+       "$ref": "#/components/schemas/TrafficBudgetStatusOut"
+      },
+      "title": "Status",
+      "type": "array"
+     },
+     "budgets": {
+      "items": {
+       "$ref": "#/components/schemas/TrafficBudgetOut"
+      },
+      "title": "Budgets",
+      "type": "array"
+     }
+    },
+    "required": [
+     "thresholds",
+     "google_subgroup_id",
+     "status",
+     "budgets"
+    ],
+    "title": "TrafficBudgetOverviewOut",
+    "type": "object"
+   },
+   "TrafficBudgetStatusOut": {
+    "properties": {
+     "platform": {
+      "$ref": "#/components/schemas/TrafficPlatform"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "budget": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Budget"
+     },
+     "budget_from": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Budget From"
+     },
+     "spent": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Spent"
+     },
+     "percent": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Percent"
+     },
+     "alerted": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Alerted",
+      "type": "array"
+     }
+    },
+    "required": [
+     "platform",
+     "label",
+     "budget",
+     "budget_from",
+     "spent",
+     "percent",
+     "alerted"
+    ],
+    "title": "TrafficBudgetStatusOut",
+    "type": "object"
+   },
+   "TrafficPlatform": {
+    "enum": [
+     "meta",
+     "google"
+    ],
+    "title": "TrafficPlatform",
+    "type": "string"
+   },
+   "TrafficBudgetIn": {
+    "properties": {
+     "platform": {
+      "$ref": "#/components/schemas/TrafficPlatform"
+     },
+     "month": {
+      "format": "date",
+      "title": "Month",
+      "type": "string"
+     },
+     "amount": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Amount"
+     }
+    },
+    "required": [
+     "platform",
+     "month",
+     "amount"
+    ],
+    "title": "TrafficBudgetIn",
+    "type": "object"
+   },
+   "TrafficBudgetConfigOut": {
+    "properties": {
+     "thresholds": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Thresholds",
+      "type": "array"
+     },
+     "google_subgroup_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Google Subgroup Id"
+     }
+    },
+    "required": [
+     "thresholds",
+     "google_subgroup_id"
+    ],
+    "title": "TrafficBudgetConfigOut",
+    "type": "object"
+   },
+   "TrafficBudgetConfigIn": {
+    "properties": {
+     "thresholds": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Thresholds",
+      "type": "array"
+     },
+     "google_subgroup_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Google Subgroup Id"
+     }
+    },
+    "required": [
+     "thresholds"
+    ],
+    "title": "TrafficBudgetConfigIn",
+    "type": "object"
+   },
+   "NotificationListOut": {
+    "properties": {
+     "unread_count": {
+      "title": "Unread Count",
+      "type": "integer"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/NotificationOut"
+      },
+      "title": "Items",
+      "type": "array"
+     }
+    },
+    "required": [
+     "unread_count",
+     "items"
+    ],
+    "title": "NotificationListOut",
+    "type": "object"
+   },
+   "NotificationOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "body": {
+      "title": "Body",
+      "type": "string"
+     },
+     "link": {
+      "title": "Link",
+      "type": "string"
+     },
+     "read_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Read At"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "title",
+     "body",
+     "link",
+     "read_at",
+     "created_at"
+    ],
+    "title": "NotificationOut",
     "type": "object"
    }
   },

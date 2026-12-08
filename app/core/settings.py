@@ -59,6 +59,7 @@ INSTALLED_APPS = [
     'apps.legal',
     'apps.dunning',
     'apps.integrations',
+    'apps.notifications',
     'apps.investments',
     'apps.assistant',
     'apps.tasks',

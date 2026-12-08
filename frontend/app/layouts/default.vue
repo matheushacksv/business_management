@@ -152,22 +152,25 @@ async function changePassword() {
       </template>
 
       <template #footer="{ collapsed }">
-        <UDropdownMenu :items="userMenu" :content="{ align: 'start' }" class="w-full">
-          <UButton
-            color="neutral"
-            variant="ghost"
-            block
-            :square="collapsed"
-            icon="i-lucide-circle-user-round"
-            :label="collapsed ? undefined : (auth.me.value?.name || auth.me.value?.email)"
-            :class="collapsed ? '' : 'justify-start'"
-          >
-            <template v-if="!collapsed" #trailing>
-              <UBadge :label="auth.me.value?.is_superuser ? 'Superusuário' : (LABELS.role[auth.me.value?.role ?? ''] ?? '')"
-                      variant="subtle" size="sm" class="ms-auto" />
-            </template>
-          </UButton>
-        </UDropdownMenu>
+        <div class="flex w-full items-center gap-1" :class="collapsed ? 'flex-col' : ''">
+          <AppNotifications :collapsed="collapsed" />
+          <UDropdownMenu :items="userMenu" :content="{ align: 'start' }" :class="collapsed ? 'w-full' : 'min-w-0 flex-1'">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              block
+              :square="collapsed"
+              icon="i-lucide-circle-user-round"
+              :label="collapsed ? undefined : (auth.me.value?.name || auth.me.value?.email)"
+              :class="collapsed ? '' : 'justify-start'"
+            >
+              <template v-if="!collapsed" #trailing>
+                <UBadge :label="auth.me.value?.is_superuser ? 'Superusuário' : (LABELS.role[auth.me.value?.role ?? ''] ?? '')"
+                        variant="subtle" size="sm" class="ms-auto" />
+              </template>
+            </UButton>
+          </UDropdownMenu>
+        </div>
       </template>
     </UDashboardSidebar>
 

@@ -3619,6 +3619,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/traffic/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Traffic Budget Endpoint */
+        get: operations["api_endpoints_traffic_traffic_budget_endpoint"];
+        /** Set Traffic Budget Endpoint */
+        put: operations["api_endpoints_traffic_set_traffic_budget_endpoint"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/traffic/budget/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Traffic Budget Config Endpoint */
+        put: operations["api_endpoints_traffic_update_traffic_budget_config_endpoint"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/traffic/budget/{budget_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Traffic Budget Endpoint */
+        delete: operations["api_endpoints_traffic_delete_traffic_budget_endpoint"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Notifications Endpoint */
+        get: operations["api_endpoints_notifications_list_notifications_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notification/{notification_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Notification Read Endpoint */
+        post: operations["api_endpoints_notifications_mark_notification_read_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notification/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark All Notifications Read Endpoint */
+        post: operations["api_endpoints_notifications_mark_all_notifications_read_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8910,6 +9013,103 @@ export interface components {
             all_sales_amount: string;
             /** All Roas */
             all_roas: string | null;
+        };
+        /** TrafficBudgetOut */
+        TrafficBudgetOut: {
+            /** Id */
+            id: number;
+            platform: components["schemas"]["TrafficPlatform"];
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Amount */
+            amount: string;
+        };
+        /** TrafficBudgetOverviewOut */
+        TrafficBudgetOverviewOut: {
+            /** Thresholds */
+            thresholds: number[];
+            /** Google Subgroup Id */
+            google_subgroup_id: number | null;
+            /** Status */
+            status: components["schemas"]["TrafficBudgetStatusOut"][];
+            /** Budgets */
+            budgets: components["schemas"]["TrafficBudgetOut"][];
+        };
+        /** TrafficBudgetStatusOut */
+        TrafficBudgetStatusOut: {
+            platform: components["schemas"]["TrafficPlatform"];
+            /** Label */
+            label: string;
+            /** Budget */
+            budget: string | null;
+            /** Budget From */
+            budget_from: string | null;
+            /** Spent */
+            spent: string | null;
+            /** Percent */
+            percent: string | null;
+            /** Alerted */
+            alerted: number[];
+        };
+        /**
+         * TrafficPlatform
+         * @enum {string}
+         */
+        TrafficPlatform: "meta" | "google";
+        /** TrafficBudgetIn */
+        TrafficBudgetIn: {
+            platform: components["schemas"]["TrafficPlatform"];
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Amount */
+            amount: number | string;
+        };
+        /** TrafficBudgetConfigOut */
+        TrafficBudgetConfigOut: {
+            /** Thresholds */
+            thresholds: number[];
+            /** Google Subgroup Id */
+            google_subgroup_id: number | null;
+        };
+        /** TrafficBudgetConfigIn */
+        TrafficBudgetConfigIn: {
+            /** Thresholds */
+            thresholds: number[];
+            /** Google Subgroup Id */
+            google_subgroup_id?: number | null;
+        };
+        /** NotificationListOut */
+        NotificationListOut: {
+            /** Unread Count */
+            unread_count: number;
+            /** Items */
+            items: components["schemas"]["NotificationOut"][];
+        };
+        /** NotificationOut */
+        NotificationOut: {
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Body */
+            body: string;
+            /** Link */
+            link: string;
+            /** Read At */
+            read_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
     };
     responses: never;
@@ -16059,6 +16259,154 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TrafficSummaryOut"];
                 };
+            };
+        };
+    };
+    api_endpoints_traffic_traffic_budget_endpoint: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrafficBudgetOverviewOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_traffic_set_traffic_budget_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrafficBudgetIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrafficBudgetOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_traffic_update_traffic_budget_config_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrafficBudgetConfigIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrafficBudgetConfigOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_traffic_delete_traffic_budget_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                budget_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_endpoints_notifications_list_notifications_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationListOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_notifications_mark_notification_read_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_endpoints_notifications_mark_all_notifications_read_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

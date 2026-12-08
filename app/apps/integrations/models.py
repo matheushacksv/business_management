@@ -3,6 +3,7 @@
 import secrets
 from decimal import Decimal
 
+import pghistory
 from django.db import models
 
 
@@ -104,6 +105,62 @@ class MetaAdsConfig(models.Model):
     @classmethod
     def get(cls) -> 'MetaAdsConfig':
         return cls.objects.get_or_create(pk=1)[0]
+
+
+class TrafficPlatform(models.TextChoices):
+    META = 'meta', 'Meta Ads'
+    GOOGLE = 'google', 'Google Ads'
+
+
+@pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
+class TrafficBudget(models.Model):
+    """The latest row up to a month stays effective until another row changes it."""
+
+    platform = models.CharField(max_length=10, choices=TrafficPlatform.choices)
+    month = models.DateField()  # always the first day of the month
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['platform', '-month']
+        constraints = [
+            models.UniqueConstraint(fields=['platform', 'month'], name='unique_traffic_budget_platform_month'),
+            models.CheckConstraint(condition=models.Q(amount__gte=Decimal('0')), name='traffic_budget_amount_not_negative'),
+        ]
+
+
+def default_traffic_thresholds() -> list[int]:
+    return [50, 90, 100]
+
+
+@pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
+class TrafficBudgetConfig(models.Model):
+    """Single row, group-wide alert settings and the Google Ads chart-of-accounts subgroup."""
+
+    thresholds = models.JSONField(default=default_traffic_thresholds)
+    google_subgroup = models.ForeignKey(
+        'finance.SubGroup', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+
+    @classmethod
+    def get(cls) -> 'TrafficBudgetConfig':
+        return cls.objects.get_or_create(pk=1)[0]
+
+
+class TrafficBudgetAlert(models.Model):
+    """One row per crossed threshold dedupes notifications for the whole month."""
+
+    platform = models.CharField(max_length=10, choices=TrafficPlatform.choices)
+    month = models.DateField()
+    threshold = models.IntegerField()
+    spent = models.DecimalField(max_digits=14, decimal_places=2)
+    budget = models.DecimalField(max_digits=14, decimal_places=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['platform', 'month', 'threshold'], name='unique_traffic_budget_alert'),
+        ]
 
 
 class PhoneLine(models.Model):
