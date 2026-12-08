@@ -18,6 +18,7 @@ from api.endpoints.integrations import router as integrations_router
 from api.endpoints.invoices import router as invoice_router
 from api.endpoints.investments import router as investment_router
 from api.endpoints.legal import router as legal_router
+from api.endpoints.notifications import router as notification_router
 from api.endpoints.proposals import router as proposals_router
 from api.endpoints.reports import router as report_router
 from api.endpoints.sales import router as sales_router
@@ -66,3 +67,4 @@ api.add_router('/', task_router)
 api.add_router('/', asset_router)
 api.add_router('/', proposals_router)
 api.add_router('/', traffic_router)
+api.add_router('/', notification_router)
