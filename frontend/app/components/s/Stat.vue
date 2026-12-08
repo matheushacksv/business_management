@@ -18,15 +18,17 @@ const tones = {
 </script>
 
 <template>
-  <div class="s-panel p-5">
-    <div class="flex items-center justify-between">
-      <p class="text-sm text-muted">{{ label }}</p>
-      <span v-if="icon" class="size-8 rounded-lg bg-primary/10 ring ring-primary/20 grid place-items-center">
+  <!-- @container: the value scales with the card's width, so narrow grid columns never overflow -->
+  <div class="s-panel @container min-w-0 p-5">
+    <div class="flex items-center justify-between gap-3">
+      <p class="min-w-0 text-sm text-muted">{{ label }}</p>
+      <span v-if="icon" class="size-8 shrink-0 rounded-lg bg-primary/10 ring ring-primary/20 grid place-items-center">
         <UIcon :name="icon" class="size-4 text-primary" />
       </span>
     </div>
-    <USkeleton v-if="loading" class="mt-3 h-9 w-40" />
-    <p v-else class="mt-2 font-display text-3xl font-semibold tracking-tight tabular" :class="tones[tone ?? 'default']">
+    <USkeleton v-if="loading" class="mt-3 h-9 w-40 max-w-full" />
+    <p v-else class="mt-2 whitespace-nowrap font-display text-[clamp(1.125rem,12cqi,1.875rem)] font-semibold tracking-tight tabular"
+       :class="tones[tone ?? 'default']" :title="value">
       {{ value }}
     </p>
     <p v-if="hint" class="mt-1 text-xs text-dimmed">{{ hint }}</p>
