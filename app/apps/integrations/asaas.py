@@ -319,29 +319,74 @@ def _paid(p: dict) -> tuple[str, str]:
             tx.save(update_fields=['status', 'date', 'account', 'flex_due', 'updated_at'])
             from apps.dunning.services import sync_cards_service
             transaction.on_commit(sync_cards_service)  # paid: the dunning card closes now, not on the next board load
-        if product_only(tx):
-            product = Invoice.objects.get_or_create(transaction=tx, kind=InvoiceKind.PRODUCT)[0]
-            from apps.integrations import bling
-            bling.issue_on_payment(product)
-            message = 'Parcela baixada; NF-e de produto solicitada'
-        else:
-            invoice = Invoice.objects.filter(transaction=tx, kind=InvoiceKind.SERVICE).first()
-            if invoice and (invoice.asaas_id or invoice.done):
-                share_only, message = None, 'Parcela baixada; NFS-e já existia'  # its product NF-e was decided then
-            else:  # before the product NF-e: an NFS-e Asaas already issued for the whole value leaves no room for it
-                share_only, message = request_nfse(config, tx, p), 'Parcela baixada; NFS-e solicitada'
-            # Asaas only issues NFS-e; the product NF-e (other half) goes to Bling when the company uses it, else stays pending
-            if not service_only(tx):
-                if share_only is not False:  # a redelivery only retries a product NF-e already there
-                    product = Invoice.objects.get_or_create(transaction=tx, kind=InvoiceKind.PRODUCT)[0] if share_only \
-                        else Invoice.objects.filter(transaction=tx, kind=InvoiceKind.PRODUCT).first()
-                    if product:
-                        from apps.integrations import bling
-                        bling.issue_on_payment(product)
-                else:
-                    Invoice.objects.filter(transaction=tx, kind=InvoiceKind.PRODUCT, done=False, bling_id='').delete()
-                    message += '; NFS-e de 100% já emitida pelo Asaas: sem NF de produto'
+        message = 'Parcela baixada; ' + _issue_invoices(config, tx, p)
     return EventStatus.PROCESSED, message
+
+
+def _issue_invoices(config: AsaasConfig, tx: Transaction, p: dict | None) -> str:
+    """The NFs of a settled receivable: NFS-e (Asaas) for the service share and product NF-e (Bling) for the rest,
+    or just one of them by the sale's invoice mode. `p`: its Asaas charge, None when paid outside Asaas."""
+    if product_only(tx):
+        product = Invoice.objects.get_or_create(transaction=tx, kind=InvoiceKind.PRODUCT)[0]
+        from apps.integrations import bling
+        bling.issue_on_payment(product)
+        message = 'NF-e de produto solicitada'
+    else:
+        invoice = Invoice.objects.filter(transaction=tx, kind=InvoiceKind.SERVICE).first()
+        if invoice and (invoice.asaas_id or invoice.done):
+            share_only, message = None, 'NFS-e já existia'  # its product NF-e was decided then
+        else:  # before the product NF-e: an NFS-e Asaas already issued for the whole value leaves no room for it
+            share_only, message = request_nfse(config, tx, p), 'NFS-e solicitada'
+        # Asaas only issues NFS-e; the product NF-e (other half) goes to Bling when the company uses it, else stays pending
+        if not service_only(tx):
+            if share_only is not False:  # a redelivery only retries a product NF-e already there
+                product = Invoice.objects.get_or_create(transaction=tx, kind=InvoiceKind.PRODUCT)[0] if share_only \
+                    else Invoice.objects.filter(transaction=tx, kind=InvoiceKind.PRODUCT).first()
+                if product:
+                    from apps.integrations import bling
+                    bling.issue_on_payment(product)
+            else:
+                Invoice.objects.filter(transaction=tx, kind=InvoiceKind.PRODUCT, done=False, bling_id='').delete()
+                message += '; NFS-e de 100% já emitida pelo Asaas: sem NF de produto'
+    return message
+
+
+def issue_after_settle(tx: Transaction, p: dict | None) -> str:
+    """Settled outside the payment webhook (reconciliation, by hand): the same NFs as a paid charge. Never raises:
+    '' when requested, else the reason, kept on the NF until it goes through. Company without Asaas: product NF-e only."""
+    config = AsaasConfig.objects.filter(company_id=tx.company_id).exclude(api_key='').first()
+    if config is None:
+        from apps.integrations import bling
+        bling.issue_on_realized([tx.pk])
+        return ''
+    try:
+        _issue_invoices(config, tx, p)
+        return ''
+    except ValidationError as e:
+        reason = '; '.join(e.messages)
+    except (KeyError, TypeError) as e:  # odd API answer
+        reason = f'resposta inesperada do Asaas: {e}'
+    kind = InvoiceKind.PRODUCT if product_only(tx) else InvoiceKind.SERVICE
+    Invoice.objects.update_or_create(transaction=tx, kind=kind, defaults={'error': reason[:1000]})
+    return reason
+
+
+def issue_on_realized(transaction_ids: list[int]) -> None:
+    """Sale receivables settled by hand (Pix to the account, cash...): their NFs, as for a paid charge. The webhook
+    that follows receive_in_cash (PAYMENT_RECEIVED_IN_CASH) issues nothing, so it is done here, linked to the charge."""
+    txs = Transaction.objects.select_related('company', 'contact', 'series', 'sale__product', 'sale__plan').filter(
+        pk__in=transaction_ids, type=TransactionType.INFLOW, status=TransactionStatus.REALIZED, sale__isnull=False)
+    for tx in txs:
+        p = None
+        if tx.asaas_id:
+            config = AsaasConfig.objects.filter(company_id=tx.company_id).exclude(api_key='').first()
+            try:
+                p = request(config, 'GET', f'/payments/{tx.asaas_id}') if config else None
+            except ValidationError as e:  # never a standalone NFS-e for a charge: it could duplicate the charge's one
+                kind = InvoiceKind.PRODUCT if product_only(tx) else InvoiceKind.SERVICE
+                Invoice.objects.update_or_create(transaction=tx, kind=kind, defaults={'error': '; '.join(e.messages)[:1000]})
+                continue
+        issue_after_settle(tx, p)
 
 
 def request_nfse(config: AsaasConfig, tx: Transaction, p: dict | None) -> bool:

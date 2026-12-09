@@ -273,6 +273,70 @@ class AsaasTests(TestCase):
         finance.bulk_update_transactions_service(user=self.admin, ids=[second.pk], status=TransactionStatus.REALIZED)
         self.assertEqual(len(self.fake.made('POST', f'/payments/{second.asaas_id}/receiveInCash')), 1)
 
+    def test_settled_by_hand_issues_the_same_invoices_as_a_paid_charge(self):
+        self.configure()
+        self.client.post(f'/api/sale/{self.sale.pk}/asaas-charges', headers=self.auth())
+        first = Transaction.objects.filter(sale=self.sale).exclude(asaas_id='').order_by('date').first()
+        finance.update_transaction_service(user=self.admin, transaction_id=first.pk, status=TransactionStatus.REALIZED,
+                                           date=date(2026, 11, 27))
+        nfse = self.fake.made('POST', '/invoices')
+        self.assertEqual(len(nfse), 1)
+        self.assertEqual((nfse[0][2]['payment'], nfse[0][2]['value']), (first.asaas_id, 500.0))  # linked to its charge
+        self.assertEqual(sorted(Invoice.objects.filter(transaction=first).values_list('kind', flat=True)), ['product', 'service'])
+
+        other = finance.create_transaction_service(  # not a sale receivable: no NF asked by itself
+            user=self.admin, company_id=self.company.pk, subgroup_id=self.subgroup.pk, date=date(2026, 11, 20),
+            amount=Decimal('80'), type='inflow', status='planned', contact_id=self.contact.pk)
+        finance.bulk_update_transactions_service(user=self.admin, ids=[other.pk], status=TransactionStatus.REALIZED)
+        self.assertEqual(len(self.fake.made('POST', '/invoices')), 1)
+        self.assertFalse(Invoice.objects.filter(transaction=other).exists())
+
+    def test_settled_by_hand_without_charge_gets_a_standalone_nfse_and_failures_stay_on_the_nf(self):
+        self.configure()
+        down = Transaction.objects.get(reference='Entrada')
+        finance.update_transaction_service(user=self.admin, transaction_id=down.pk, status=TransactionStatus.REALIZED,
+                                           date=date(2026, 11, 26))  # Pix straight to the account
+        body = self.fake.made('POST', '/invoices')[0][2]
+        self.assertEqual((body['externalReference'], body['value']), (f'nfse-tx-{down.pk}', 500.0))
+
+        second = Transaction.objects.filter(sale=self.sale).exclude(reference='Entrada').order_by('date').first()
+
+        def failing(config, method, path, body=None, **query):
+            if method == 'POST' and path == '/invoices':
+                raise ValidationError('Asaas: serviço municipal inválido')
+            return self.fake(config, method, path, body, **query)
+        with patch('apps.integrations.asaas.request', failing):
+            finance.update_transaction_service(user=self.admin, transaction_id=second.pk, status=TransactionStatus.REALIZED,
+                                               date=date(2026, 12, 10))
+        second.refresh_from_db()
+        self.assertEqual(second.status, 'realized')  # settled anyway
+        self.assertEqual(Invoice.objects.get(transaction=second, kind='service').error, 'Asaas: serviço municipal inválido')
+
+    def test_reconciled_charges_issue_their_invoices(self):
+        from apps.integrations import asaas_reconcile
+        self.configure()
+        down = Transaction.objects.get(reference='Entrada')
+        charge = {'id': 'pay_out', 'customer': 'cus_1', 'status': 'RECEIVED', 'value': 1000, 'dueDate': '2026-11-25',
+                  'paymentDate': '2026-11-25', 'clientPaymentDate': '2026-11-25'}
+        with patch('apps.integrations.asaas_reconcile.request', lambda *a, **k: charge), \
+                self.captureOnCommitCallbacks(execute=True):
+            asaas_reconcile.reconcile_apply_service(user=self.admin, company_id=self.company.pk,
+                                                    items=[{'payment_id': 'pay_out', 'transaction_id': down.pk}])
+        nfse = self.fake.made('POST', '/invoices')
+        self.assertEqual(len(nfse), 1)
+        self.assertEqual(nfse[0][2]['payment'], 'pay_out')
+        self.assertTrue(Invoice.objects.filter(transaction=down, kind='product').exists())
+
+        first = Transaction.objects.filter(sale=self.sale).exclude(reference='Entrada').order_by('date').first()
+        customer = {'name': 'Fulano', 'cpfCnpj': self.contact.document}
+        with patch('apps.integrations.asaas_reconcile.request', lambda *a, **k: customer), \
+                self.captureOnCommitCallbacks(execute=True):
+            response = self.hook({'event': 'PAYMENT_RECEIVED', 'payment': {
+                'id': 'pay_auto', 'customer': 'cus_1', 'value': float(first.amount), 'dueDate': first.date.isoformat(),
+                'paymentDate': first.date.isoformat()}})
+        self.assertIn('conciliação automática', response.json()['message'])
+        self.assertEqual(self.fake.made('POST', '/invoices')[-1][2]['payment'], 'pay_auto')
+
     def test_payment_in_a_later_month_keeps_the_competence(self):
         self.configure()
         self.client.post(f'/api/sale/{self.sale.pk}/asaas-charges', headers=self.auth())
@@ -294,9 +358,12 @@ class AsaasTests(TestCase):
         self.assertEqual((part['reference'], part['amount'], part['status']), ('1/2a', '400.00', 'realized'))
         self.assertEqual(Transaction.objects.get(pk=part['id']).sale_id, self.sale.pk)
         self.assertEqual((rest['id'], rest['reference'], rest['date'], rest['status']), (tx.pk, '1/2b', '2026-12-14', 'planned'))
-        self.assertEqual(self.fake.calls[-1][:3], ('PUT', f'/payments/{tx.asaas_id}', {
+        self.assertEqual([c[:3] for c in self.fake.calls if c[0] == 'PUT'][-1], ('PUT', f'/payments/{tx.asaas_id}', {
             'billingType': 'BOLETO', 'dueDate': '2026-12-14', 'value': float(Decimal(rest['amount']))}))
         self.assertFalse([c for c in self.fake.calls if c[1].endswith('/receiveInCash')])  # the paid part had no charge
+        nfse = self.fake.made('POST', '/invoices')  # the paid part, settled outside Asaas: standalone NFS-e
+        self.assertEqual(len(nfse), 1)
+        self.assertEqual(nfse[0][2]['externalReference'], f'nfse-tx-{part["id"]}')
 
     def test_edits_and_deletes_follow_to_asaas(self):
         self.configure()

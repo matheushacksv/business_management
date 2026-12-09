@@ -24,7 +24,7 @@ from django.db.models import Q
 
 from apps.companies.services import list_companies_service
 from apps.finance.models import LEGAL_SUSPENDED, Contact, Transaction, TransactionStatus, TransactionType
-from apps.integrations.asaas import _config, request
+from apps.integrations.asaas import _config, issue_after_settle, request
 from apps.integrations.models import AsaasConfig
 from apps.users.models import User
 
@@ -143,6 +143,12 @@ def _settle(tx: Transaction, p: dict, config) -> None:
     tx.save(update_fields=['asaas_id', 'asaas_url', 'status', 'date', 'amount', 'account', 'flex_due', 'updated_at'])
 
 
+def _issue(tx: Transaction, p: dict, user: User | None) -> None:
+    with pghistory.context(source='asaas_reconcile', **({'user': user.pk} if user else {})):
+        issue_after_settle(Transaction.objects.select_related('company', 'contact', 'series', 'sale__product', 'sale__plan')
+                           .get(pk=tx.pk), p)
+
+
 def reconcile_apply_service(*, user: User, company_id: int, items: list[dict]) -> int:
     """items: [{payment_id, transaction_id}] the person confirmed. Each charge is read again from Asaas."""
     company = list_companies_service(user=user).get(pk=company_id)
@@ -158,6 +164,7 @@ def reconcile_apply_service(*, user: User, company_id: int, items: list[dict]) -
             if tx.asaas_id not in ('', p['id']) or Transaction.objects.filter(asaas_id=p['id']).exclude(pk=tx.pk).exists():
                 raise ValidationError(f'Cobrança {p["id"]} já está ligada a outra parcela')
             _settle(tx, p, config)
+            transaction.on_commit(lambda tx=tx, p=p: _issue(tx, p, user))  # after all are settled: Asaas/Bling calls stay out of the rollback
             contact = tx.contact
             if contact and not contact.document:  # found by name: keep the CPF/CNPJ for next time
                 document = re.sub(r'\D', '', request(config, 'GET', f'/customers/{p["customer"]}').get('cpfCnpj') or '')
@@ -210,7 +217,7 @@ def auto_settle(p: dict) -> Transaction | None:
     """Settles the installment of a paid charge unknown to the system only when it can't be wrong: the customer
     found by CPF/CNPJ (in the Asaas account the charge belongs to), exactly one planned installment of theirs with
     the same amount due within AUTO_DAYS of the charge, and no installment settled by hand for this payment already.
-    Anything else stays for the manual reconciliation. No NF is issued (like the manual one)."""
+    Anything else stays for the manual reconciliation. Its NFs are issued as for a charge made in the system."""
     for config in AsaasConfig.objects.exclude(api_key='').select_related('company'):
         try:  # the customer exists in one account only: that one is the company
             customer = request(config, 'GET', f'/customers/{p["customer"]}')
@@ -234,5 +241,6 @@ def auto_settle(p: dict) -> Transaction | None:
             _settle(options[0], p, config)
             from apps.dunning.services import sync_cards_service
             transaction.on_commit(sync_cards_service)
+            transaction.on_commit(lambda: _issue(options[0], p, None))
         return options[0]
     return None
