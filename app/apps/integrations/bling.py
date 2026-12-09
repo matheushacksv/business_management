@@ -169,7 +169,8 @@ def check_product(config: BlingConfig, invoice: Invoice) -> list[str]:
 def _body(config: BlingConfig, invoice: Invoice) -> dict:
     tx = invoice.transaction
     contact, skus = tx.contact, check_product(config, invoice)
-    amount = (tx.amount * config.percent / 100).quantize(CENT)
+    percent = Decimal('100') if tx.sale and tx.sale.invoice_mode == InvoiceMode.PRODUCT else config.percent
+    amount = (tx.amount * percent / 100).quantize(CENT)
     return {
         'tipo': 1, 'dataOperacao': timezone.localtime().strftime('%Y-%m-%d %H:%M:%S'),
         'naturezaOperacao': {'id': config.nature_id},
@@ -238,8 +239,8 @@ def issue_on_payment(invoice: Invoice) -> None:
 def issue_on_realized(transaction_ids: list[int]) -> None:
     """Sale installment settled by hand: same product NF-e as an Asaas payment (sales whose plan has items only)."""
     txs = (Transaction.objects.filter(pk__in=transaction_ids, status=TransactionStatus.REALIZED, sale__plan__isnull=False,
-                                      sale__invoice_mode=InvoiceMode.SPLIT)  # "Só serviço" contracts have no product NF-e
-           .exclude(sale__plan__nfe_skus=[]))
+                                      sale__invoice_mode__in=[InvoiceMode.SPLIT, InvoiceMode.PRODUCT])
+           .exclude(sale__plan__nfe_skus=[]))  # "Só serviço" contracts have no product NF-e
     for tx in txs:
         invoice, _ = Invoice.objects.get_or_create(transaction=tx, kind=InvoiceKind.PRODUCT)
         issue_on_payment(invoice)

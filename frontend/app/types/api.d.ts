@@ -5936,7 +5936,7 @@ export interface components {
          * InvoiceMode
          * @enum {string}
          */
-        InvoiceMode: "split" | "service";
+        InvoiceMode: "split" | "service" | "product";
         /**
          * SaleStatus
          * @enum {string}

@@ -50,7 +50,7 @@ def legacy_order(order_id=ORDER_ID):
         },
         'Commissions': {
             'charge_amount': 99700, 'product_base_price': 99700, 'kiwify_fee': 5000,
-            'settlement_amount': 90000, 'my_commission': 90000, 'currency': 'BRL',
+            'settlement_amount': 99700, 'my_commission': 90000, 'currency': 'BRL',
         },
     }
 
@@ -156,6 +156,7 @@ class KiwifyTests(TestCase):
         sale = Sale.objects.get()
         self.assertEqual((sale.amount, sale.date, sale.kiwify_order_id), (Decimal('997.00'), date(2026, 12, 9), ORDER_ID))
         self.assertEqual((sale.company, sale.product, sale.plan), (self.company, self.product, self.plan))
+        self.assertEqual(sale.invoice_mode, 'product')
         self.assertEqual((sale.payment_method, sale.installments_count), ('Cartão de crédito', 3))
         self.assertEqual(sale.notes, f'Kiwify: pedido KW-{ORDER_ID[-4:]}')
         self.assertIsNone(sale.contract_signed_at)
@@ -177,10 +178,27 @@ class KiwifyTests(TestCase):
         self.assertFalse(Invoice.objects.exists())
         self.assertFalse(Transaction.objects.exclude(asaas_id='').exists())
         event = WebhookEvent.objects.get()
-        self.assertEqual((event.source, event.key, event.sale, event.message), ('kiwify', ORDER_ID, sale, ''))
+        self.assertEqual((event.source, event.key, event.sale), ('kiwify', ORDER_ID, sale))
+        self.assertEqual(event.message, 'Plano sem itens de NF-e: nota de produto não emitida')
 
         listed = self.api('get', f'/sale/{sale.pk}').json()
         self.assertEqual((listed['kiwify_order_id'], listed['plan_requires_contract']), (ORDER_ID, False))
+
+    def test_approved_order_issues_product_nfe_after_commit(self):
+        self.plan.nfe_skus = ['TREINAMENTO']
+        self.plan.save(update_fields=['nfe_skus'])
+
+        with patch('apps.integrations.bling.issue_on_payment') as issue:
+            with self.captureOnCommitCallbacks(execute=True):
+                response = self.post(legacy_order())
+
+        self.assertEqual(response.json()['status'], 'processed', response.json())
+        sale = Sale.objects.get()
+        self.assertEqual(sale.invoice_mode, 'product')
+        inflow = Transaction.objects.get(type=TransactionType.INFLOW)
+        product = Invoice.objects.get(transaction=inflow, kind='product')
+        issue.assert_called_once_with(product)
+        self.assertNotIn('Plano sem itens de NF-e', response.json()['message'])
 
     def test_duplicate_approved_order_is_ignored(self):
         self.post(legacy_order())
@@ -248,6 +266,20 @@ class KiwifyTests(TestCase):
         second = self.post(refunded)
         self.assertEqual(second.json()['status'], 'ignored')
         self.assertEqual(Transaction.objects.count(), 3)
+
+    def test_refund_warns_when_product_nfe_was_issued(self):
+        self.post(legacy_order())
+        inflow = Transaction.objects.get(type=TransactionType.INFLOW)
+        invoice = Invoice.objects.create(transaction=inflow, kind='product', done=True,
+                                         number='123', issue_date=date(2026, 12, 9))
+        refunded = {**legacy_order(), 'webhook_event_type': 'order_refunded', 'order_status': 'refunded'}
+
+        response = self.post(refunded)
+
+        self.assertEqual(response.json()['status'], 'processed', response.json())
+        self.assertIn('NF-e de produto emitida: cancele ou faça a devolução no Bling', response.json()['message'])
+        invoice.refresh_from_db()
+        self.assertTrue(invoice.done)
 
     def test_refund_without_an_imported_sale_is_ignored(self):
         response = self.post({**legacy_order(), 'webhook_event_type': 'order_refunded', 'order_status': 'refunded'})

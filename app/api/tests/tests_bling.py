@@ -86,6 +86,17 @@ class BlingTests(TestCase):
         self.assertEqual((self.invoice.done, self.invoice.number, self.invoice.bling_id), (True, '000123', '99'))
         self.assertFalse(self.fake.made('POST', '/nfe/99/enviar'))  # already authorized: not sent again
 
+    def test_product_only_invoice_uses_the_whole_installment(self):
+        self.tx.sale.invoice_mode = 'product'
+        self.tx.sale.save(update_fields=['invoice_mode', 'updated_at'])
+
+        bling.issue_service(invoice_id=self.invoice.pk)
+
+        body = self.fake.made('POST', '/nfe')[0][2]
+        self.assertEqual(self.config.percent, Decimal('50'))
+        self.assertEqual([(i['codigo'], i['valor']) for i in body['itens']],
+                         [('AP01', 500.0), ('AP02', 500.0), ('AP03', 500.0), ('AP04', 500.0)])
+
     def test_rejected_then_retry_reuses_the_nfe(self):
         self.fake.status = 4
         bling.issue_service(invoice_id=self.invoice.pk)
@@ -128,6 +139,24 @@ class BlingTests(TestCase):
         self.assertEqual(len(self.fake.made('POST', '/nfe')), 1)
         self.client.patch(f'/api/transaction/{tx.pk}', data={'notes': 'x'}, content_type='application/json', headers=self.auth())
         self.assertEqual(len(self.fake.made('POST', '/nfe')), 1)  # only on the planned -> realized change
+
+    def test_realized_product_only_creates_nfe_and_service_only_does_not(self):
+        self.invoice.delete()
+        sale = self.tx.sale
+        sale.invoice_mode = 'product'
+        sale.save(update_fields=['invoice_mode', 'updated_at'])
+        Transaction.objects.filter(pk=self.tx.pk).update(status='realized')
+
+        bling.issue_on_realized([self.tx.pk])
+
+        product = Invoice.objects.get(transaction=self.tx, kind=InvoiceKind.PRODUCT)
+        self.assertTrue(product.done)
+        other = Transaction.objects.filter(sale=sale).exclude(pk=self.tx.pk).first()
+        sale.invoice_mode = 'service'
+        sale.save(update_fields=['invoice_mode', 'updated_at'])
+        Transaction.objects.filter(pk=other.pk).update(status='realized')
+        bling.issue_on_realized([other.pk])
+        self.assertFalse(Invoice.objects.filter(transaction=other, kind=InvoiceKind.PRODUCT).exists())
 
     def test_webhook_signed_updates_invoice(self):
         self.fake.status = 1

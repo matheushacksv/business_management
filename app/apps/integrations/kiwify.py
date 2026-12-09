@@ -26,6 +26,7 @@ from apps.finance.models import (
     Account,
     Contact,
     ContactKind,
+    InvoiceKind,
     SalePart,
     SubGroup,
     Transaction,
@@ -33,8 +34,9 @@ from apps.finance.models import (
     TransactionType,
 )
 from apps.finance.services import create_transaction_service
+from apps.integrations import bling
 from apps.integrations.models import EventStatus, KiwifyConfig, WebhookEvent
-from apps.sales.models import Plan, Product, Sale, SaleStatus
+from apps.sales.models import InvoiceMode, Plan, Product, Sale, SaleStatus
 from apps.sales.services import create_sale_service
 from apps.users.models import User
 
@@ -81,7 +83,7 @@ class OrderData:
 
     @property
     def fee(self) -> Decimal:
-        if self.net is not None and self.gross is not None:
+        if self.net is not None and self.gross is not None and self.net < self.gross:
             return self.gross - self.net
         return self.direct_fee or Decimal('0')
 
@@ -157,9 +159,10 @@ def parse_order(payload: dict) -> OrderData:
     gross = cents_to_money(_first(commissions, 'charge_amount', 'product_base_price'))
     if gross is None:
         gross = cents_to_money(payment.get('charge_amount'))
-    net = cents_to_money(_first(payment, 'net_amount', 'settlement_amount'))
+    # my_commission is what the producer keeps; Kiwify's real payloads repeat the gross in settlement_amount
+    net = cents_to_money(commissions.get('my_commission'))
     if net is None:
-        net = cents_to_money(commissions.get('settlement_amount'))
+        net = cents_to_money(_first(payment, 'net_amount', 'settlement_amount'))
     direct_fee = cents_to_money(commissions.get('kiwify_fee'))
     if direct_fee is None:
         direct_fee = cents_to_money(payment.get('fee'))
@@ -334,7 +337,8 @@ def _import_approved(data: OrderData, config: KiwifyConfig) -> tuple[Sale, list[
             user=user, company_id=config.company_id, date=day, amount=data.gross,
             contact_id=contact.pk, product_id=config.product_id, plan_id=config.plan_id,
             payment_method=data.payment_method, installments_count=data.installments,
-            notes=f'Kiwify: pedido {data.order_ref}', kiwify_order_id=data.order_id, notify_form=False,
+            notes=f'Kiwify: pedido {data.order_ref}', kiwify_order_id=data.order_id,
+            invoice_mode=InvoiceMode.PRODUCT, notify_form=False,
         )
         inflow = create_transaction_service(
             user=user, company_id=config.company_id, subgroup_id=config.revenue_subgroup_id,
@@ -342,6 +346,9 @@ def _import_approved(data: OrderData, config: KiwifyConfig) -> tuple[Sale, list[
             type=TransactionType.INFLOW, status=TransactionStatus.REALIZED, reference=_reference('Kiwify', data),
         )
         _link_sale(inflow, sale, SalePart.INSTALLMENT)
+        transaction.on_commit(lambda: bling.issue_on_realized([inflow.pk]))
+        if not config.plan.nfe_skus:
+            warnings.append('Plano sem itens de NF-e: nota de produto não emitida')
         if data.fee > 0:
             create_transaction_service(
                 user=user, company_id=config.company_id, subgroup_id=config.fee_subgroup_id,
@@ -373,7 +380,11 @@ def _reverse(data: OrderData, sale: Sale, config: KiwifyConfig, *, chargeback: b
             _link_sale(reversal, sale)
             sale.status = SaleStatus.CANCELED
             sale.save(update_fields=['status', 'updated_at'])
-    return sale, True, ['Confira se a Kiwify devolveu a taxa']
+        warnings = ['Confira se a Kiwify devolveu a taxa']
+        if sale.receivables.filter(type=TransactionType.INFLOW, invoices__kind=InvoiceKind.PRODUCT,
+                                   invoices__done=True).exists():
+            warnings.append('NF-e de produto emitida: cancele ou faça a devolução no Bling')
+    return sale, True, warnings
 
 
 # Processing

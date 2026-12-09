@@ -22570,7 +22570,8 @@
    "InvoiceMode": {
     "enum": [
      "split",
-     "service"
+     "service",
+     "product"
     ],
     "title": "InvoiceMode",
     "type": "string"

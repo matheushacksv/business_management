@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
 
+from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 from ninja_jwt.tokens import AccessToken
 
@@ -9,6 +10,7 @@ from api.tests.tests_sales import MEMORY_STORAGES
 from apps.companies.models import Company
 from apps.finance import services as finance
 from apps.finance.models import Contact, Group, Invoice, Transaction, TransactionStatus
+from apps.integrations import asaas
 from apps.integrations.models import AsaasConfig, WebhookEvent
 from apps.sales import services as sales
 from apps.sales.models import Product, Sale
@@ -75,6 +77,27 @@ class AsaasTests(TestCase):
     def hook(self, payload, token=None):
         return self.client.post('/api/webhooks/asaas', data=payload, content_type='application/json',
                                 headers={'asaas-access-token': token or AsaasConfig.objects.get().webhook_token})
+
+    def test_product_only_payment_skips_nfse_and_issues_product_nfe(self):
+        self.configure()
+        Sale.objects.filter(pk=self.sale.pk).update(invoice_mode='product')
+        self.client.post(f'/api/sale/{self.sale.pk}/asaas-charges', headers=self.auth())
+        down = Transaction.objects.get(reference='Entrada')
+        paid = {'event': 'PAYMENT_RECEIVED', 'payment': {'id': down.asaas_id, 'value': 1000, 'paymentDate': '2026-11-24'}}
+
+        with patch('apps.integrations.bling.issue_on_payment') as issue:
+            response = self.hook(paid)
+
+        self.assertEqual(response.json()['status'], 'processed', response.json())
+        self.assertIn('NF-e de produto', response.json()['message'])
+        self.assertFalse(self.fake.made('POST', '/invoices'))
+        self.assertFalse(Invoice.objects.filter(transaction=down, kind='service').exists())
+        product = Invoice.objects.get(transaction=down, kind='product')
+        issue.assert_called_once_with(product)
+        with self.assertRaisesMessage(ValidationError, 'Venda com nota só de produto não emite NFS-e'):
+            finance.create_invoice_service(user=self.admin, transaction_id=down.pk, kind='service')
+        with self.assertRaisesMessage(ValidationError, 'Venda com nota só de produto não emite NFS-e'):
+            asaas.request_nfse(AsaasConfig.objects.get(), down, None)
 
     def test_service_only_contract_invoices_the_whole_installment(self):
         self.configure()
