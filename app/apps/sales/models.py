@@ -87,6 +87,7 @@ class Salesperson(models.Model):
 class InvoiceMode(models.TextChoices):
     SPLIT = 'split', 'Serviço + produto'  # NFS-e for the configured % (Asaas), product NF-e for the rest (Bling)
     SERVICE = 'service', 'Só serviço'      # older contracts: one NFS-e for the whole installment
+    PRODUCT = 'product', 'Só produto'      # one product NF-e for the whole installment, no NFS-e
 
 
 class SaleStatus(models.TextChoices):

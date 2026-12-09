@@ -319,22 +319,28 @@ def _paid(p: dict) -> tuple[str, str]:
             tx.save(update_fields=['status', 'date', 'account', 'flex_due', 'updated_at'])
             from apps.dunning.services import sync_cards_service
             transaction.on_commit(sync_cards_service)  # paid: the dunning card closes now, not on the next board load
-        invoice = Invoice.objects.filter(transaction=tx, kind=InvoiceKind.SERVICE).first()
-        if invoice and (invoice.asaas_id or invoice.done):
-            share_only, message = None, 'Parcela baixada; NFS-e já existia'  # its product NF-e was decided then
-        else:  # before the product NF-e: an NFS-e Asaas already issued for the whole value leaves no room for it
-            share_only, message = request_nfse(config, tx, p), 'Parcela baixada; NFS-e solicitada'
-        # Asaas only issues NFS-e; the product NF-e (other half) goes to Bling when the company uses it, else stays pending
-        if not service_only(tx):
-            if share_only is not False:  # a redelivery only retries a product NF-e already there
-                product = Invoice.objects.get_or_create(transaction=tx, kind=InvoiceKind.PRODUCT)[0] if share_only \
-                    else Invoice.objects.filter(transaction=tx, kind=InvoiceKind.PRODUCT).first()
-                if product:
-                    from apps.integrations import bling
-                    bling.issue_on_payment(product)
-            else:
-                Invoice.objects.filter(transaction=tx, kind=InvoiceKind.PRODUCT, done=False, bling_id='').delete()
-                message += '; NFS-e de 100% já emitida pelo Asaas: sem NF de produto'
+        if product_only(tx):
+            product = Invoice.objects.get_or_create(transaction=tx, kind=InvoiceKind.PRODUCT)[0]
+            from apps.integrations import bling
+            bling.issue_on_payment(product)
+            message = 'Parcela baixada; NF-e de produto solicitada'
+        else:
+            invoice = Invoice.objects.filter(transaction=tx, kind=InvoiceKind.SERVICE).first()
+            if invoice and (invoice.asaas_id or invoice.done):
+                share_only, message = None, 'Parcela baixada; NFS-e já existia'  # its product NF-e was decided then
+            else:  # before the product NF-e: an NFS-e Asaas already issued for the whole value leaves no room for it
+                share_only, message = request_nfse(config, tx, p), 'Parcela baixada; NFS-e solicitada'
+            # Asaas only issues NFS-e; the product NF-e (other half) goes to Bling when the company uses it, else stays pending
+            if not service_only(tx):
+                if share_only is not False:  # a redelivery only retries a product NF-e already there
+                    product = Invoice.objects.get_or_create(transaction=tx, kind=InvoiceKind.PRODUCT)[0] if share_only \
+                        else Invoice.objects.filter(transaction=tx, kind=InvoiceKind.PRODUCT).first()
+                    if product:
+                        from apps.integrations import bling
+                        bling.issue_on_payment(product)
+                else:
+                    Invoice.objects.filter(transaction=tx, kind=InvoiceKind.PRODUCT, done=False, bling_id='').delete()
+                    message += '; NFS-e de 100% já emitida pelo Asaas: sem NF de produto'
     return EventStatus.PROCESSED, message
 
 
@@ -346,6 +352,8 @@ def request_nfse(config: AsaasConfig, tx: Transaction, p: dict | None) -> bool:
     A charge made on Asaas may carry its own NFS-e for the whole value (installment plan with automatic NF): still
     SCHEDULED it is cancelled and ours (the share) requested; already issued it stays, and False comes back: the
     installment is fully invoiced, a product NF-e on top would pay the taxes twice."""
+    if product_only(tx):
+        raise ValidationError('Venda com nota só de produto não emite NFS-e')
     origin = {'payment': p['id']} if p else {'externalReference': f'nfse-tx-{tx.pk}'}
     value = Decimal(str(p['value'])) if p else tx.amount
     over = lambda i: Decimal(str(i.get('value') or 0)) > _share_value(tx, config, value) + CENT  # noqa: E731
@@ -399,6 +407,11 @@ def _updated(p: dict) -> tuple[str, str]:
     with pghistory.context(source='asaas'):
         tx.save(update_fields=['date', 'amount', 'flex_due', 'updated_at'])
     return EventStatus.PROCESSED, f'Vencimento {date:%d/%m/%Y}, valor {amount}'
+
+
+def product_only(tx: Transaction) -> bool:
+    """Product-only contracts: one NF-e covers the whole installment, no NFS-e."""
+    return tx.sale is not None and tx.sale.invoice_mode == InvoiceMode.PRODUCT  # type:ignore
 
 
 def service_only(tx: Transaction) -> bool:

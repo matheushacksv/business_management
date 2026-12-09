@@ -21,6 +21,7 @@ from apps.finance.models import (
     CUSTOMER_REQUIRED, TRANSFER_SUBGROUP_NAME, Account, Contact, ContactKind, Group, Invoice, InvoiceKind, InvoiceShare, LEGAL_SUSPENDED, SalePart, SeriesKind, SubGroup, Transaction,
     TransactionSeries, TransactionStatus, TransactionType, Transfer,
 )
+from apps.sales.models import InvoiceMode
 from apps.users.models import User
 
 # Subgroups services
@@ -716,6 +717,9 @@ def _validate_invoice(invoice: Invoice) -> None:
 
 
 def _save_invoice(user: User, invoice: Invoice, update_fields=None) -> Invoice:
+    if invoice.kind == InvoiceKind.SERVICE and invoice.transaction.sale_id \
+            and invoice.transaction.sale.invoice_mode == InvoiceMode.PRODUCT:
+        raise ValidationError('Venda com nota só de produto não emite NFS-e')
     _validate_invoice(invoice)
     try:
         with transaction.atomic(), pghistory.context(user=user.pk):
