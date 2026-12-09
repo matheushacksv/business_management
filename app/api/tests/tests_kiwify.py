@@ -132,7 +132,20 @@ class KiwifyTests(TestCase):
                                           content_type='application/json').status_code, 401)
         KiwifyConfig.objects.filter(pk=1).update(token='')
         self.assertEqual(self.post(raw, token='').status_code, 401)
-        self.assertEqual(WebhookEvent.objects.count(), 1)
+
+        processed = WebhookEvent.objects.get(key='9b1c2d3e-0000-4000-8000-000000000001')
+        rejected = list(WebhookEvent.objects.filter(key='recusado').order_by('id'))
+        self.assertEqual(len(rejected), 3)
+        self.assertEqual([e.status for e in rejected], ['error'] * 3)
+        self.assertIn('sem o parâmetro signature', rejected[0].message)
+        self.assertIn('Assinatura inválida', rejected[1].message)
+        self.assertEqual(rejected[1].payload['query_keys'], ['signature'])
+        self.assertEqual(rejected[1].payload['body']['order_status'], 'paid')
+        self.assertIn('não configurado', rejected[2].message)
+        self.assertFalse(Sale.objects.exclude(pk=processed.sale_id).exists())
+
+        response = self.client.post(f'/api/integrations/events/{rejected[1].pk}/reprocess', headers=self.auth(self.admin))
+        self.assertEqual(response.status_code, 400, response.content)
 
     @patch('apps.integrations.openwa.send_text')
     def test_approved_legacy_order_creates_sale_and_realized_cash_movements(self, whatsapp):

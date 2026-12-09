@@ -66,7 +66,8 @@ def update_pipedrive_config(request, data: PipedriveConfigIn):
 @router.post('/webhooks/kiwify', auth=None, throttle=[AnonRateThrottle('60/m')],
              response={200: WebhookResult, 401: dict})
 def kiwify_webhook(request):
-    if not kiwify.authenticate(request.body, request.GET.get('signature')):
+    if reason := kiwify.authenticate(request.body, request.GET.get('signature')):
+        kiwify.reject_event_service(reason=reason, body=request.body, query_keys=sorted(request.GET.keys()))
         return 401, {'detail': 'Invalid signature'}
     try:
         payload = json.loads(request.body or b'{}')
