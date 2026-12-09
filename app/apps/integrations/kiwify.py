@@ -7,6 +7,7 @@ cents-to-money conversion in one place so a real delivery can confirm the assump
 import datetime as dt
 import hashlib
 import hmac
+import json
 import logging
 import re
 from dataclasses import dataclass, field
@@ -40,6 +41,7 @@ from apps.users.models import User
 logger = logging.getLogger(__name__)
 CENT = Decimal('0.01')
 SOURCE = 'kiwify'
+REJECTED_KEY = 'recusado'
 APPROVED = {'order_approved', 'paid'}
 REFUNDED = {'order_refunded', 'refunded'}
 CHARGEBACK = {'chargeback', 'chargedback'}
@@ -203,12 +205,17 @@ def parse_order(payload: dict) -> OrderData:
 # Settings and authentication
 
 
-def authenticate(body: bytes, signature: str | None) -> bool:
+def authenticate(body: bytes, signature: str | None) -> str | None:
+    """Returns why the delivery is rejected, or None when the signature matches."""
     token = KiwifyConfig.get().token
-    if not token or not signature:
-        return False
+    if not token:
+        return 'Token da Kiwify não configurado no sistema'
+    if not signature:
+        return 'Requisição sem o parâmetro signature'
     expected = hmac.new(token.encode(), body, hashlib.sha1).hexdigest()
-    return hmac.compare_digest(signature.strip().lower().encode(), expected.encode())
+    if not hmac.compare_digest(signature.strip().lower().encode(), expected.encode()):
+        return 'Assinatura inválida: confira se o token salvo é o mesmo do webhook na Kiwify'
+    return None
 
 
 def save_config_service(
@@ -385,8 +392,22 @@ def receive_event_service(*, payload: dict, payload_error: str | None = None) ->
     return process_event_service(event=event)
 
 
+def reject_event_service(*, reason: str, body: bytes, query_keys: list[str]) -> WebhookEvent:
+    """Logs a delivery that failed authentication so it can be diagnosed; it is never processed."""
+    try:
+        content = json.loads(body or b'{}')
+    except ValueError:
+        content = body[:5000].decode(errors='replace')
+    return WebhookEvent.objects.create(
+        source=SOURCE, key=REJECTED_KEY, status=EventStatus.ERROR, message=reason, processed_at=timezone.now(),
+        payload={'rejected': reason, 'query_keys': query_keys, 'body': content},
+    )
+
+
 def process_event_service(*, event: WebhookEvent) -> WebhookEvent:
     """Never raises for a delivery: Kiwify gets 200 and the outcome remains available for reprocessing."""
+    if event.key == REJECTED_KEY and 'rejected' in event.payload:
+        raise ValidationError('Requisição recusada pela assinatura não pode ser reprocessada; reenvie pela Kiwify')
     try:
         data = parse_order(event.payload)
         if data.kind == 'ignored':
