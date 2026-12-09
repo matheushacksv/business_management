@@ -23,6 +23,39 @@ class PipedriveConfigIn(Schema):
     subgroup_id: int | None
 
 
+class KiwifyConfigOut(Schema):
+    has_token: bool
+    webhook_url: str
+    user_id: int | None
+    user_email: str | None
+    company_id: int | None
+    company_name: str | None
+    account_id: int | None
+    account_name: str | None
+    revenue_subgroup_id: int | None
+    revenue_subgroup_name: str | None
+    fee_subgroup_id: int | None
+    fee_subgroup_name: str | None
+    fee_contact_id: int | None
+    fee_contact_name: str | None
+    product_id: int | None
+    product_name: str | None
+    plan_id: int | None
+    plan_name: str | None
+
+
+class KiwifyConfigIn(Schema):
+    token: str | None = Field(None, max_length=200)  # write-only; empty keeps the current one
+    user_id: int | None = None
+    company_id: int | None = None
+    account_id: int | None = None
+    revenue_subgroup_id: int | None = None
+    fee_subgroup_id: int | None = None
+    fee_contact_id: int | None = None
+    product_id: int | None = None
+    plan_id: int | None = None
+
+
 class AsaasConfigOut(Schema):
     company_id: int
     company_name: str

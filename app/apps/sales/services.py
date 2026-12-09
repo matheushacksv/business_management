@@ -82,8 +82,10 @@ def _skus(skus: list[str]) -> list[str]:
     return [s.strip() for s in skus if s.strip()]
 
 
-def create_plan_service(*, name: str, nfe_skus: list[str] | None = None, deliverables: str = '', handouts: str = '') -> Plan:
-    return _create_named(Plan, name=name, nfe_skus=_skus(nfe_skus or []), deliverables=deliverables.strip(), handouts=handouts.strip())
+def create_plan_service(*, name: str, requires_contract: bool = True, nfe_skus: list[str] | None = None,
+                        deliverables: str = '', handouts: str = '') -> Plan:
+    return _create_named(Plan, name=name, requires_contract=requires_contract, nfe_skus=_skus(nfe_skus or []),
+                         deliverables=deliverables.strip(), handouts=handouts.strip())
 
 
 def list_plans_service(*, active: bool | None = None):
@@ -212,6 +214,8 @@ def _sync_role_commissions(sale: Sale, previous: dict[str, int | None], values: 
 
 
 def _send_form_automatically(user: User, sale: Sale) -> None:
+    if sale.plan_id and not sale.plan.requires_contract:
+        return
     from apps.sales.contract_form import send_form_automatically  # contract_form imports this module
     send_form_automatically(user, sale)
 
@@ -447,6 +451,7 @@ def _commissions_for(user: User):
         first_payment=Case(
             When(sale__isnull=True, then='date'),
             When(payment__isnull=False, then=Subquery(legacy)),
+            When(paid_on__isnull=False, sale__plan__requires_contract=False, then='paid_on'),
             When(paid_on__isnull=False, contract_date__isnull=False, then=Greatest('paid_on', 'contract_date')),
             default=Value(None), output_field=DateField()),
         sale_month=TruncMonth('sale__date', output_field=DateField()),

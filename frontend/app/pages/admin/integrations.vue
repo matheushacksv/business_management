@@ -53,7 +53,7 @@ const BODY_TEMPLATE = JSON.stringify({
   plan: '', notes: '', signed_date: '', down_payment: '', down_payment_date: '', first_installment_date: '',
 }, null, 2)
 
-const TABS = [{ label: 'Pipedrive', value: 'pipedrive' }, { label: 'Asaas', value: 'asaas' }, { label: 'Bling', value: 'bling' }, { label: 'API4COM', value: 'api4com' }, { label: 'ZapSign', value: 'zapsign' }, { label: 'Meta Ads', value: 'meta-ads' }, { label: 'WhatsApp', value: 'whatsapp' }]
+const TABS = [{ label: 'Pipedrive', value: 'pipedrive' }, { label: 'Kiwify', value: 'kiwify' }, { label: 'Asaas', value: 'asaas' }, { label: 'Bling', value: 'bling' }, { label: 'API4COM', value: 'api4com' }, { label: 'ZapSign', value: 'zapsign' }, { label: 'Meta Ads', value: 'meta-ads' }, { label: 'WhatsApp', value: 'whatsapp' }]
 const route = useRoute()
 const tab = ref(String(route.query.tab ?? 'pipedrive'))  // ?tab=bling: back from the Bling authorization
 
@@ -117,7 +117,9 @@ const columns: TableColumn<Event>[] = [
   { accessorKey: 'key', header: 'Origem', cell: ({ row }) => h('div', [
     h('p', { class: 'text-highlighted' }, row.original.source === 'asaas' ? `Asaas · ${row.original.payload.event ?? '—'}`
       : row.original.source === 'api4com' ? `API4COM · ${row.original.payload.called ?? '—'}`
-      : row.original.source === 'bling' ? `Bling · ${row.original.payload.event ?? '—'}` : String(row.original.payload.person_name ?? '—')),
+      : row.original.source === 'bling' ? `Bling · ${row.original.payload.event ?? '—'}`
+      : row.original.source === 'kiwify' ? `Kiwify · ${row.original.payload.webhook_event_type ?? row.original.payload.status ?? row.original.payload.order_status ?? '—'}`
+      : String(row.original.payload.person_name ?? '—')),
     h('p', { class: 'text-xs text-dimmed' }, `#${row.original.key}`),
   ]) },
   { accessorKey: 'status', header: 'Status', cell: ({ row }) => h(UBadge, { ...LABEL[row.original.status], variant: 'subtle' }) },
@@ -164,6 +166,7 @@ const columns: TableColumn<Event>[] = [
       <UButton label="Copiar modelo do JSON" icon="i-lucide-braces" color="neutral" variant="outline" size="sm" class="mt-4"
                @click="copy(BODY_TEMPLATE)" />
     </SPanel>
+    <IntegrationsKiwify v-else-if="tab === 'kiwify'" />
     <IntegrationsAsaas v-else-if="tab === 'asaas'" />
     <IntegrationsBling v-else-if="tab === 'bling'" />
     <IntegrationsApi4com v-else-if="tab === 'api4com'" />

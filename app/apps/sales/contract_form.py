@@ -293,7 +293,9 @@ def send_contract_form_service(*, user: User, sale_id: int, base_url: str | None
 
 def send_form_automatically(user: User, sale: Sale) -> str | None:
     """Sends the form link when enabled and possible: nothing happens (logged) while the WhatsApp config is incomplete,
-    the sale has no contact with a phone or the link was already sent. Returns why a real attempt failed. Never raises."""
+    the plan needs no contract, the sale has no contact with a phone or the link was already sent. Never raises."""
+    if sale.plan_id and not sale.plan.requires_contract:
+        return None
     config = WhatsAppConfig.get()
     contact = Contact.objects.filter(pk=sale.contact_id).first() if sale.contact_id else None
     if not config.auto_form or contact is None or not re.sub(r'\D', '', contact.phone):

@@ -338,6 +338,9 @@ def reprocess_event_service(*, event_id: int, payload: dict | None = None) -> We
         if event.source != 'pipedrive' or event.status != EventStatus.ERROR:
             raise ValidationError('Só dá para editar negócio do Pipedrive com erro')
         event.payload = payload
+    if event.source == 'kiwify':
+        from apps.integrations import kiwify
+        return kiwify.process_event_service(event=event)
     if event.source == 'asaas':
         from apps.integrations import asaas
         return asaas.process_event_service(event=event)
