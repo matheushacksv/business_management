@@ -30,6 +30,7 @@ class Plan(models.Model):
 
     name = models.CharField(max_length=120)
     active = models.BooleanField(default=True)
+    requires_contract = models.BooleanField(default=True)
     nfe_skus = models.JSONField(default=list, blank=True)
     deliverables = models.TextField(blank=True)  # contract: one item per line
     handouts = models.TextField(blank=True)  # contract: one apostila per line
@@ -128,6 +129,7 @@ class Sale(models.Model):
     contract_extras = models.TextField(blank=True)  # bonuses / additional items of the contract, one per line
     contract_signed_at = models.DateTimeField(null=True, blank=True)  # signed contract: required to release commissions
     pipedrive_id = models.PositiveBigIntegerField(null=True, blank=True, unique=True)  # deal id (import dedupe)
+    kiwify_order_id = models.CharField(max_length=64, blank=True)  # Kiwify order id (import dedupe)
     # Meta ad click that generated the lead (sent by the deal webhook); `ad_id` comes from the utm_content
     fbclid = models.CharField(max_length=500, blank=True)
     utm_content = models.CharField(max_length=255, blank=True)
@@ -142,6 +144,8 @@ class Sale(models.Model):
         indexes = [models.Index(fields=['company', 'date'])]
         constraints = [
             models.CheckConstraint(condition=models.Q(amount__gt=Decimal('0')), name='sale_amount_positive'),
+            models.UniqueConstraint(fields=['kiwify_order_id'], condition=~models.Q(kiwify_order_id=''),
+                                    name='unique_sale_kiwify_order_id'),
         ]
 
     def __str__(self):

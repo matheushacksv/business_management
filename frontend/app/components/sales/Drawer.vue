@@ -211,6 +211,8 @@ async function saved() {
         </template>
 
         <SalesCommissions v-else-if="tab === 'commissions'" :sale-id="sale.id!" />
+        <UAlert v-else-if="tab === 'contract' && !sale.plan_requires_contract" title="Plano sem contrato"
+                description="Este plano não exige formulário, contrato ou assinatura." icon="i-lucide-file-minus" color="neutral" variant="subtle" />
         <SalesContract v-else-if="tab === 'contract'" :sale="sale" :editable="canChange" @changed="load(); emit('changed')" />
         <AppHistory v-else target="sale" :target-id="sale.id!" />
       </div>

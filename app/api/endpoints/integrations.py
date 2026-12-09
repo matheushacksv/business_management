@@ -5,17 +5,19 @@ from django.core.exceptions import ValidationError
 from django.shortcuts import redirect
 from ninja import Query, Router
 from ninja.pagination import PageNumberPagination, paginate
+from ninja.throttling import AnonRateThrottle
 
 from api.schemas.integrations_dto import (
     AsaasConfigIn, AsaasConfigOut, BlingConfigIn, BlingConfigOut, BlingNatureOut, CallOut, ChargesOut, CredentialsOut,
     EventOut, WhatsAppConfigIn, WhatsAppConfigOut, WhatsAppTestIn, PhoneLineIn, PhoneLineOut, PipedriveConfigIn, PipedriveConfigOut, ReconcileApplyIn, ReconcileApplyOut,
     MapCustomerIn, MetaAdsConfigIn, MetaAdsConfigOut, ReconcileParams, EventIn, ReconcileRowOut, UrlOut, WebhookResult, ZapSignConfigIn, ZapSignConfigOut,
+    KiwifyConfigIn, KiwifyConfigOut,
 )
 from apps.companies.models import Company
 from apps.finance.models import SubGroup
 from apps.finance.services import _check_refs
-from apps.integrations import api4com, asaas, asaas_reconcile, bling, meta_ads, openwa, services, zapsign
-from apps.integrations.models import AsaasConfig, BlingConfig, Call, MetaAdsConfig, PhoneLine, PipedriveConfig, WebhookEvent, WhatsAppConfig, ZapSignConfig
+from apps.integrations import api4com, asaas, asaas_reconcile, bling, kiwify, meta_ads, openwa, services, zapsign
+from apps.integrations.models import AsaasConfig, BlingConfig, Call, KiwifyConfig, MetaAdsConfig, PhoneLine, PipedriveConfig, WebhookEvent, WhatsAppConfig, ZapSignConfig
 from apps.users.permissions import CHANGE, VIEW, check_permission, require_permission
 
 router = Router(tags=['Integrations'])
@@ -57,6 +59,46 @@ def update_pipedrive_config(request, data: PipedriveConfigIn):
     config.subgroup_id = data.subgroup_id
     config.save()
     return config
+
+
+# Kiwify: HMAC-SHA1 of the raw body in ?signature=; processing errors stay on the event and still return 200
+
+@router.post('/webhooks/kiwify', auth=None, throttle=[AnonRateThrottle('60/m')],
+             response={200: WebhookResult, 401: dict})
+def kiwify_webhook(request):
+    if not kiwify.authenticate(request.body, request.GET.get('signature')):
+        return 401, {'detail': 'Invalid signature'}
+    try:
+        payload = json.loads(request.body or b'{}')
+    except ValueError:
+        return kiwify.receive_event_service(payload={}, payload_error='Corpo deve ser um JSON válido')
+    if not isinstance(payload, dict):
+        return kiwify.receive_event_service(payload={}, payload_error='Corpo deve ser um objeto JSON')
+    return kiwify.receive_event_service(payload=payload)
+
+
+def _kiwify_out(request, config: KiwifyConfig) -> dict:
+    return {
+        'has_token': bool(config.token), 'webhook_url': request.build_absolute_uri('/api/webhooks/kiwify'),
+        **{f'{field}_id': getattr(config, f'{field}_id') for field in (
+            'user', 'company', 'account', 'revenue_subgroup', 'fee_subgroup', 'fee_contact', 'product', 'plan')},
+        'user_email': config.user.email if config.user else None,
+        **{f'{field}_name': getattr(getattr(config, field), 'name', None) for field in (
+            'company', 'account', 'revenue_subgroup', 'fee_subgroup', 'fee_contact', 'product', 'plan')},
+    }
+
+
+@router.get('/integrations/kiwify', response=KiwifyConfigOut)
+@require_permission('users', VIEW)
+def get_kiwify_config(request):
+    return _kiwify_out(request, KiwifyConfig.get())
+
+
+@router.put('/integrations/kiwify', response=KiwifyConfigOut)
+@require_permission('users', CHANGE)
+def update_kiwify_config(request, data: KiwifyConfigIn):
+    config = kiwify.save_config_service(**data.dict())
+    return _kiwify_out(request, config)
 
 
 @router.post('/integrations/pipedrive/credentials', response=CredentialsOut)

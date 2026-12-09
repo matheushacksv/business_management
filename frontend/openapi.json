@@ -12638,6 +12638,102 @@
     ]
    }
   },
+  "/api/webhooks/kiwify": {
+   "post": {
+    "operationId": "api_endpoints_integrations_kiwify_webhook",
+    "summary": "Kiwify Webhook",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WebhookResult"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response",
+         "type": "object"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Integrations"
+    ]
+   }
+  },
+  "/api/integrations/kiwify": {
+   "get": {
+    "operationId": "api_endpoints_integrations_get_kiwify_config",
+    "summary": "Get Kiwify Config",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KiwifyConfigOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Integrations"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "put": {
+    "operationId": "api_endpoints_integrations_update_kiwify_config",
+    "summary": "Update Kiwify Config",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KiwifyConfigOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Integrations"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KiwifyConfigIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/integrations/pipedrive/credentials": {
    "post": {
     "operationId": "api_endpoints_integrations_generate_pipedrive_credentials",
@@ -21381,6 +21477,11 @@
       "title": "Active",
       "type": "boolean"
      },
+     "requires_contract": {
+      "default": true,
+      "title": "Requires Contract",
+      "type": "boolean"
+     },
      "nfe_skus": {
       "anyOf": [
        {
@@ -21427,6 +21528,11 @@
       "minLength": 1,
       "title": "Name",
       "type": "string"
+     },
+     "requires_contract": {
+      "default": true,
+      "title": "Requires Contract",
+      "type": "boolean"
      },
      "nfe_skus": {
       "default": [],
@@ -21477,6 +21583,17 @@
        }
       ],
       "title": "Active"
+     },
+     "requires_contract": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Requires Contract"
      },
      "nfe_skus": {
       "anyOf": [
@@ -21934,6 +22051,10 @@
       ],
       "title": "Plan Name"
      },
+     "plan_requires_contract": {
+      "title": "Plan Requires Contract",
+      "type": "boolean"
+     },
      "salesperson_id": {
       "anyOf": [
        {
@@ -22127,6 +22248,18 @@
       ],
       "title": "Contract Signed At"
      },
+     "kiwify_order_id": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kiwify Order Id"
+     },
      "created_at": {
       "format": "date-time",
       "title": "Created At",
@@ -22143,6 +22276,7 @@
      "contact_id",
      "product_id",
      "plan_id",
+     "plan_requires_contract",
      "salesperson_id",
      "delivery_responsible_id",
      "scheduler_id",
@@ -28756,6 +28890,322 @@
      "subgroup_id"
     ],
     "title": "PipedriveConfigIn",
+    "type": "object"
+   },
+   "KiwifyConfigOut": {
+    "properties": {
+     "has_token": {
+      "title": "Has Token",
+      "type": "boolean"
+     },
+     "webhook_url": {
+      "title": "Webhook Url",
+      "type": "string"
+     },
+     "user_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Id"
+     },
+     "user_email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Email"
+     },
+     "company_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     },
+     "company_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Name"
+     },
+     "account_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account Id"
+     },
+     "account_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account Name"
+     },
+     "revenue_subgroup_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Revenue Subgroup Id"
+     },
+     "revenue_subgroup_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Revenue Subgroup Name"
+     },
+     "fee_subgroup_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fee Subgroup Id"
+     },
+     "fee_subgroup_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fee Subgroup Name"
+     },
+     "fee_contact_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fee Contact Id"
+     },
+     "fee_contact_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fee Contact Name"
+     },
+     "product_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Id"
+     },
+     "product_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Name"
+     },
+     "plan_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan Id"
+     },
+     "plan_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan Name"
+     }
+    },
+    "required": [
+     "has_token",
+     "webhook_url",
+     "user_id",
+     "user_email",
+     "company_id",
+     "company_name",
+     "account_id",
+     "account_name",
+     "revenue_subgroup_id",
+     "revenue_subgroup_name",
+     "fee_subgroup_id",
+     "fee_subgroup_name",
+     "fee_contact_id",
+     "fee_contact_name",
+     "product_id",
+     "product_name",
+     "plan_id",
+     "plan_name"
+    ],
+    "title": "KiwifyConfigOut",
+    "type": "object"
+   },
+   "KiwifyConfigIn": {
+    "properties": {
+     "token": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Token"
+     },
+     "user_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Id"
+     },
+     "company_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     },
+     "account_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account Id"
+     },
+     "revenue_subgroup_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Revenue Subgroup Id"
+     },
+     "fee_subgroup_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fee Subgroup Id"
+     },
+     "fee_contact_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fee Contact Id"
+     },
+     "product_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Id"
+     },
+     "plan_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan Id"
+     }
+    },
+    "title": "KiwifyConfigIn",
     "type": "object"
    },
    "CredentialsOut": {

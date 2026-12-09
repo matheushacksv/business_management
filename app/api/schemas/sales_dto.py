@@ -19,12 +19,14 @@ class ProductPatch(Schema):
 
 
 class PlanCreate(NamedCreate):
+    requires_contract: bool = True
     nfe_skus: list[str] = []
     deliverables: str = ''
     handouts: str = ''
 
 
 class PlanPatch(ProductPatch):
+    requires_contract: bool | None = None
     nfe_skus: list[str] | None = None
     deliverables: str | None = None
     handouts: str | None = None
@@ -63,7 +65,7 @@ class ProductOut(ModelSchema):
 class PlanOut(ModelSchema):
     class Meta:
         model = Plan
-        fields = ['id', 'name', 'active', 'nfe_skus', 'deliverables', 'handouts']
+        fields = ['id', 'name', 'active', 'requires_contract', 'nfe_skus', 'deliverables', 'handouts']
 
 
 class AddOnOut(ModelSchema):
@@ -259,6 +261,7 @@ class SaleOut(ModelSchema):
     product_name: str | None = Field(None, alias='product.name')
     plan_id: int | None
     plan_name: str | None = Field(None, alias='plan.name')
+    plan_requires_contract: bool
     salesperson_id: int | None
     salesperson_name: str | None = Field(None, alias='salesperson.name')
     delivery_responsible_id: int | None
@@ -275,7 +278,11 @@ class SaleOut(ModelSchema):
     class Meta:
         model = Sale
         fields = ['id', 'date', 'amount', 'payment_method', 'payment_terms', 'installments_count', 'invoice_mode',
-                  'status', 'notes', 'contract_extras', 'contract_signed_at', 'created_at', 'updated_at']
+                  'status', 'notes', 'contract_extras', 'contract_signed_at', 'kiwify_order_id', 'created_at', 'updated_at']
+
+    @staticmethod
+    def resolve_plan_requires_contract(obj: Sale) -> bool:
+        return obj.plan.requires_contract if obj.plan_id else True
 
     @staticmethod
     def resolve_contract_signature(obj: Sale):

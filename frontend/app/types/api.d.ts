@@ -2724,6 +2724,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/webhooks/kiwify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kiwify Webhook */
+        post: operations["api_endpoints_integrations_kiwify_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/kiwify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Kiwify Config */
+        get: operations["api_endpoints_integrations_get_kiwify_config"];
+        /** Update Kiwify Config */
+        put: operations["api_endpoints_integrations_update_kiwify_config"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/integrations/pipedrive/credentials": {
         parameters: {
             query?: never;
@@ -5560,6 +5595,11 @@ export interface components {
              * @default true
              */
             active: boolean;
+            /**
+             * Requires Contract
+             * @default true
+             */
+            requires_contract: boolean;
             /** Nfe Skus */
             nfe_skus?: Record<string, never> | null;
             /** Deliverables */
@@ -5571,6 +5611,11 @@ export interface components {
         PlanCreate: {
             /** Name */
             name: string;
+            /**
+             * Requires Contract
+             * @default true
+             */
+            requires_contract: boolean;
             /**
              * Nfe Skus
              * @default []
@@ -5593,6 +5638,8 @@ export interface components {
             name?: string | null;
             /** Active */
             active?: boolean | null;
+            /** Requires Contract */
+            requires_contract?: boolean | null;
             /** Nfe Skus */
             nfe_skus?: string[] | null;
             /** Deliverables */
@@ -5718,6 +5765,8 @@ export interface components {
             plan_id: number | null;
             /** Plan Name */
             plan_name?: string | null;
+            /** Plan Requires Contract */
+            plan_requires_contract: boolean;
             /** Salesperson Id */
             salesperson_id: number | null;
             /** Salesperson Name */
@@ -5775,6 +5824,8 @@ export interface components {
             contract_extras?: string | null;
             /** Contract Signed At */
             contract_signed_at?: string | null;
+            /** Kiwify Order Id */
+            kiwify_order_id?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -8000,6 +8051,66 @@ export interface components {
         PipedriveConfigIn: {
             /** Subgroup Id */
             subgroup_id: number | null;
+        };
+        /** KiwifyConfigOut */
+        KiwifyConfigOut: {
+            /** Has Token */
+            has_token: boolean;
+            /** Webhook Url */
+            webhook_url: string;
+            /** User Id */
+            user_id: number | null;
+            /** User Email */
+            user_email: string | null;
+            /** Company Id */
+            company_id: number | null;
+            /** Company Name */
+            company_name: string | null;
+            /** Account Id */
+            account_id: number | null;
+            /** Account Name */
+            account_name: string | null;
+            /** Revenue Subgroup Id */
+            revenue_subgroup_id: number | null;
+            /** Revenue Subgroup Name */
+            revenue_subgroup_name: string | null;
+            /** Fee Subgroup Id */
+            fee_subgroup_id: number | null;
+            /** Fee Subgroup Name */
+            fee_subgroup_name: string | null;
+            /** Fee Contact Id */
+            fee_contact_id: number | null;
+            /** Fee Contact Name */
+            fee_contact_name: string | null;
+            /** Product Id */
+            product_id: number | null;
+            /** Product Name */
+            product_name: string | null;
+            /** Plan Id */
+            plan_id: number | null;
+            /** Plan Name */
+            plan_name: string | null;
+        };
+        /** KiwifyConfigIn */
+        KiwifyConfigIn: {
+            /** Token */
+            token?: string | null;
+            /** User Id */
+            user_id?: number | null;
+            /** Company Id */
+            company_id?: number | null;
+            /** Account Id */
+            account_id?: number | null;
+            /** Revenue Subgroup Id */
+            revenue_subgroup_id?: number | null;
+            /** Fee Subgroup Id */
+            fee_subgroup_id?: number | null;
+            /** Fee Contact Id */
+            fee_contact_id?: number | null;
+            /** Product Id */
+            product_id?: number | null;
+            /** Plan Id */
+            plan_id?: number | null;
         };
         /** CredentialsOut */
         CredentialsOut: {
@@ -14659,6 +14770,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PipedriveConfigOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_integrations_kiwify_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    api_endpoints_integrations_get_kiwify_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KiwifyConfigOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_integrations_update_kiwify_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KiwifyConfigIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KiwifyConfigOut"];
                 };
             };
         };

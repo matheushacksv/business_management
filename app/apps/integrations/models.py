@@ -25,6 +25,25 @@ class PipedriveConfig(models.Model):
         return cls.objects.get_or_create(pk=1)[0]
 
 
+class KiwifyConfig(models.Model):
+    """Single row: paid training orders arrive signed by Kiwify and are booked as revenue plus its fee."""
+
+    # ponytail: plain text like the other integration secrets, never returned by the API
+    token = models.CharField(max_length=200, blank=True)
+    user = models.ForeignKey('users.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    company = models.ForeignKey('companies.Company', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    account = models.ForeignKey('finance.Account', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    revenue_subgroup = models.ForeignKey('finance.SubGroup', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    fee_subgroup = models.ForeignKey('finance.SubGroup', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    fee_contact = models.ForeignKey('finance.Contact', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    product = models.ForeignKey('sales.Product', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    plan = models.ForeignKey('sales.Plan', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
+    @classmethod
+    def get(cls) -> 'KiwifyConfig':
+        return cls.objects.get_or_create(pk=1)[0]
+
+
 class EventStatus(models.TextChoices):
     PROCESSED = 'processed', 'Processado'
     IGNORED = 'ignored', 'Ignorado'
