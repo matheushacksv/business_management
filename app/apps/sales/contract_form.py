@@ -11,15 +11,16 @@ from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
+from django.db.models import Sum
 from django.utils import timezone
 
 from apps.finance.models import Contact, ContactPartner, SalePart, TransactionStatus, TransactionType
 from apps.finance.services import normalize_state_registration, update_transaction_service
 from apps.integrations import lookups, openwa
-from apps.integrations.models import WhatsAppConfig
+from apps.integrations.models import PipedriveConfig, WhatsAppConfig
 from apps.sales.contract import generate_contract_service
 from apps.sales.models import ContractForm, ContractSignature, Sale, SignatureStatus
-from apps.sales.services import _sales_for
+from apps.sales.services import _sales_for, generate_receivables_service
 from apps.users.models import User
 
 logger = logging.getLogger(__name__)
@@ -66,10 +67,23 @@ def form_by_token(token: str) -> ContractForm:
     return ContractForm.objects.select_related('sale__contact', 'sale__company', 'sale__plan', 'created_by').get(token=token)
 
 
-def asks_due_day(sale: Sale) -> bool:
-    """Only installment sales (more than one inflow) with a planned installment left let the customer pick the day."""
+def awaits_installments(sale: Sale) -> bool:
+    """A Pipedrive sale whose down payment may exist, but whose installments wait for the customer's due day."""
+    if sale.pipedrive_id is None or not sale.installments_count or PipedriveConfig.get().subgroup_id is None:
+        return False
     inflows = sale.receivables.filter(type=TransactionType.INFLOW)
-    return inflows.count() > 1 and inflows.filter(sale_part=SalePart.INSTALLMENT, status=TransactionStatus.PLANNED).exists()
+    if inflows.filter(sale_part=SalePart.INSTALLMENT).exists():
+        return False
+    scheduled = inflows.aggregate(total=Sum('amount'))['total'] or 0
+    return scheduled < sale.amount
+
+
+def asks_due_day(sale: Sale) -> bool:
+    """Installment sales with a planned installment left, or still awaiting them, let the customer pick the day."""
+    inflows = sale.receivables.filter(type=TransactionType.INFLOW)
+    reschedulable = inflows.count() > 1 and inflows.filter(
+        sale_part=SalePart.INSTALLMENT, status=TransactionStatus.PLANNED).exists()
+    return reschedulable or awaits_installments(sale)
 
 
 def public_form_service(*, token: str) -> dict:
@@ -185,6 +199,16 @@ def _next_month(day: dt.date) -> dt.date:
     return dt.date(day.year + day.month // 12, day.month % 12 + 1, day.day)  # due days are at most 25: always valid
 
 
+def _first_date_on_due_day(due_day: int, month: dt.date, inflows: list) -> dt.date:
+    """The chosen day in `month`, moved whole months until strictly after today and every down payment/deposit."""
+    upfront = [r.date for r in inflows if r.sale_part in (SalePart.DEPOSIT, SalePart.DOWN_PAYMENT)]
+    floor = max([timezone.localdate(), *upfront])
+    due = month.replace(day=due_day)
+    while due <= floor:
+        due = _next_month(due)
+    return due
+
+
 def reschedule_installments(form: ContractForm, due_day: int) -> list[str]:
     """The planned installments move to `due_day`, one month apart, the first one after today and after the sale's
     down payment/deposit. Amounts, paid ones and the down payment stay. Returns the Asaas failures: the local date
@@ -192,11 +216,7 @@ def reschedule_installments(form: ContractForm, due_day: int) -> list[str]:
     inflows = list(form.sale.receivables.filter(type=TransactionType.INFLOW))
     parcels = sorted((r for r in inflows if r.sale_part == SalePart.INSTALLMENT and r.status == TransactionStatus.PLANNED),
                      key=lambda r: (r.date, r.pk))
-    upfront = [r.date for r in inflows if r.sale_part in (SalePart.DEPOSIT, SalePart.DOWN_PAYMENT)]
-    floor = max([timezone.localdate(), *upfront])
-    due = parcels[0].date.replace(day=due_day)
-    while due <= floor:
-        due = _next_month(due)
+    due = _first_date_on_due_day(due_day, parcels[0].date, inflows)
     warnings = []
     for tx in parcels:
         if tx.date != due:
@@ -208,6 +228,22 @@ def reschedule_installments(form: ContractForm, due_day: int) -> list[str]:
                 tx.save(update_fields=['date', 'updated_at'])  # competence follows in save()
         due = _next_month(due)
     return warnings
+
+
+def generate_installments(form: ContractForm, due_day: int) -> list[str]:
+    """Create the deferred installments for the amount still unscheduled, on the customer's chosen due day."""
+    sale = form.sale
+    inflows = list(sale.receivables.filter(type=TransactionType.INFLOW))
+    first_date = _first_date_on_due_day(due_day, timezone.localdate(), inflows)
+    try:
+        with transaction.atomic():  # a failure halfway leaves the customer's data, not half the installments
+            generate_receivables_service(
+                user=form.created_by, sale_id=sale.pk, subgroup_id=PipedriveConfig.get().subgroup_id,
+                first_date=first_date, installments=sale.installments_count,
+            )
+    except ValidationError as e:
+        return [f'Parcelas não geradas: {"; ".join(e.messages)}']
+    return []
 
 
 def _review_notice(form: ContractForm, warnings: list[str], base_url: str | None) -> None:
@@ -230,7 +266,8 @@ def submit_contract_form_service(*, token: str, data: dict, base_url: str | None
     if 'document' not in errors:
         if Contact.objects.filter(document=data['document']).exclude(pk=contact.pk).exists():
             errors['document'] = 'Não foi possível usar este documento: fale com o atendimento'
-    asks = asks_due_day(form.sale)
+    awaiting_installments = awaits_installments(form.sale)
+    asks = awaiting_installments or asks_due_day(form.sale)
     due_day = data.get('due_day')
     if asks and not (type(due_day) is int and due_day in DUE_DAYS):
         errors['due_day'] = 'Escolha um dos dias'
@@ -239,7 +276,7 @@ def submit_contract_form_service(*, token: str, data: dict, base_url: str | None
     company = data['kind'] == 'company'
     with transaction.atomic(), pghistory.context(source='contract_form'):
         if asks:
-            warnings += reschedule_installments(form, due_day)
+            warnings += generate_installments(form, due_day) if awaiting_installments else reschedule_installments(form, due_day)
             form.due_day = due_day
         contact.document, contact.email, contact.phone = data['document'], data['email'], data['phone']
         contact.no_state_registration = company and data['no_state_registration']

@@ -342,7 +342,8 @@ def generate_receivables_service(
 ) -> list[Transaction]:
     """Create the sale's receivables: optional down payment + installments for the rest.
 
-    Covers what is still not scheduled (sale amount - receivables already linked).
+    Covers what is still not scheduled (sale amount - receivables already linked). With installments=0, creates
+    only a down payment whose installments will be scheduled later.
     """
     sale = get_sale_service(user=user, sale_id=sale_id)
     if not SubGroup.objects.filter(pk=subgroup_id).exists():
@@ -354,7 +355,7 @@ def generate_receivables_service(
         raise ValidationError('Sale is already fully scheduled')
     if down_payment < 0 or down_payment >= remaining:
         raise ValidationError('Down payment must be lower than the amount to schedule')
-    if installments < 1:
+    if installments < 0 or (installments == 0 and down_payment <= 0):
         raise ValidationError('installments must be at least 1')
 
     common = {
@@ -371,7 +372,7 @@ def generate_receivables_service(
             ))
         if installments == 1:
             created.append(create_transaction_service(user=user, date=first_date, amount=rest, **common))
-        else:
+        elif installments > 1:
             series = create_series_service(
                 user=user, kind='installment', count=installments, first_date=first_date,
                 total_amount=rest, **common,

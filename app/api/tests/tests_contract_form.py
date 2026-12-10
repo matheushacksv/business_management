@@ -3,6 +3,7 @@ import io
 import json
 import urllib.error
 from datetime import date
+from decimal import Decimal
 from unittest.mock import patch
 
 from django.core.cache import cache
@@ -371,6 +372,74 @@ class SubmitTests(FormBase):
         self.net.openwa_error = None
         self.assertEqual(self.post_form(self.form().token).status_code, 204)
         self.assertFalse(self.notices())
+
+
+class DeferredInstallmentsTests(FormBase):
+    def setUp(self):
+        super().setUp()
+        self.sale2.receivables.all().delete()
+        Sale.objects.filter(pk=self.sale2.pk).update(pipedrive_id=4321, installments_count=2)
+        self.sale2.refresh_from_db()
+        PipedriveConfig.objects.update_or_create(pk=1, defaults={'subgroup': self.revenue})
+        patcher = patch('django.utils.timezone.localdate', lambda *a: date(2026, 12, 1))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def get(self):
+        return self.client.get(f'/api/public/contract-form/{self.form().token}').json()
+
+    def submit(self, **over):
+        return self.post_form(self.form().token, **over)
+
+    def test_submit_generates_and_charges_the_deferred_installments(self):
+        down = self.tx('2000', date(2026, 12, 20), part=SalePart.DOWN_PAYMENT)
+        down.asaas_id, down.asaas_url = 'pay_down', 'https://www.asaas.com/i/down'
+        down.save(update_fields=['asaas_id', 'asaas_url'])
+        self.method('PARCELADO NO ASAAS')
+        AsaasConfig.objects.create(company=self.company, api_key='k', webhook_token='deferred-installments')
+        fake = FakeAsaas(self.company.cnpj)
+        self.assertTrue(self.get()['asks_due_day'])
+
+        with patch('apps.integrations.asaas.request', fake):
+            response = self.submit(due_day=15)
+
+        self.assertEqual(response.status_code, 204, response.content)
+        parcels = list(self.sale2.receivables.filter(sale_part=SalePart.INSTALLMENT).order_by('date', 'id'))
+        self.assertEqual([(tx.amount, tx.date) for tx in parcels],
+                         [(Decimal('5000'), date(2027, 1, 15)), (Decimal('5000'), date(2027, 2, 15))])
+        self.assertTrue(all(tx.asaas_id for tx in parcels))
+        payments = fake.made('POST', '/payments')
+        self.assertEqual([c[2]['dueDate'] for c in payments], ['2027-01-15', '2027-02-15'])
+        self.assertEqual([c[2]['value'] for c in payments], [5000.0, 5000.0])
+        self.assertEqual(sum(tx.amount for tx in self.sale2.receivables.all()), Decimal('12000'))
+        self.assertEqual(self.form().due_day, 15)
+
+    def test_missing_due_day_does_not_generate_or_submit(self):
+        response = self.submit()
+
+        self.assertEqual(self.errors(response)['due_day'], 'Escolha um dos dias')
+        self.assertFalse(self.sale2.receivables.exists())
+        self.assertIsNone(self.form().submitted_at)
+
+    def test_non_pipedrive_sale_without_receivables_does_not_await_installments(self):
+        Sale.objects.filter(pk=self.sale2.pk).update(pipedrive_id=None)
+
+        self.assertFalse(self.get()['asks_due_day'])
+
+    def test_generation_failure_keeps_the_customer_data_and_warns_the_review(self):
+        with patch('apps.sales.contract_form.generate_receivables_service',
+                   side_effect=ValidationError('valor restante inválido')):
+            response = self.submit(due_day=10)
+
+        self.assertEqual(response.status_code, 204, response.content)
+        self.contact.refresh_from_db()
+        self.assertEqual((self.contact.company_name, self.contact.address_street), ('Cliente da Receita Ltda', 'Rua Nova'))
+        form = self.form()
+        self.assertEqual(form.due_day, 10)
+        self.assertTrue(form.submitted_at)
+        self.assertIn('Parcelas não geradas: valor restante inválido', form.notes)
+        self.assertIn('⚠️ Parcelas não geradas: valor restante inválido', self.notices()[0][2])
+        self.assertFalse(self.sale2.receivables.exists())
 
 
 class SendFormTests(FormBase):
