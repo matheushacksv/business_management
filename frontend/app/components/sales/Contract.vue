@@ -27,6 +27,8 @@ const signedOn = computed(() => (props.sale.contract_signed_at ? new Date(props.
 const ADDRESS = ['postal_code', 'address_street', 'address_number', 'address_complement', 'address_district', 'address_city', 'address_state'] as const
 const address = reactive<Record<(typeof ADDRESS)[number], string>>(Object.fromEntries(ADDRESS.map(k => [k, ''])) as any)
 const extras = ref('')
+const stateRegistration = ref('')
+const noStateRegistration = ref(false)
 const partners = ref<PartnerRow[]>([])
 const savingData = ref(false)
 const canEditContact = computed(() => props.editable && auth.can('contacts', 'change'))
@@ -34,6 +36,8 @@ const blankPartner = (): PartnerRow => ({ name: '', cpf: '', nationality: '', ma
 
 async function loadData() {
   extras.value = props.sale.contract_extras ?? ''
+  stateRegistration.value = ''
+  noStateRegistration.value = false
   if (!props.sale.contact_id) {
     partners.value = []
     return
@@ -43,7 +47,11 @@ async function loadData() {
       auth.can('contacts') ? unwrap(api.GET('/api/contact/{contact_id}', { params: { path: { contact_id: props.sale.contact_id } } })) as Promise<Contact> : undefined,
       unwrap(api.GET('/api/sale/{sale_id}/partners', { params: { path: { sale_id: props.sale.id! } } })),
     ])
-    if (contact) ADDRESS.forEach(k => (address[k] = contact[k] ?? ''))
+    if (contact) {
+      ADDRESS.forEach(k => (address[k] = contact[k] ?? ''))
+      stateRegistration.value = contact.state_registration ?? ''
+      noStateRegistration.value = contact.no_state_registration ?? false
+    }
     partners.value = list.map(p => ({ id: p.id ?? undefined, name: p.name, cpf: p.cpf, nationality: p.nationality ?? '', marital_status: p.marital_status ?? '', address: p.address ?? '', email: p.email ?? '', phone: p.phone ?? '' }))
   } catch (e) {
     notifyError(e)
@@ -300,6 +308,9 @@ function setSignedOn(date: string) {
         <UFormField label="Bairro" class="sm:col-span-2"><UInput v-model="address.address_district" :disabled="!canEditContact" class="w-full" /></UFormField>
         <UFormField label="Cidade" class="sm:col-span-4"><UInput v-model="address.address_city" :disabled="!canEditContact" class="w-full" /></UFormField>
         <UFormField label="UF" class="sm:col-span-2"><UInput v-model="address.address_state" maxlength="2" :disabled="!canEditContact" class="w-full" /></UFormField>
+        <UFormField v-if="stateRegistration || noStateRegistration" label="Inscrição Estadual" class="sm:col-span-2">
+          <UInput :model-value="noStateRegistration ? 'Sem IE' : stateRegistration" readonly class="w-full" />
+        </UFormField>
         <UFormField label="Bônus e itens adicionais" class="sm:col-span-6"><UTextarea v-model="extras" :rows="3" :disabled="!editable" class="w-full" /></UFormField>
       </div>
       <UButton v-if="editable" label="Salvar dados" icon="i-lucide-check" size="sm" :loading="savingData" @click="saveData" />

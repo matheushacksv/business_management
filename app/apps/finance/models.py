@@ -65,6 +65,8 @@ class Contact(models.Model):
     kind = models.CharField(max_length=10, choices=ContactKind.choices, default=ContactKind.SUPPLIER)
     company_name = models.CharField(max_length=160, blank=True)
     document = models.CharField(max_length=14, blank=True) # CPF or CNPJ
+    state_registration = models.CharField(max_length=20, blank=True)
+    no_state_registration = models.BooleanField(default=False)  # Empresa sem Inscrição Estadual
     email = models.EmailField(max_length=100, blank=True)
     phone = models.CharField(max_length=50, blank=True)
     notes = models.TextField(blank=True)

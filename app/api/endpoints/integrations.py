@@ -428,7 +428,8 @@ def bling_callback(request, code: str = '', state: str = ''):
 def _bling_out(company: Company) -> dict:
     c = BlingConfig.objects.filter(company=company).first() or BlingConfig(company=company)
     return {'company_id': company.pk, 'company_name': company.name, 'client_id': c.client_id, 'has_secret': bool(c.client_secret),
-            'connected': bool(c.refresh_token), 'nature_id': c.nature_id, 'nature_name': c.nature_name, 'percent': c.percent}
+            'connected': bool(c.refresh_token), 'nature_id': c.nature_id, 'nature_name': c.nature_name,
+            'nature_no_ie_id': c.nature_no_ie_id, 'nature_no_ie_name': c.nature_no_ie_name, 'percent': c.percent}
 
 
 @router.get('/integrations/bling', response=list[BlingConfigOut])

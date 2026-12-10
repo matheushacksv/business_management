@@ -150,11 +150,23 @@ def split(amount: Decimal, n: int) -> list[Decimal]:
     return [each] * (n - 1) + [amount - each * (n - 1)]
 
 
+def _fiscal_data(config: BlingConfig, contact: Contact) -> tuple[int, int]:
+    """(natureza de operação, indicador de contribuinte) according to the customer's IE."""
+    company = len(contact.document) == 14
+    if company and contact.state_registration:
+        if not config.nature_id:
+            raise ValidationError('Natureza de operação do Bling não configurada (Integrações)')
+        return config.nature_id, 1
+    if company and not contact.no_state_registration:
+        raise ValidationError('Cliente sem inscrição estadual: informe a IE ou marque "Empresa sem Inscrição Estadual" no cadastro')
+    if not config.nature_no_ie_id:
+        raise ValidationError('Natureza de operação para não contribuinte não configurada (Integrações)')
+    return config.nature_no_ie_id, 9
+
+
 def check_product(config: BlingConfig, invoice: Invoice) -> list[str]:
     """Everything the NF-e needs from the system (no API call); its Bling product codes."""
     sale, contact = invoice.transaction.sale, invoice.transaction.contact
-    if not config.nature_id:
-        raise ValidationError('Natureza de operação do Bling não configurada (Integrações)')
     if sale is None or sale.plan is None:  # type:ignore
         raise ValidationError('Venda sem plano: não dá para montar a NF-e de produto')
     skus = sale.plan.nfe_skus  # type:ignore
@@ -163,19 +175,22 @@ def check_product(config: BlingConfig, invoice: Invoice) -> list[str]:
     if contact is None:
         raise ValidationError('Parcela sem cliente')
     check_customer(contact)
+    _fiscal_data(config, contact)
     return skus
 
 
 def _body(config: BlingConfig, invoice: Invoice) -> dict:
     tx = invoice.transaction
     contact, skus = tx.contact, check_product(config, invoice)
+    nature_id, contributor = _fiscal_data(config, contact)
     percent = Decimal('100') if tx.sale and tx.sale.invoice_mode == InvoiceMode.PRODUCT else config.percent
     amount = (tx.amount * percent / 100).quantize(CENT)
     return {
         'tipo': 1, 'dataOperacao': timezone.localtime().strftime('%Y-%m-%d %H:%M:%S'),
-        'naturezaOperacao': {'id': config.nature_id},
+        'naturezaOperacao': {'id': nature_id},
         'contato': {'nome': contact.company_name or contact.name, 'numeroDocumento': contact.document,
-                    'tipoPessoa': 'J' if len(contact.document) == 14 else 'F', 'contribuinte': 9,
+                    'tipoPessoa': 'J' if len(contact.document) == 14 else 'F', 'contribuinte': contributor,
+                    **({'ie': contact.state_registration} if contributor == 1 else {}),
                     'email': contact.email, 'telefone': contact.phone, 'endereco': _address(contact)},
         # unit: Bling does not take it from the product (NF-e refused without it)
         'itens': [{'codigo': sku, 'unidade': 'UN', 'quantidade': 1, 'valor': float(v), 'tipo': 'P'} for sku, v in zip(skus, split(amount, len(skus)))],

@@ -209,6 +209,8 @@ class BlingConfigOut(Schema):
     connected: bool
     nature_id: int | None
     nature_name: str
+    nature_no_ie_id: int | None
+    nature_no_ie_name: str
     percent: Decimal
 
 
@@ -217,6 +219,8 @@ class BlingConfigIn(Schema):
     client_secret: str | None = Field(None, max_length=200)  # empty = keep
     nature_id: int | None = None
     nature_name: str = Field('', max_length=200)
+    nature_no_ie_id: int | None = None
+    nature_no_ie_name: str = Field('', max_length=200)
     percent: Decimal = Field(50, gt=0, le=100, max_digits=5, decimal_places=2)
 
 

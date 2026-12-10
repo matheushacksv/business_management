@@ -4,6 +4,8 @@ import type { TableColumn } from '@nuxt/ui'
 import type { components } from '~/types/api'
 
 type Pending = components['schemas']['PendingInvoiceOut']
+type Contact = components['schemas']['ContactOut']
+type IssueResult = components['schemas']['IssueResult']
 definePageMeta({ permission: ['transactions', 'view'] })
 
 const { api, unwrap, notifyError, notifySuccess } = useApi()
@@ -13,6 +15,7 @@ lookups.ensure('companies').catch(notifyError)
 const SStatusBadge = resolveComponent('SStatusBadge')
 const SMoney = resolveComponent('SMoney')
 const UBadge = resolveComponent('UBadge')
+const UButton = resolveComponent('UButton')
 
 const filters = reactive({
   direction: undefined as string | undefined, kind: undefined as string | undefined, reason: 'all',
@@ -23,6 +26,10 @@ const page = ref(1)
 const items = ref<Pending[]>([])
 const count = ref(0)
 const loading = ref(false)
+const contactEdit = reactive({
+  open: false, loading: false, issuing: false,
+  contact: null as Contact | null, invoice: null as Pending | null,
+})
 
 async function load() {
   loading.value = true
@@ -59,7 +66,15 @@ const columns: TableColumn<Pending>[] = [
       h(SStatusBadge, { kind: 'invoice', value: row.original.pending_reason }),
       row.original.error && !row.original.done && h(UBadge, { label: 'Erro', color: 'error', variant: 'subtle', size: 'sm', title: row.original.error }),
     ]),
-    row.original.error && !row.original.done && h('p', { class: 'mt-1 max-w-xs truncate text-xs text-error', title: row.original.error }, row.original.error),
+    row.original.error && !row.original.done && h('div', { class: 'mt-1 flex max-w-xs items-center gap-2' }, [
+      h('p', { class: 'min-w-0 flex-1 truncate text-xs text-error', title: row.original.error }, row.original.error),
+      row.original.needs_customer_fix && auth.can('contacts', 'change') && auth.can('transactions', 'change') && h(UButton, {
+        label: 'Editar cliente', icon: 'i-lucide-pencil', size: 'xs', color: 'neutral', variant: 'outline',
+        loading: contactEdit.loading && contactEdit.invoice?.id === row.original.id,
+        disabled: contactEdit.issuing,
+        onClick: (event: Event) => { event.stopPropagation(); editCustomer(row.original) },
+      }),
+    ]),
     row.original.notes && !row.original.done && h('p', { class: 'mt-1 max-w-xs text-xs text-warning' }, row.original.notes),
   ]) },
   { accessorKey: 'transaction_amount', header: () => h('span', { class: 'block text-right' }, 'Valor'),
@@ -85,21 +100,53 @@ async function bulkPatch(body: (n: Pending) => components['schemas']['PatchInvoi
 // NF-e via Bling / NFS-e via Asaas, also again after an error; the reason of a failure stays on the note
 const issuable = computed(() => selection.rows.value.filter(n => n.direction === 'issue' && !n.done))
 const failures = ref<string[]>([])
+function showIssueResults(rows: Pending[], results: IssueResult[]) {
+  const ok = results.filter(r => r.ok).length
+  if (ok) notifySuccess(`${ok} enviada(s)`)
+  failures.value = results.filter(r => !r.ok)
+    .map(r => `${rows.find(n => n.id === r.invoice_id)?.contact_name ?? `#${r.invoice_id}`}: ${r.message}`)
+}
 async function issue() {
   bulk.busy = true
   try {
     const rows = issuable.value
     const results = await unwrap(api.POST('/api/invoice/issue', { body: { ids: rows.map(n => n.id!) } }))
-    const ok = results.filter(r => r.ok).length
-    if (ok) notifySuccess(`${ok} enviada(s)`)
-    failures.value = results.filter(r => !r.ok)
-      .map(r => `${rows.find(n => n.id === r.invoice_id)?.contact_name ?? `#${r.invoice_id}`}: ${r.message}`)
+    showIssueResults(rows, results)
     selection.clear()
     load()
   } catch (e) {
     notifyError(e)
   } finally {
     bulk.busy = false
+  }
+}
+
+async function editCustomer(invoice: Pending) {
+  if (!invoice.contact_id) return notifyError(new Error('Nota sem cliente'))
+  contactEdit.invoice = invoice
+  contactEdit.loading = true
+  try {
+    contactEdit.contact = await unwrap(api.GET('/api/contact/{contact_id}', { params: { path: { contact_id: invoice.contact_id } } }))
+    contactEdit.open = true
+  } catch (e) {
+    notifyError(e)
+  } finally {
+    contactEdit.loading = false
+  }
+}
+
+async function customerSaved() {
+  const invoice = contactEdit.invoice
+  if (!invoice) return
+  contactEdit.issuing = true
+  try {
+    const results = await unwrap(api.POST('/api/invoice/issue', { body: { ids: [invoice.id!] } }))
+    showIssueResults([invoice], results)
+  } catch (e) {
+    notifyError(e)
+  } finally {
+    contactEdit.issuing = false
+    await load()
   }
 }
 
@@ -173,6 +220,7 @@ const drawerOpen = ref(false)
       </template>
     </UModal>
     <AppShareModal v-model:open="share.open" :url="share.url" :password="share.password" :expires="share.expires" />
+    <AppContactFormModal v-model:open="contactEdit.open" :contact="contactEdit.contact" @saved="customerSaved" />
     <TransactionsDrawer v-model:open="drawerOpen" :transaction-id="selected" @changed="load" />
   </AppPage>
 </template>

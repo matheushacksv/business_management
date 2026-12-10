@@ -186,6 +186,8 @@ class ContractFormIn(Schema):
     address_district: Annotated[str, Field(max_length=60, pattern=r'^[^<>]*$')]
     address_city: Annotated[str, Field(max_length=80, pattern=r'^[^<>]*$')]
     address_state: Annotated[str, Field(max_length=2, pattern=r'^[A-Za-z]*$')]
+    state_registration: Annotated[str, Field(max_length=30, pattern=r'^[^<>]*$')] = ''
+    no_state_registration: bool = False
     partners: list[FormPartnerIn] = Field([], max_length=10)
     due_day: int | str | None = None  # checked by the service (only sales with installments ask for it)
 
@@ -219,6 +221,8 @@ class PublicFormOut(Schema):
     address_district: str = ''
     address_city: str = ''
     address_state: str = ''
+    state_registration: str = ''
+    no_state_registration: bool = False
     partners: list[FormPartnerOut] = []
 
 

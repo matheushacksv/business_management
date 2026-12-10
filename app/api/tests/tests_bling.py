@@ -49,16 +49,17 @@ class BlingTests(TestCase):
         self.admin = User.objects.create_superuser(email='admin@test.com', password='Str@ngPassw8rd2026')
         self.company = Company.objects.create(name='A', cnpj='81585365000127')
         subgroup = finance.create_subgroup_service(name='Assessorias', group=Group.OPERATING_REVENUE)
-        contact = Contact.objects.create(name='Fulano', kind='customer', document='12345678000190', email='f@x.com',
-                                         postal_code='90000000', address_number='10', address_district='Centro')
+        self.contact = Contact.objects.create(name='Fulano', kind='customer', document='12345678000190', state_registration='1234567890',
+                                              email='f@x.com', postal_code='90000000', address_number='10', address_district='Centro')
         self.plan = sales.create_plan_service(name='Starter', nfe_skus=['AP01', ' AP02 ', 'AP03', 'AP04', ''])
         sale = sales.create_sale_service(user=self.admin, company_id=self.company.pk, date=date(2026, 11, 1),
-                                         amount=Decimal('20000'), contact_id=contact.pk, plan_id=self.plan.pk)
+                                         amount=Decimal('20000'), contact_id=self.contact.pk, plan_id=self.plan.pk)
         sales.generate_receivables_service(user=self.admin, sale_id=sale.pk, subgroup_id=subgroup.pk,
                                            first_date=date(2026, 12, 10), installments=10)
         self.tx = Transaction.objects.filter(sale=sale).first()
         self.invoice = Invoice.objects.create(transaction=self.tx, kind=InvoiceKind.PRODUCT)
         self.config = BlingConfig.objects.create(company=self.company, client_id='cid', client_secret='secret', nature_id=7,
+                                                 nature_no_ie_id=8, nature_no_ie_name='Venda a não contribuinte',
                                                  access_token='at', refresh_token='rt',
                                                  expires_at=timezone.now() + timedelta(hours=6))
         self.fake = FakeBling()
@@ -82,9 +83,52 @@ class BlingTests(TestCase):
         self.assertEqual([(i['codigo'], i['valor']) for i in body['itens']], [('AP01', 250.0), ('AP02', 250.0), ('AP03', 250.0), ('AP04', 250.0)])
         self.assertEqual({i['unidade'] for i in body['itens']}, {'UN'})
         self.assertEqual((body['naturezaOperacao']['id'], body['contato']['tipoPessoa']), (7, 'J'))
+        self.assertEqual((body['contato']['contribuinte'], body['contato']['ie']), (1, '1234567890'))
         self.invoice.refresh_from_db()
         self.assertEqual((self.invoice.done, self.invoice.number, self.invoice.bling_id), (True, '000123', '99'))
         self.assertFalse(self.fake.made('POST', '/nfe/99/enviar'))  # already authorized: not sent again
+
+    def test_company_without_ie_uses_the_non_contributor_nature(self):
+        finance.update_contact_service(contact_id=self.contact.pk, no_state_registration=True)
+
+        bling.issue_service(invoice_id=self.invoice.pk)
+
+        body = self.fake.made('POST', '/nfe')[0][2]
+        self.assertEqual(body['naturezaOperacao']['id'], 8)
+        self.assertEqual(body['contato']['contribuinte'], 9)
+        self.assertNotIn('ie', body['contato'])
+
+    def test_cpf_uses_the_non_contributor_nature(self):
+        finance.update_contact_service(contact_id=self.contact.pk, document='12345678909', state_registration='')
+
+        bling.issue_service(invoice_id=self.invoice.pk)
+
+        body = self.fake.made('POST', '/nfe')[0][2]
+        self.assertEqual((body['naturezaOperacao']['id'], body['contato']['tipoPessoa']), (8, 'F'))
+        self.assertEqual(body['contato']['contribuinte'], 9)
+        self.assertNotIn('ie', body['contato'])
+
+    def test_company_without_ie_or_flag_is_not_sent(self):
+        finance.update_contact_service(contact_id=self.contact.pk, state_registration='')
+        message = 'Cliente sem inscrição estadual: informe a IE ou marque "Empresa sem Inscrição Estadual" no cadastro'
+
+        with self.assertRaises(ValidationError) as raised:
+            bling.issue_service(invoice_id=self.invoice.pk)
+
+        self.assertEqual(raised.exception.messages, [message])
+        self.assertEqual(problem(self.invoice), message)
+        self.assertEqual(self.fake.calls, [])
+
+    def test_missing_non_contributor_nature_is_not_sent(self):
+        finance.update_contact_service(contact_id=self.contact.pk, no_state_registration=True)
+        self.config.nature_no_ie_id = None
+        self.config.save(update_fields=['nature_no_ie_id'])
+
+        with self.assertRaises(ValidationError) as raised:
+            bling.issue_service(invoice_id=self.invoice.pk)
+
+        self.assertEqual(raised.exception.messages, ['Natureza de operação para não contribuinte não configurada (Integrações)'])
+        self.assertEqual(self.fake.calls, [])
 
     def test_product_only_invoice_uses_the_whole_installment(self):
         self.tx.sale.invoice_mode = 'product'
@@ -192,6 +236,23 @@ class BlingTests(TestCase):
         self.assertTrue(listed[0]['connected'])
         self.assertEqual(self.client.get(f'/api/integrations/bling/{self.company.pk}/natures', headers=self.auth()).json(),
                          [{'id': 7, 'name': 'Venda de mercadoria'}])
+
+    def test_config_put_and_get_include_both_natures(self):
+        payload = {'client_id': 'cid', 'client_secret': None, 'nature_id': 7, 'nature_name': 'Venda de mercadoria',
+                   'nature_no_ie_id': 8, 'nature_no_ie_name': 'Venda de mercadoria a não contribuinte', 'percent': '50'}
+
+        response = self.client.put(f'/api/integrations/bling/{self.company.pk}', data=payload,
+                                   content_type='application/json', headers=self.auth())
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual((response.json()['nature_no_ie_id'], response.json()['nature_no_ie_name']),
+                         (8, 'Venda de mercadoria a não contribuinte'))
+        listed = self.client.get('/api/integrations/bling', headers=self.auth()).json()
+        self.assertEqual((listed[0]['nature_id'], listed[0]['nature_name']), (7, 'Venda de mercadoria'))
+        self.assertEqual((listed[0]['nature_no_ie_id'], listed[0]['nature_no_ie_name']),
+                         (8, 'Venda de mercadoria a não contribuinte'))
+        self.config.refresh_from_db()
+        self.assertEqual(self.config.nature_no_ie_name, 'Venda de mercadoria a não contribuinte')
 
     def test_expired_refresh_asks_to_authorize_again(self):
         self.config.expires_at = timezone.now() - timedelta(minutes=5)

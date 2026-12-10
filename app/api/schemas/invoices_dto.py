@@ -5,7 +5,7 @@ from typing import Literal
 from ninja import ModelSchema, Schema
 from pydantic import Field, model_validator
 
-from apps.finance.models import Invoice, InvoiceKind
+from apps.finance.models import ContactKind, Invoice, InvoiceKind
 
 
 class CreateInvoice(Schema):
@@ -47,12 +47,23 @@ class PendingInvoiceOut(InvoiceOut):
     transaction_amount: Decimal = Field(alias='transaction.amount')
     company_id: int = Field(alias='transaction.company_id')
     company_name: str = Field(alias='transaction.company.name')
+    contact_id: int | None = Field(alias='transaction.contact_id')
     contact_name: str | None = None
+    needs_customer_fix: bool
 
     @staticmethod
     def resolve_contact_name(obj: Invoice) -> str | None:
         contact = obj.transaction.contact
         return contact.name if contact else None
+
+    @staticmethod
+    def resolve_needs_customer_fix(obj: Invoice) -> bool:
+        contact = obj.transaction.contact
+        return bool(
+            obj.direction == 'issue' and obj.kind == InvoiceKind.PRODUCT and not obj.done and obj.error
+            and contact and contact.kind == ContactKind.CUSTOMER and len(contact.document) == 14
+            and not contact.state_registration and not contact.no_state_registration
+        )
 
 
 class PendingInvoiceFilters(Schema):

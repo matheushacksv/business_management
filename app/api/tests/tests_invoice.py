@@ -270,6 +270,26 @@ class InvoiceEndpointTests(TestCase):
         self.assertEqual(items[no_file.pk]['pending_reason'], 'missing_attachment')
         self.assertEqual(items[no_file.pk]['direction'], 'issue')
 
+    def test_pending_flags_a_customer_who_needs_an_ie(self):
+        customer = services.create_contact_service(
+            name='Cliente', kind='customer', document='11222333000181', email='c@x.com',
+            postal_code='90000000', address_number='10', address_district='Centro',
+        )
+        tx = self.tx(self.sales, TransactionType.INFLOW, contact_id=customer.pk)
+        inv = self.invoice(tx=tx, kind=InvoiceKind.PRODUCT)
+
+        item = next(i for i in self.pending() if i['id'] == inv.pk)
+        self.assertEqual(item['contact_id'], customer.pk)
+        self.assertFalse(item['needs_customer_fix'])  # no issuing error yet
+
+        Invoice.objects.filter(pk=inv.pk).update(error='Cliente sem inscrição estadual: informe a IE ou marque a opção no cadastro')
+        item = next(i for i in self.pending() if i['id'] == inv.pk)
+        self.assertTrue(item['needs_customer_fix'])
+
+        services.update_contact_service(contact_id=customer.pk, no_state_registration=True)
+        item = next(i for i in self.pending() if i['id'] == inv.pk)
+        self.assertFalse(item['needs_customer_fix'])
+
     def test_not_done_with_file_is_still_pending(self):
         inv = self.invoice()
         self.attach(inv)
