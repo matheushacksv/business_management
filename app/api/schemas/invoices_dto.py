@@ -20,13 +20,14 @@ class CreateInvoice(Schema):
 class PatchInvoice(Schema):
     kind: InvoiceKind | None = None
     done: bool | None = None
+    file_waived: bool | None = None
     number: str | None = None
     issue_date: dt.date | None = None  # null clears it
     notes: str | None = None
 
     @model_validator(mode='after')
     def reject_null_on_required(self):
-        for field in ('kind', 'done', 'number', 'notes'):
+        for field in ('kind', 'done', 'file_waived', 'number', 'notes'):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f'{field} cannot be null')
         return self
@@ -38,7 +39,7 @@ class InvoiceOut(ModelSchema):
 
     class Meta:
         model = Invoice
-        fields = ['id', 'kind', 'done', 'number', 'issue_date', 'notes', 'error', 'created_at', 'updated_at']
+        fields = ['id', 'kind', 'done', 'file_waived', 'number', 'issue_date', 'notes', 'error', 'created_at', 'updated_at']
 
 
 class PendingInvoiceOut(InvoiceOut):
@@ -78,6 +79,27 @@ class PendingInvoiceFilters(Schema):
 
 class ShareInvoices(PendingInvoiceFilters):
     ids: list[int] | None = Field(None, min_length=1, max_length=1000)  # else every NF matching the filters
+
+
+class BulkInvoices(PendingInvoiceFilters):
+    ids: list[int] | None = Field(None, min_length=1, max_length=5000)  # else every NF matching the filters
+    action: Literal['done', 'kind', 'delete', 'waive_file', 'unwaive_file']
+    target_kind: InvoiceKind | None = None  # kind action; `kind` alone is also accepted when it is not a filter
+    issue_date: dt.date | None = None
+    use_transaction_date: bool = False
+
+    @model_validator(mode='after')
+    def check_action(self):
+        if self.action == 'done' and not self.issue_date and not self.use_transaction_date:
+            raise ValueError('done requires issue_date or use_transaction_date')
+        if self.action == 'kind' and self.target_kind is None and self.kind is None:
+            raise ValueError('kind action requires target_kind')
+        return self
+
+
+class BulkInvoicesOut(Schema):
+    affected: int
+    skipped: int
 
 
 class IssueInvoices(Schema):

@@ -90,6 +90,7 @@ async function load() {
 // Debounced reload on filter change; page resets
 let timer: ReturnType<typeof setTimeout> | undefined
 watch(filters, () => {
+  selection.resetAllMatching()
   clearTimeout(timer)
   timer = setTimeout(() => { page.value === 1 ? load() : (page.value = 1) }, 300)
 }, { deep: true })
@@ -180,7 +181,11 @@ const columns: TableColumn<Transaction>[] = [
   },
 ]
 
-const selection = useSelection<Transaction>(() => items.value)
+const selection = useSelection<Transaction>(() => items.value, () => count.value)
+const bulkFilters = computed(() => {
+  const { page: _, ...filtered } = query.value
+  return filtered
+})
 const tableColumns = computed(() => auth.can('transactions', 'change') || auth.can('transactions', 'delete')
   ? [selection.column, ...columns] : columns)
 function afterBulk() {
@@ -287,7 +292,9 @@ watch(createOpen, (value) => { if (!value) copy.value = null })
       <UPagination v-if="count > PAGE_SIZE" v-model:page="page" :total="count" :items-per-page="PAGE_SIZE" />
     </div>
 
-    <TransactionsBulkActions :rows="selection.rows.value" @done="afterBulk" @clear="selection.clear" />
+    <TransactionsBulkActions :rows="selection.rows.value" :all-matching="selection.allMatching.value"
+                             :total-count="count" :can-select-all="selection.canSelectAll.value" :filters="bulkFilters"
+                             @select-all="selection.selectAllMatching" @done="afterBulk" @clear="selection.clear" />
     <TransactionsDrawer v-model:open="drawerOpen" :transaction-id="selected" @changed="load" @duplicate="duplicate" />
 
     <UModal v-model:open="createOpen" :title="copy ? 'Duplicar lançamento' : 'Novo lançamento'" :ui="{ content: 'max-w-2xl' }">

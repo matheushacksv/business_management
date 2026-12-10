@@ -183,6 +183,18 @@ class SeriesChangeOut(Schema):
     affected: int
 
 
+class BulkTransactionInvoices(TransactionFilters):
+    ids: list[int] | None = Field(None, min_length=1, max_length=5000)  # else every transaction matching the filters
+    kinds: list[InvoiceKind] = []
+    already_done: bool = False
+    apply_to_series: bool = False
+
+
+class BulkTransactionInvoicesOut(Schema):
+    affected: int
+    skipped: int
+
+
 
 # Transfers between companies
 

@@ -3,8 +3,14 @@ import type { components } from '~/types/api'
 
 type Transaction = components['schemas']['TransactionOut']
 type Change = components['schemas']['BulkUpdateTransactions']
-const props = defineProps<{ rows: Transaction[] }>()
-const emit = defineEmits<{ done: []; clear: [] }>()
+const props = defineProps<{
+  rows: Transaction[]
+  allMatching?: boolean
+  totalCount?: number
+  canSelectAll?: boolean
+  filters?: Record<string, unknown>
+}>()
+const emit = defineEmits<{ done: []; clear: []; selectAll: [] }>()
 
 const { api, unwrap, notifyError, notifySuccess } = useApi()
 const auth = useAuth()
@@ -13,6 +19,7 @@ const lookups = useLookups()
 lookups.ensure('companies', 'subgroups', 'accounts').catch(notifyError)
 
 const ids = computed(() => props.rows.map(r => r.id!))
+const selectedCount = computed(() => props.allMatching ? (props.totalCount ?? props.rows.length) : props.rows.length)
 const total = computed(() => props.rows.reduce((s, r) => s + (r.type === 'inflow' ? 1 : -1) * Number(r.amount), 0))
 const busy = ref(false)
 
@@ -25,6 +32,39 @@ async function apply(change: Omit<Change, 'ids'>) {
     emit('done')
   } catch (e) {
     notifyError(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+const invoiceOpen = ref(false)
+const invoiceForm = reactive({ choice: 'both', alreadyDone: false, applyToSeries: false })
+const invoiceChoices = [
+  { label: 'Serviço + produto', value: 'both' },
+  { label: 'Só serviço', value: 'service' },
+  { label: 'Só produto', value: 'product' },
+  { label: 'Nenhuma', value: 'none' },
+]
+function openInvoices() {
+  Object.assign(invoiceForm, { choice: 'both', alreadyDone: false, applyToSeries: false })
+  invoiceOpen.value = true
+}
+async function applyInvoices() {
+  const kinds = invoiceForm.choice === 'both' ? ['service', 'product']
+    : invoiceForm.choice === 'none' ? [] : [invoiceForm.choice]
+  const target = props.allMatching ? (props.filters ?? {}) : { ids: ids.value }
+  busy.value = true
+  try {
+    const { affected, skipped } = await unwrap(api.POST('/api/transaction/bulk-invoices', {
+      body: {
+        ...target, kinds, already_done: invoiceForm.alreadyDone, apply_to_series: invoiceForm.applyToSeries,
+      } as any,
+    }))
+    notifySuccess(`${affected} lançamento(s) alterado(s), ${skipped} ignorado(s)`)
+    invoiceOpen.value = false
+    emit('done')
+  } catch (error) {
+    notifyError(error)
   } finally {
     busy.value = false
   }
@@ -93,18 +133,23 @@ watch(field, f => { if (f === 'sale_id') loadSales() })
 </script>
 
 <template>
-  <AppBulkBar :count="rows.length" @clear="emit('clear')">
-    <span class="text-sm tabular whitespace-nowrap" :class="total < 0 ? 'text-error' : 'text-success'">{{ formatMoney(total) }}</span>
+  <AppBulkBar :count="selectedCount" @clear="emit('clear')">
+    <UButton v-if="canSelectAll" :label="`Selecionar todas as ${(totalCount ?? rows.length).toLocaleString('pt-BR')}`"
+             size="sm" color="primary" variant="ghost" @click="emit('selectAll')" />
+    <span v-if="!allMatching" class="text-sm tabular whitespace-nowrap" :class="total < 0 ? 'text-error' : 'text-success'">{{ formatMoney(total) }}</span>
     <template v-if="auth.can('transactions', 'change')">
-      <UButton label="Realizado" icon="i-lucide-check-check" size="sm" variant="soft" :loading="busy" @click="apply({ status: 'realized' })" />
-      <UButton label="Previsto" icon="i-lucide-clock" size="sm" color="neutral" variant="soft" :loading="busy" @click="apply({ status: 'planned' })" />
-      <UButton label="Editar" icon="i-lucide-pencil" size="sm" color="neutral" variant="soft" @click="openEdit" />
+      <UButton label="Realizado" icon="i-lucide-check-check" size="sm" variant="soft" :loading="busy" :disabled="allMatching"
+               @click="apply({ status: 'realized' })" />
+      <UButton label="Previsto" icon="i-lucide-clock" size="sm" color="neutral" variant="soft" :loading="busy" :disabled="allMatching"
+               @click="apply({ status: 'planned' })" />
+      <UButton label="Editar" icon="i-lucide-pencil" size="sm" color="neutral" variant="soft" :disabled="allMatching" @click="openEdit" />
+      <UButton label="Nota fiscal" icon="i-lucide-receipt-text" size="sm" color="neutral" variant="soft" @click="openInvoices" />
     </template>
     <UButton v-if="auth.can('transactions', 'delete')" icon="i-lucide-trash-2" size="sm" color="error" variant="ghost"
-             aria-label="Excluir" :loading="busy" @click="remove" />
+             aria-label="Excluir" :loading="busy" :disabled="allMatching" @click="remove" />
   </AppBulkBar>
 
-  <UModal v-model:open="editOpen" :title="`Editar ${rows.length} lançamento(s)`">
+  <UModal v-model:open="editOpen" :title="`Editar ${selectedCount} lançamento(s)`">
     <template #body>
       <div class="flex flex-col gap-3">
         <UFormField label="Campo">
@@ -127,6 +172,24 @@ watch(field, f => { if (f === 'sale_id') loadSales() })
       <div class="flex w-full justify-end gap-2">
         <UButton label="Cancelar" color="neutral" variant="ghost" @click="editOpen = false" />
         <UButton label="Aplicar" :loading="busy" :disabled="!ready" @click="apply({ [field]: field === 'competence' ? `${value}-01` : value ?? null })" />
+      </div>
+    </template>
+  </UModal>
+
+  <UModal v-model:open="invoiceOpen" :title="`Nota fiscal · ${selectedCount} lançamento(s)`">
+    <template #body>
+      <div class="flex flex-col gap-4">
+        <UFormField label="Notas exigidas">
+          <URadioGroup v-model="invoiceForm.choice" :items="invoiceChoices" />
+        </UFormField>
+        <UCheckbox v-model="invoiceForm.alreadyDone" label="Já emitida/recebida (data do lançamento)" />
+        <UCheckbox v-model="invoiceForm.applyToSeries" label="Aplicar aos próximos da série" />
+      </div>
+    </template>
+    <template #footer>
+      <div class="flex w-full justify-end gap-2">
+        <UButton label="Cancelar" color="neutral" variant="ghost" @click="invoiceOpen = false" />
+        <UButton label="Aplicar" :loading="busy" @click="applyInvoices" />
       </div>
     </template>
   </UModal>
