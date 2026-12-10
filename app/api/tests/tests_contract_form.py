@@ -397,6 +397,30 @@ class AutoSendTests(FormBase):
         self.assertEqual(len(self.net.sent), 1)
 
 
+    def test_editing_an_old_sale_without_changing_its_contact_sends_nothing(self):
+        WhatsAppConfig.objects.filter(pk=1).update(auto_form=False)
+        sale_id = self.create_sale()  # e.g. imported: no form ever went out
+        WhatsAppConfig.objects.filter(pk=1).update(auto_form=True)
+        r = self.api('patch', f'/sale/{sale_id}', {'contact_id': self.contact.pk, 'notes': 'plano preenchido'})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertFalse(self.net.sent)
+        self.assertFalse(ContractForm.objects.filter(sale_id=sale_id).exists())
+
+    def test_contract_signed_outside_the_system_never_gets_the_form(self):
+        sale_id = self.create_sale(contact_id=None)
+        Sale.objects.filter(pk=sale_id).update(contract_signed_at='2026-07-10T13:00:00Z')  # signed before the system
+        self.api('patch', f'/sale/{sale_id}', {'contact_id': self.contact.pk})
+        self.assertFalse(self.net.sent)
+
+        WhatsAppConfig.objects.filter(pk=1).update(auto_form=False)
+        open_id = self.create_sale()
+        from django.utils import timezone
+        from apps.sales.contract_form import is_open
+        form = ContractForm.objects.create(sale_id=open_id, token='tok-signed-later', created_by=self.admin)
+        self.assertTrue(is_open(form))
+        Sale.objects.filter(pk=open_id).update(contract_signed_at=timezone.now())
+        self.assertFalse(is_open(form))  # a link sent by mistake stops working
+
 class PipedriveSendTests(TestCase):
     def setUp(self):
         from apps.users.models import User

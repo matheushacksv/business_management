@@ -54,7 +54,10 @@ def _base_url(base_url: str | None) -> str:
 # Link access
 
 def is_open(form: ContractForm) -> bool:
-    """The link works until the contract goes out for signature (a refused or revoked one reopens it)."""
+    """The link works until the contract goes out for signature (a refused or revoked one reopens it); never for a
+    sale whose contract was signed outside the system."""
+    if Sale.objects.filter(pk=form.sale_id, contract_signed_at__isnull=False).exists():
+        return False
     return not ContractSignature.objects.filter(
         sale_id=form.sale_id, status__in=[SignatureStatus.PENDING, SignatureStatus.SIGNED]).exists()
 
@@ -299,8 +302,8 @@ def send_contract_form_service(*, user: User, sale_id: int, base_url: str | None
 
 def send_form_automatically(user: User, sale: Sale) -> str | None:
     """Sends the form link when enabled and possible: nothing happens (logged) while the WhatsApp config is incomplete,
-    the plan needs no contract, the sale has no contact with a phone or the link was already sent. Never raises."""
-    if sale.plan_id and not sale.plan.requires_contract:
+    the plan needs no contract, the contract is already signed, the sale has no contact with a phone or the link was already sent. Never raises."""
+    if (sale.plan_id and not sale.plan.requires_contract) or sale.contract_signed_at:
         return None
     config = WhatsAppConfig.get()
     contact = Contact.objects.filter(pk=sale.contact_id).first() if sale.contact_id else None
