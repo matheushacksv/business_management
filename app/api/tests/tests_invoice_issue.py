@@ -54,8 +54,8 @@ class InvoiceIssueTests(TestCase):
         self.admin = User.objects.create_superuser(email='admin@test.com', password='Str@ngPassw8rd2026')
         self.company = Company.objects.create(name='A', cnpj='81585365000127')
         subgroup = finance.create_subgroup_service(name='Assessorias', group=Group.OPERATING_REVENUE)
-        contact = Contact.objects.create(name='Fulano', kind='customer', document='12345678000190', email='f@x.com',
-                                         postal_code='90000000', address_number='10', address_district='Centro')
+        contact = Contact.objects.create(name='Fulano', kind='customer', document='12345678000190', state_registration='1234567890',
+                                         email='f@x.com', postal_code='90000000', address_number='10', address_district='Centro')
         plan = sales.create_plan_service(name='Starter', nfe_skus=['AP01'])
         sale = sales.create_sale_service(user=self.admin, company_id=self.company.pk, date=dt.date(2026, 11, 1),
                                          amount=Decimal('3000'), contact_id=contact.pk, plan_id=plan.pk)

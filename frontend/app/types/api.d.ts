@@ -4105,6 +4105,13 @@ export interface components {
             company_name?: string | null;
             /** Document */
             document?: string | null;
+            /** State Registration */
+            state_registration?: string | null;
+            /**
+             * No State Registration
+             * @default false
+             */
+            no_state_registration: boolean;
             /** Email */
             email?: string | null;
             /** Phone */
@@ -4157,6 +4164,16 @@ export interface components {
              * @default
              */
             document: string;
+            /**
+             * State Registration
+             * @default
+             */
+            state_registration: string;
+            /**
+             * No State Registration
+             * @default false
+             */
+            no_state_registration: boolean;
             /**
              * Email
              * @default
@@ -4217,6 +4234,10 @@ export interface components {
             company_name?: string | null;
             /** Document */
             document?: string | null;
+            /** State Registration */
+            state_registration?: string | null;
+            /** No State Registration */
+            no_state_registration?: boolean | null;
             /** Email */
             email?: string | "" | null;
             /** Phone */
@@ -5467,8 +5488,12 @@ export interface components {
             company_id: number;
             /** Company Name */
             company_name: string;
+            /** Contact Id */
+            contact_id: number | null;
             /** Contact Name */
             contact_name?: string | null;
+            /** Needs Customer Fix */
+            needs_customer_fix: boolean;
         };
         /** InvoiceShareOut */
         InvoiceShareOut: {
@@ -6148,6 +6173,16 @@ export interface components {
              */
             address_state: string;
             /**
+             * State Registration
+             * @default
+             */
+            state_registration: string;
+            /**
+             * No State Registration
+             * @default false
+             */
+            no_state_registration: boolean;
+            /**
              * Partners
              * @default []
              */
@@ -6192,6 +6227,16 @@ export interface components {
             address_city: string;
             /** Address State */
             address_state: string;
+            /**
+             * State Registration
+             * @default
+             */
+            state_registration: string;
+            /**
+             * No State Registration
+             * @default false
+             */
+            no_state_registration: boolean;
             /**
              * Partners
              * @default []
@@ -8516,6 +8561,10 @@ export interface components {
             nature_id: number | null;
             /** Nature Name */
             nature_name: string;
+            /** Nature No Ie Id */
+            nature_no_ie_id: number | null;
+            /** Nature No Ie Name */
+            nature_no_ie_name: string;
             /** Percent */
             percent: string;
         };
@@ -8532,6 +8581,13 @@ export interface components {
              * @default
              */
             nature_name: string;
+            /** Nature No Ie Id */
+            nature_no_ie_id?: number | null;
+            /**
+             * Nature No Ie Name
+             * @default
+             */
+            nature_no_ie_name: string;
             /**
              * Percent
              * @default 50

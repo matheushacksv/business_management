@@ -38,7 +38,10 @@ async function save(c: State) {
     const saved = await unwrap(api.PUT('/api/integrations/bling/{company_id}', {
       params: { path: { company_id: c.company_id } },
       body: { client_id: c.client_id, client_secret: c.client_secret || null, nature_id: c.nature_id ?? null,
-              nature_name: c.natures.find(n => n.value === c.nature_id)?.label ?? c.nature_name, percent: String(c.percent) },
+              nature_name: c.natures.find(n => n.value === c.nature_id)?.label ?? c.nature_name,
+              nature_no_ie_id: c.nature_no_ie_id ?? null,
+              nature_no_ie_name: c.natures.find(n => n.value === c.nature_no_ie_id)?.label ?? c.nature_no_ie_name,
+              percent: String(c.percent) },
     }))
     Object.assign(c, toState(saved), { natures: c.natures })
     notifySuccess('Salvo')
@@ -77,7 +80,7 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => no
       <UFormField label="NF de produto (% da parcela)">
         <UInputNumber v-model="c.percent" :min="0.01" :max="100" :step="0.01" class="w-full" />
       </UFormField>
-      <UFormField label="Natureza de operação" class="md:col-span-2">
+      <UFormField label="Natureza (contribuinte com IE)" class="md:col-span-2">
         <USelect :model-value="c.nature_id ?? undefined" :items="c.natures.length ? c.natures : (c.nature_id ? [{ label: c.nature_name, value: c.nature_id }] : [])"
                  :disabled="!c.connected" placeholder="Autorize para listar" class="w-full"
                  @update:model-value="(v: any) => (c.nature_id = v ?? null)" />
@@ -88,6 +91,12 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => no
             <UButton icon="i-lucide-copy" color="neutral" variant="link" size="sm" aria-label="Copiar link" @click="copy(redirectUrl)" />
           </template>
         </UInput>
+      </UFormField>
+      <UFormField label="Natureza (não contribuinte / sem IE)" class="md:col-span-2">
+        <USelect :model-value="c.nature_no_ie_id ?? undefined"
+                 :items="c.natures.length ? c.natures : (c.nature_no_ie_id ? [{ label: c.nature_no_ie_name, value: c.nature_no_ie_id }] : [])"
+                 :disabled="!c.connected" placeholder="Autorize para listar" class="w-full"
+                 @update:model-value="(v: any) => (c.nature_no_ie_id = v ?? null)" />
       </UFormField>
       <UFormField label="Webhook (URL)" class="md:col-span-3">
         <UInput :model-value="webhookUrl(c)" readonly class="w-full">

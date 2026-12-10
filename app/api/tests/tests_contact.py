@@ -64,6 +64,17 @@ class ContactEndpointTests(TestCase):
         self.assertEqual(data['document'], '11222333000181')
         self.assertEqual(data['email'], 'mary@co.com')
 
+    def test_create_contact_with_state_registration(self):
+        response = self.post({'name': 'Mary', 'document': '11.222.333/0001-81', 'state_registration': ' 123.abc/456-def '})
+
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()['state_registration'], '123ABC456DEF')
+        self.assertFalse(response.json()['no_state_registration'])
+        detail = self.client.get(f'/api/contact/{response.json()["id"]}', headers=self.auth).json()
+        listed = self.client.get('/api/contact?search=mary', headers=self.auth).json()[0]
+        self.assertEqual((detail['state_registration'], detail['no_state_registration']), ('123ABC456DEF', False))
+        self.assertEqual((listed['state_registration'], listed['no_state_registration']), ('123ABC456DEF', False))
+
     def test_create_contact_without_name_returns_422(self):
         self.assertEqual(self.post({'company_name': 'No name'}).status_code, 422)
 
@@ -128,6 +139,19 @@ class ContactEndpointTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.acme.refresh_from_db()
         self.assertEqual(self.acme.document, '')
+
+    def test_update_state_registration_keeps_fields_consistent(self):
+        response = self.patch(self.acme.pk, {'state_registration': ' abc.123 '})
+        self.assertEqual((response.json()['state_registration'], response.json()['no_state_registration']), ('ABC123', False))
+
+        response = self.patch(self.acme.pk, {'no_state_registration': True})
+        self.assertEqual((response.json()['state_registration'], response.json()['no_state_registration']), ('', True))
+
+        response = self.patch(self.acme.pk, {'state_registration': 'x-9'})
+        self.assertEqual((response.json()['state_registration'], response.json()['no_state_registration']), ('X9', False))
+
+        response = self.patch(self.acme.pk, {'state_registration': 'abc', 'no_state_registration': True})
+        self.assertEqual((response.json()['state_registration'], response.json()['no_state_registration']), ('', True))
 
     def test_update_contact_to_existing_document_returns_400(self):
         other = services.create_contact_service(name='Other', document='11222333000181')

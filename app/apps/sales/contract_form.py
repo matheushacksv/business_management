@@ -14,7 +14,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.finance.models import Contact, ContactPartner, SalePart, TransactionStatus, TransactionType
-from apps.finance.services import update_transaction_service
+from apps.finance.services import normalize_state_registration, update_transaction_service
 from apps.integrations import lookups, openwa
 from apps.integrations.models import WhatsAppConfig
 from apps.sales.contract import generate_contract_service
@@ -85,6 +85,7 @@ def public_form_service(*, token: str) -> dict:
         'address_street': contact.address_street, 'address_number': contact.address_number,
         'address_complement': contact.address_complement, 'address_district': contact.address_district,
         'address_city': contact.address_city, 'address_state': contact.address_state,
+        'state_registration': contact.state_registration, 'no_state_registration': contact.no_state_registration,
         'partners': [{'name': p.name, 'cpf': p.cpf, 'nationality': p.nationality, 'marital_status': p.marital_status,
                       'address': p.address, 'email': p.email, 'phone': p.phone} for p in contact.partners.all()],
     }
@@ -140,6 +141,9 @@ def _validate(data: dict) -> tuple[dict[str, str], list[str], bool]:
         errors['document'] = 'CNPJ inválido' if company else 'CPF inválido'
     elif not company and not lookups.valid_cpf(data['document']):
         errors['document'] = 'CPF inválido'
+    state_registration = normalize_state_registration(data['state_registration'])
+    if company and not data['no_state_registration'] and not 2 <= len(state_registration) <= 14:
+        errors['state_registration'] = 'Informe a inscrição estadual ou marque "Empresa sem Inscrição Estadual"'
     if not 10 <= len(data['phone']) <= 13:
         errors['phone'] = 'Telefone inválido'
     if not _valid_email(data['email']):
@@ -235,6 +239,8 @@ def submit_contract_form_service(*, token: str, data: dict, base_url: str | None
             warnings += reschedule_installments(form, due_day)
             form.due_day = due_day
         contact.document, contact.email, contact.phone = data['document'], data['email'], data['phone']
+        contact.no_state_registration = company and data['no_state_registration']
+        contact.state_registration = normalize_state_registration(data['state_registration']) if company and not contact.no_state_registration else ''
         if company:
             contact.company_name = data['name']
         else:

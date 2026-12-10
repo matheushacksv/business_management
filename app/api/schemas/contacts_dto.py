@@ -12,6 +12,8 @@ class CreateContact(Schema):
     kind: ContactKind = ContactKind.SUPPLIER
     company_name: str = ''
     document: str = ''
+    state_registration: str = Field('', max_length=20)
+    no_state_registration: bool = False
     email: EmailStr | Literal[''] = ''
     phone: str = ''
     notes: str = ''
@@ -29,6 +31,8 @@ class PatchContact(Schema):
     kind: ContactKind | None = None
     company_name: str | None = None
     document: str | None = None
+    state_registration: str | None = Field(None, max_length=20)
+    no_state_registration: bool | None = None
     email: EmailStr | Literal[''] | None = None
     phone: str | None = None
     notes: str | None = None
@@ -53,8 +57,8 @@ class ContactOut(ModelSchema):
 
     class Meta:
         model = Contact
-        fields = ['id', 'name', 'kind', 'company_name', 'document', 'email', 'phone', 'notes',
-                  'postal_code', 'address_number', 'address_complement', 'address_district',
+        fields = ['id', 'name', 'kind', 'company_name', 'document', 'state_registration', 'no_state_registration',
+                  'email', 'phone', 'notes', 'postal_code', 'address_number', 'address_complement', 'address_district',
                   'address_street', 'address_city', 'address_state', 'created_at', 'updated_at']
 
 

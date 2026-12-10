@@ -89,22 +89,31 @@ def check_customer(contact: Contact) -> None:
         raise ValidationError(f'Cliente sem {", ".join(missing)}')
 
 
+def normalize_state_registration(value: str) -> str:
+    return re.sub(r'[^A-Za-z0-9]', '', value).upper()
+
+
 def create_contact_service(
     *,
     name: str,
     kind: str = ContactKind.SUPPLIER,
     company_name: str = '',
     document: str = '',
+    state_registration: str = '',
+    no_state_registration: bool = False,
     email: str = '',
     phone: str = '',
     notes: str = '',
     **address: str,  # postal_code, address_number, address_complement
 ) -> Contact:
+    state_registration = normalize_state_registration(state_registration)
     contact = Contact(
         name=name.strip(),
         kind=kind,
         company_name=company_name.strip(),
         document=normalize_cnpj(document),
+        state_registration='' if no_state_registration else state_registration,
+        no_state_registration=no_state_registration,
         email=email.strip().lower(),
         phone=phone.strip(),
         notes=notes.strip(),
@@ -138,6 +147,12 @@ def update_contact_service(*, contact_id: int, **fields) -> Contact:
     contact = Contact.objects.get(pk=contact_id)
     if 'document' in fields:
         fields['document'] = normalize_cnpj(fields['document'])
+    if 'state_registration' in fields:
+        fields['state_registration'] = normalize_state_registration(fields['state_registration'])
+    if fields.get('no_state_registration'):
+        fields['state_registration'] = ''
+    elif fields.get('state_registration'):
+        fields['no_state_registration'] = False
     if 'email' in fields:
         fields['email'] = fields['email'].strip().lower()
     if 'postal_code' in fields:

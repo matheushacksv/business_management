@@ -10,21 +10,25 @@ const props = defineProps<{ initialName?: string; contact?: Contact | null }>()
 const emit = defineEmits<{ created: [contact: Contact]; saved: [contact: Contact] }>()
 
 const { api, unwrap, notifyError, notifySuccess } = useApi()
-const blank = () => ({ name: '', kind: 'supplier' as 'customer' | 'supplier', company_name: '', document: '', email: '', phone: '', postal_code: '', address_number: '', address_complement: '', address_district: '', address_street: '', address_city: '', address_state: '' })
+const blank = () => ({ name: '', kind: 'supplier' as 'customer' | 'supplier', company_name: '', document: '', state_registration: '', no_state_registration: false, email: '', phone: '', postal_code: '', address_number: '', address_complement: '', address_district: '', address_street: '', address_city: '', address_state: '' })
 const state = reactive(blank())
 const saving = ref(false)
 const customer = computed(() => state.kind === 'customer')
+const cnpj = computed(() => state.document.replace(/\D/g, '').length === 14)
 
 // Every opening starts clean, with the name typed in the search
 watch(open, (isOpen) => {
   if (!isOpen) return
   const c = props.contact
   Object.assign(state, blank(), c
-    ? { name: c.name, kind: c.kind, company_name: c.company_name, document: c.document, email: c.email, phone: c.phone,
-        postal_code: c.postal_code, address_number: c.address_number, address_complement: c.address_complement, address_district: c.address_district,
+    ? { name: c.name, kind: c.kind, company_name: c.company_name, document: c.document, state_registration: c.state_registration,
+        no_state_registration: c.no_state_registration, email: c.email, phone: c.phone, postal_code: c.postal_code,
+        address_number: c.address_number, address_complement: c.address_complement, address_district: c.address_district,
         address_street: c.address_street, address_city: c.address_city, address_state: c.address_state }
     : { name: props.initialName?.trim() ?? '' })
 })
+watch(() => state.state_registration, value => { if (value) state.no_state_registration = false })
+watch(() => state.no_state_registration, checked => { if (checked) state.state_registration = '' })
 
 async function save() {
   if (!state.name.trim()) {
@@ -69,6 +73,14 @@ async function save() {
         <UFormField label="CPF/CNPJ" :required="customer">
           <UInput v-model="state.document" placeholder="Com ou sem pontuação" class="w-full" />
         </UFormField>
+        <template v-if="cnpj">
+          <UFormField label="Inscrição Estadual">
+            <UInput v-model="state.state_registration" :disabled="state.no_state_registration" maxlength="20" class="w-full" />
+          </UFormField>
+          <div class="flex items-end pb-2">
+            <UCheckbox v-model="state.no_state_registration" label="Empresa sem Inscrição Estadual" />
+          </div>
+        </template>
         <UFormField label="E-mail" :required="customer">
           <UInput v-model="state.email" type="email" class="w-full" />
         </UFormField>

@@ -16649,6 +16649,23 @@
       ],
       "title": "Document"
      },
+     "state_registration": {
+      "anyOf": [
+       {
+        "maxLength": 20,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "State Registration"
+     },
+     "no_state_registration": {
+      "default": false,
+      "title": "No State Registration",
+      "type": "boolean"
+     },
      "email": {
       "anyOf": [
        {
@@ -16819,6 +16836,17 @@
       "title": "Document",
       "type": "string"
      },
+     "state_registration": {
+      "default": "",
+      "maxLength": 20,
+      "title": "State Registration",
+      "type": "string"
+     },
+     "no_state_registration": {
+      "default": false,
+      "title": "No State Registration",
+      "type": "boolean"
+     },
      "email": {
       "anyOf": [
        {
@@ -16932,6 +16960,29 @@
        }
       ],
       "title": "Document"
+     },
+     "state_registration": {
+      "anyOf": [
+       {
+        "maxLength": 20,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "State Registration"
+     },
+     "no_state_registration": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "No State Registration"
      },
      "email": {
       "anyOf": [
@@ -21023,6 +21074,17 @@
       "title": "Company Name",
       "type": "string"
      },
+     "contact_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Id"
+     },
      "contact_name": {
       "anyOf": [
        {
@@ -21033,6 +21095,10 @@
        }
       ],
       "title": "Contact Name"
+     },
+     "needs_customer_fix": {
+      "title": "Needs Customer Fix",
+      "type": "boolean"
      }
     },
     "required": [
@@ -21044,7 +21110,9 @@
      "transaction_date",
      "transaction_amount",
      "company_id",
-     "company_name"
+     "company_name",
+     "contact_id",
+     "needs_customer_fix"
     ],
     "title": "PendingInvoiceOut",
     "type": "object"
@@ -23207,6 +23275,16 @@
       "title": "Address State",
       "type": "string"
      },
+     "state_registration": {
+      "default": "",
+      "title": "State Registration",
+      "type": "string"
+     },
+     "no_state_registration": {
+      "default": false,
+      "title": "No State Registration",
+      "type": "boolean"
+     },
      "partners": {
       "default": [],
       "items": {
@@ -23316,6 +23394,18 @@
       "pattern": "^[A-Za-z]*$",
       "title": "Address State",
       "type": "string"
+     },
+     "state_registration": {
+      "default": "",
+      "maxLength": 30,
+      "pattern": "^[^<>]*$",
+      "title": "State Registration",
+      "type": "string"
+     },
+     "no_state_registration": {
+      "default": false,
+      "title": "No State Registration",
+      "type": "boolean"
      },
      "partners": {
       "default": [],
@@ -30413,6 +30503,21 @@
       "title": "Nature Name",
       "type": "string"
      },
+     "nature_no_ie_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nature No Ie Id"
+     },
+     "nature_no_ie_name": {
+      "title": "Nature No Ie Name",
+      "type": "string"
+     },
      "percent": {
       "title": "Percent",
       "type": "string"
@@ -30426,6 +30531,8 @@
      "connected",
      "nature_id",
      "nature_name",
+     "nature_no_ie_id",
+     "nature_no_ie_name",
      "percent"
     ],
     "title": "BlingConfigOut",
@@ -30465,6 +30572,23 @@
       "default": "",
       "maxLength": 200,
       "title": "Nature Name",
+      "type": "string"
+     },
+     "nature_no_ie_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nature No Ie Id"
+     },
+     "nature_no_ie_name": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Nature No Ie Name",
       "type": "string"
      },
      "percent": {

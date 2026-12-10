@@ -25,6 +25,7 @@ const errors = ref<Record<string, string>>({})
 const form = reactive({
   kind: 'company' as 'company' | 'person', name: '', document: '', email: '', phone: '', postal_code: '',
   address_street: '', address_number: '', address_complement: '', address_district: '', address_city: '', address_state: '',
+  state_registration: '', no_state_registration: false,
   partners: [blankPartner()] as Partner[],
   due_day: undefined as number | undefined,
 })
@@ -48,6 +49,8 @@ onMounted(async () => {
 })
 
 const isCompany = computed(() => form.kind === 'company')
+watch(() => form.state_registration, value => { if (value) form.no_state_registration = false })
+watch(() => form.no_state_registration, checked => { if (checked) form.state_registration = '' })
 
 // Receita: the CNPJ is checked when the field loses focus; the company name and address come prefilled
 async function checkCnpj() {
@@ -144,6 +147,15 @@ const err = (key: string) => errors.value[key]
         </UFormField>
         <UFormField label="E-mail" :error="err('email')" :data-error="err('email') ? '' : undefined"><UInput v-model="form.email" type="email" class="w-full" /></UFormField>
         <UFormField label="Telefone" :error="err('phone')" :data-error="err('phone') ? '' : undefined"><UInput v-model="form.phone" inputmode="tel" class="w-full" /></UFormField>
+      </div>
+
+      <div v-if="isCompany" class="grid gap-3 sm:grid-cols-2">
+        <UFormField label="Inscrição Estadual" :error="err('state_registration')" :data-error="err('state_registration') ? '' : undefined">
+          <UInput v-model="form.state_registration" :disabled="form.no_state_registration" maxlength="30" class="w-full" />
+        </UFormField>
+        <div class="flex items-end pb-2">
+          <UCheckbox v-model="form.no_state_registration" label="Empresa sem Inscrição Estadual" />
+        </div>
       </div>
 
       <div class="grid gap-3 sm:grid-cols-6">

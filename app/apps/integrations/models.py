@@ -226,8 +226,10 @@ class BlingConfig(models.Model):
     refresh_token = models.TextField(blank=True)
     expires_at = models.DateTimeField(null=True, blank=True)
     state = models.CharField(max_length=60, blank=True)  # OAuth round trip
-    nature_id = models.PositiveBigIntegerField(null=True, blank=True)  # natureza de operação
+    nature_id = models.PositiveBigIntegerField(null=True, blank=True)  # natureza de operação (contribuinte com IE)
     nature_name = models.CharField(max_length=200, blank=True)
+    nature_no_ie_id = models.PositiveBigIntegerField(null=True, blank=True)  # não contribuinte / sem IE
+    nature_no_ie_name = models.CharField(max_length=200, blank=True)
     percent = models.DecimalField(max_digits=5, decimal_places=2, default=50)  # of each paid receivable
 
 

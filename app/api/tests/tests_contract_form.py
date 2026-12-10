@@ -99,6 +99,7 @@ class FormBase(SignersBase):
             'kind': 'company', 'name': 'Cliente da Receita Ltda', 'document': CNPJ, 'email': 'novo@cliente.com', 'phone': '11912345678',
             'postal_code': '88495000', 'address_street': 'Rua Nova', 'address_number': '20', 'address_complement': 'Sala 1',
             'address_district': 'Centro', 'address_city': 'Garopaba', 'address_state': 'sc',
+            'state_registration': '123.456.789-0', 'no_state_registration': False,
             'partners': [{'name': 'Maria Souza', 'cpf': '12345678909', 'nationality': 'brasileira', 'marital_status': 'casado(a)',
                           'address': 'Rua A, 1', 'email': 'maria@test.com', 'phone': '11998887777'}],
         }
@@ -178,13 +179,15 @@ class PublicAccessTests(FormBase):
         self.assertEqual(self.post_form('nope').status_code, 404)
 
     def test_exposes_only_what_the_customer_needs(self):
+        Contact.objects.filter(pk=self.contact.pk).update(state_registration='ABC123')
         r = self.client.get(f'/api/public/contract-form/{self.form().token}')
         self.assertEqual(r.status_code, 200)
         body = r.json()
         self.assertEqual(set(body), {'closed', 'company_name', 'plan_name', 'submitted', 'due_days', 'asks_due_day', 'kind', 'name', 'document', 'email', 'phone',
                                      'postal_code', 'address_street', 'address_number', 'address_complement', 'address_district',
-                                     'address_city', 'address_state', 'partners'})
+                                     'address_city', 'address_state', 'state_registration', 'no_state_registration', 'partners'})
         self.assertEqual((body['company_name'], body['plan_name'], body['kind'], body['name']), ('A', 'Starter', 'company', 'Cliente Ltda'))
+        self.assertEqual((body['state_registration'], body['no_state_registration']), ('ABC123', False))
         self.assertEqual({p['name'] for p in body['partners']}, {'Maria Souza', 'João Lima'})
         text = r.content.decode()
         for private in ('12000', 'Bônus', 'amount', 'commission'):
@@ -233,6 +236,36 @@ class SubmitTests(FormBase):
     def test_person_cpf_digits(self):
         errors = self.errors(self.post_form(self.form().token, kind='person', document='12345678900', partners=[]))
         self.assertEqual(errors, {'document': 'CPF inválido'})
+
+    def test_company_requires_ie_or_the_no_ie_flag(self):
+        response = self.post_form(self.form().token, state_registration='', no_state_registration=False)
+
+        self.assertEqual(self.errors(response)['state_registration'],
+                         'Informe a inscrição estadual ou marque "Empresa sem Inscrição Estadual"')
+        self.contact.refresh_from_db()
+        self.assertEqual((self.contact.state_registration, self.contact.no_state_registration), ('', False))
+
+    def test_company_ie_is_saved_uppercase_and_clean(self):
+        response = self.post_form(self.form().token, state_registration=' 123.abc/456-def ')
+
+        self.assertEqual(response.status_code, 204, response.content)
+        self.contact.refresh_from_db()
+        self.assertEqual((self.contact.state_registration, self.contact.no_state_registration), ('123ABC456DEF', False))
+
+    def test_company_no_ie_flag_clears_the_ie(self):
+        response = self.post_form(self.form().token, state_registration='123.456', no_state_registration=True)
+
+        self.assertEqual(response.status_code, 204, response.content)
+        self.contact.refresh_from_db()
+        self.assertEqual((self.contact.state_registration, self.contact.no_state_registration), ('', True))
+
+    def test_person_clears_both_state_registration_fields(self):
+        response = self.post_form(self.form().token, kind='person', name='Fulano da Silva', document='12345678909',
+                                  partners=[], state_registration='ABC123', no_state_registration=True)
+
+        self.assertEqual(response.status_code, 204, response.content)
+        self.contact.refresh_from_db()
+        self.assertEqual((self.contact.state_registration, self.contact.no_state_registration), ('', False))
 
     def test_markup_and_letters_are_rejected(self):
         token = self.form().token
