@@ -225,6 +225,11 @@ def _import_deal(data: DealPayload) -> tuple[Sale, list[str]]:
         warnings.append(f'Data da entrada inválida ("{bad["down_payment_date"]}"): usada a data da venda')
     if 'first_installment_date' in bad:
         warnings.append(f'Data da 1ª parcela inválida ("{bad["first_installment_date"]}"): parcelas não geradas')
+    deferred_installments = (
+        data.first_installment_date is None and 'first_installment_date' not in bad and (data.installments or 0) >= 1
+    )
+    if deferred_installments:
+        warnings.append('Data da 1ª parcela vazia: parcelas geradas quando o cliente enviar o formulário')
     # same rule as generate_receivables_service: the entrada falls on its date, else on the sale date
     entry_date = data.down_payment_date or data.signed_date or timezone.localdate()
     if data.down_payment > 0 and data.first_installment_date and data.first_installment_date <= entry_date:
@@ -268,7 +273,7 @@ def _import_deal(data: DealPayload) -> tuple[Sale, list[str]]:
             commission_values={CommissionKind.ADVISOR: data.advisor_percent, CommissionKind.SCHEDULING: data.scheduler_amount},
         )
         warnings += _crm_commissions(user, sale, data)
-        if data.first_installment_date:
+        if data.first_installment_date or (deferred_installments and data.down_payment > 0):
             warnings += _receivables(user, sale, data, config)
     # outside the DB transaction: charges created on Asaas must not point to rolled-back receivables
     from apps.integrations.asaas import charge_sale_warnings, should_charge_sale
@@ -325,9 +330,10 @@ def _receivables(user: User, sale: Sale, data: DealPayload, config: PipedriveCon
     try:
         with transaction.atomic():
             generate_receivables_service(
-                user=user, sale_id=sale.pk, subgroup_id=config.subgroup_id, first_date=data.first_installment_date,  # type:ignore
-                installments=data.installments or 1, down_payment=data.down_payment,
-                down_payment_date=data.down_payment_date,
+                user=user, sale_id=sale.pk, subgroup_id=config.subgroup_id,
+                first_date=data.first_installment_date or data.down_payment_date or sale.date,
+                installments=(data.installments or 1) if data.first_installment_date else 0,
+                down_payment=data.down_payment, down_payment_date=data.down_payment_date,
             )
     except ValidationError as e:
         return [f'Parcelas não geradas: {"; ".join(e.messages)}']

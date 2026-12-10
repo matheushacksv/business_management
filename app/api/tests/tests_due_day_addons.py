@@ -303,14 +303,18 @@ class PipedriveAddOnTests(TestCase):
     def test_no_add_on_option_is_ignored_and_unknown_or_inactive_ones_warn(self):
         event, names = self.deal(['Não possui adicionais', 'Não tem CRM!', 'não possui', 'Landing Page', 'Tráfego Pago', 'Formulário'])
         self.assertEqual(names, {'Landing Page'})
-        self.assertEqual(event.message.splitlines(), ['Adicional não cadastrado: Tráfego Pago', 'Adicional não cadastrado: Formulário'])
+        self.assertEqual(event.message.splitlines(), [
+            'Data da 1ª parcela vazia: parcelas geradas quando o cliente enviar o formulário',
+            'Adicional não cadastrado: Tráfego Pago', 'Adicional não cadastrado: Formulário'])
 
     def test_crm_implementation_field_adds_to_add_ons(self):
         event = pipedrive.receive_deal_service(payload={**DEAL, 'add_ons': 'Landing Page', 'crm_implementation': 'Implementação de CRM'})
         self.assertEqual(set(event.sale.add_ons.values_list('name', flat=True)), {'Implementação de CRM', 'Landing Page'})
         event = pipedrive.receive_deal_service(payload={**DEAL, 'deal_id': DEAL['deal_id'] + 1, 'crm_implementation': 'Não tem CRM!'})
-        self.assertEqual((event.sale.add_ons.count(), event.message), (0, ''))
+        self.assertEqual((event.sale.add_ons.count(), event.message),
+                         (0, 'Data da 1ª parcela vazia: parcelas geradas quando o cliente enviar o formulário'))
 
     def test_missing_field_changes_nothing(self):
         event = pipedrive.receive_deal_service(payload=DEAL)
-        self.assertEqual((event.status, event.sale.add_ons.count(), event.message), ('processed', 0, ''))
+        self.assertEqual((event.status, event.sale.add_ons.count(), event.message),
+                         ('processed', 0, 'Data da 1ª parcela vazia: parcelas geradas quando o cliente enviar o formulário'))

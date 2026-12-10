@@ -1,15 +1,17 @@
 import base64
 from datetime import date
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.test import TestCase
 from ninja_jwt.tokens import AccessToken
 
+from api.tests.tests_asaas import FakeAsaas
 from apps.companies.models import Company
 from apps.finance import services as finance
-from apps.finance.models import Contact, Group, Transaction
-from apps.integrations.models import PipedriveConfig, WebhookEvent
-from apps.sales.models import Commission, Plan, Product, Sale, Salesperson
+from apps.finance.models import Contact, Group, SalePart, Transaction
+from apps.integrations.models import AsaasConfig, PipedriveConfig, WebhookEvent
+from apps.sales.models import Commission, ContractForm, Plan, Product, Sale, Salesperson
 from apps.users.models import Role, User
 
 DEAL = {
@@ -100,6 +102,49 @@ class PipedriveWebhookTests(TestCase):
         self.assertEqual(txs.count(), 11)
         self.assertEqual((txs[0].amount, txs[0].date), (Decimal('2996.98'), date(2026, 11, 20)))
         self.assertEqual(sum(t.amount for t in txs), Decimal('28996.98'))
+
+    def test_empty_first_date_generates_only_the_down_payment_and_asks_the_due_day(self):
+        PipedriveConfig.objects.update(subgroup=self.subgroup)
+        AsaasConfig.objects.create(company=self.company, api_key='k', webhook_token='deferred-down-payment')
+        fake = FakeAsaas(self.company.cnpj)
+
+        with patch('apps.integrations.asaas.request', fake), \
+                patch('django.utils.timezone.localdate', lambda *a: date(2026, 11, 19)):
+            result = self.post({**DEAL, 'installments': 2, 'down_payment': '2.996,98',
+                                'down_payment_date': '2026-11-20', 'first_installment_date': ''}).json()
+
+        self.assertEqual(result['status'], 'processed', result)
+        self.assertIn('Data da 1ª parcela vazia: parcelas geradas quando o cliente enviar o formulário', result['message'])
+        sale = Sale.objects.get()
+        self.assertEqual(sale.installments_count, 2)
+        tx = sale.receivables.get()
+        self.assertEqual((tx.sale_part, tx.amount, tx.date, tx.subgroup_id),
+                         (SalePart.DOWN_PAYMENT, Decimal('2996.98'), date(2026, 11, 20), self.subgroup.pk))
+        self.assertTrue(tx.asaas_id)
+        self.assertEqual([c[2]['dueDate'] for c in fake.made('POST', '/payments')], ['2026-11-20'])
+        form = ContractForm.objects.create(sale=sale, created_by=self.admin)
+        self.assertTrue(self.client.get(f'/api/public/contract-form/{form.token}').json()['asks_due_day'])
+
+    def test_empty_first_date_without_down_payment_generates_nothing_and_asks_the_due_day(self):
+        PipedriveConfig.objects.update(subgroup=self.subgroup)
+
+        result = self.post({**DEAL, 'installments': 2, 'first_installment_date': ''}).json()
+
+        self.assertEqual(result['status'], 'processed', result)
+        self.assertIn('Data da 1ª parcela vazia: parcelas geradas quando o cliente enviar o formulário', result['message'])
+        sale = Sale.objects.get()
+        self.assertFalse(sale.receivables.exists())
+        form = ContractForm.objects.create(sale=sale, created_by=self.admin)
+        self.assertTrue(self.client.get(f'/api/public/contract-form/{form.token}').json()['asks_due_day'])
+
+    def test_empty_first_date_down_payment_still_requires_the_subgroup(self):
+        result = self.post({**DEAL, 'installments': 2, 'down_payment': '2.996,98',
+                            'first_installment_date': ''}).json()
+
+        self.assertEqual(result['status'], 'processed', result)
+        self.assertIn('Data da 1ª parcela vazia: parcelas geradas quando o cliente enviar o formulário', result['message'])
+        self.assertIn('Parcelas não geradas: defina o subgrupo das parcelas em Integrações', result['message'])
+        self.assertFalse(Transaction.objects.exists())
 
     def test_saves_the_ad_attribution(self):
         for deal_id, utm, ad_id in ((1, 'Criativo 03--120212345678901234', '120212345678901234'),
