@@ -1,6 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from ninja_jwt.tokens import AccessToken
 
@@ -139,6 +140,34 @@ class ContactEndpointTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.acme.refresh_from_db()
         self.assertEqual(self.acme.document, '')
+
+    def test_incomplete_customer_can_be_updated_without_completing_the_form(self):
+        contact = Contact.objects.create(name='Incomplete', kind='customer', email='c@x.com')
+
+        services.update_contact_service(contact_id=contact.pk, phone='11999990000')
+
+        contact.refresh_from_db()
+        self.assertEqual(contact.phone, '11999990000')
+        self.assertEqual(services.customer_missing(contact), ['CPF/CNPJ', 'CEP', 'número', 'bairro'])
+        self.assertEqual(services.customer_missing(self.acme), [])  # suppliers have no required customer fields
+
+    def test_customer_cannot_clear_a_required_field_that_was_filled(self):
+        contact = services.create_contact_service(
+            name='Complete', kind='customer', document='529.982.247-25', email='c@x.com',
+            postal_code='90000-000', address_number='10', address_district='Centro')
+
+        with self.assertRaisesMessage(ValidationError, 'Cliente sem CPF/CNPJ'):
+            services.update_contact_service(contact_id=contact.pk, document='')
+
+        contact.refresh_from_db()
+        self.assertEqual(contact.document, '52998224725')
+
+    def test_supplier_cannot_become_an_incomplete_customer(self):
+        with self.assertRaisesMessage(ValidationError, 'Cliente sem e-mail, CEP, número, bairro'):
+            services.update_contact_service(contact_id=self.acme.pk, kind='customer')
+
+        self.acme.refresh_from_db()
+        self.assertEqual(self.acme.kind, 'supplier')
 
     def test_update_state_registration_keeps_fields_consistent(self):
         response = self.patch(self.acme.pk, {'state_registration': ' abc.123 '})

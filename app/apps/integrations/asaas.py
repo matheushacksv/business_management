@@ -184,11 +184,16 @@ def _update_payment(config: AsaasConfig, payment: dict, due: dt.date, value: Dec
     })
 
 
+def should_charge_sale(sale: Sale) -> bool:
+    """Whether this sale uses Asaas and has both receivables and a configured company account."""
+    return 'ASAAS' in sale.payment_method.upper() and sale.receivables.exists() \
+        and AsaasConfig.objects.filter(company_id=sale.company_id).exclude(api_key='').exists()
+
+
 def charge_sale_warnings(*, user: User, sale: Sale) -> list[str]:
     """After the receivables are committed: ASAAS sales of a company with a key get their charges. Never raises:
     what failed comes back as warnings (a charge must not point to rolled-back receivables, nor undo the sale)."""
-    if 'ASAAS' not in sale.payment_method.upper() or not sale.receivables.exists() \
-            or not AsaasConfig.objects.filter(company_id=sale.company_id).exclude(api_key='').exists():
+    if not should_charge_sale(sale):
         return []
     warnings = []
     try:

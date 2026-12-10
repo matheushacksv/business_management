@@ -39,11 +39,13 @@ class PipedriveWebhookTests(TestCase):
         return self.client.post('/api/webhooks/pipedrive/deal', data=body, content_type='application/json',
                                 headers={'Authorization': auth or self.basic})
 
-    def test_customer_without_address_is_an_error(self):
+    def test_customer_without_address_is_imported(self):
         r = self.post({**DEAL, 'client_district': ''}).json()
-        self.assertEqual(r['status'], 'error')
-        self.assertIn('bairro', r['message'])
-        self.assertFalse(Sale.objects.exists())
+
+        self.assertEqual(r['status'], 'processed', r)
+        sale = Sale.objects.get()
+        self.assertEqual(sale.contact.address_district, '')
+        self.assertEqual(finance.customer_missing(sale.contact), ['bairro'])
 
     def test_optional_extra_commissions(self):
         advisor, scheduler = Salesperson.objects.create(name='Amanda'), Salesperson.objects.create(name='Wagner', crm_amount=250)

@@ -263,6 +263,12 @@ def submit_contract_form_service(*, token: str, data: dict, base_url: str | None
         generate_contract_service(user=form.created_by, sale_id=form.sale_id)
     except (ValidationError, ObjectDoesNotExist) as e:
         warnings.append(f'Contrato não gerado: {"; ".join(getattr(e, "messages", None) or [str(e)])}')
+    # The customer data is complete now: charge only receivables that still need one, after any due-day change.
+    if form.sale.receivables.filter(
+            type=TransactionType.INFLOW, status=TransactionStatus.PLANNED, asaas_id='',
+            date__gte=timezone.localdate()).exists():
+        from apps.integrations.asaas import charge_sale_warnings
+        warnings += charge_sale_warnings(user=form.created_by, sale=form.sale)
     try:
         _review_notice(form, warnings, base_url)
     except ValidationError as e:

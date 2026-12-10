@@ -81,11 +81,15 @@ def delete_subgroup_service(subgroup_id: int):
 # Contacts services
 
 
-def check_customer(contact: Contact) -> None:
+def customer_missing(contact: Contact) -> list[str]:
+    """Labels of the required customer fields still empty; suppliers have no such requirement."""
     if contact.kind != ContactKind.CUSTOMER:
-        return
-    missing = [label for field, label in CUSTOMER_REQUIRED if not getattr(contact, field)]
-    if missing:
+        return []
+    return [label for field, label in CUSTOMER_REQUIRED if not getattr(contact, field)]
+
+
+def check_customer(contact: Contact) -> None:
+    if missing := customer_missing(contact):
         raise ValidationError(f'Cliente sem {", ".join(missing)}')
 
 
@@ -145,6 +149,8 @@ def get_contact_service(*, contact_id: int) -> Contact:
 
 def update_contact_service(*, contact_id: int, **fields) -> Contact:
     contact = Contact.objects.get(pk=contact_id)
+    was_customer = contact.kind == ContactKind.CUSTOMER
+    previously_filled = {field: bool(getattr(contact, field)) for field, _ in CUSTOMER_REQUIRED}
     if 'document' in fields:
         fields['document'] = normalize_cnpj(fields['document'])
     if 'state_registration' in fields:
@@ -159,7 +165,10 @@ def update_contact_service(*, contact_id: int, **fields) -> Contact:
         fields['postal_code'] = re.sub(r'\D', '', fields['postal_code'])[:8]
     for field, value in fields.items():
         setattr(contact, field, value.strip() if isinstance(value, str) else value)
-    check_customer(contact)
+    became_customer = not was_customer and contact.kind == ContactKind.CUSTOMER
+    emptied_required = any(previously_filled[field] and not getattr(contact, field) for field, _ in CUSTOMER_REQUIRED)
+    if contact.kind == ContactKind.CUSTOMER and (became_customer or emptied_required):
+        check_customer(contact)
     try:
         with transaction.atomic():
             contact.save(update_fields=list(fields))
