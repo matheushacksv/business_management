@@ -305,6 +305,7 @@ def update_sale_service(*, user: User, sale_id: int, **fields) -> Sale:
         if field in fields:
             fields[field] = fields[field].strip()
     previous = {field: getattr(sale, field) for field, *_ in ROLES if field in fields and fields[field] != getattr(sale, field)}
+    contact_changed = 'contact_id' in fields and fields['contact_id'] != sale.contact_id  # the edit form always sends it
     for field, value in fields.items():
         setattr(sale, field, value)
     try:
@@ -315,7 +316,7 @@ def update_sale_service(*, user: User, sale_id: int, **fields) -> Sale:
             _sync_role_commissions(sale, previous)
     except IntegrityError:
         raise ValidationError('Invalid sale')
-    if fields.get('contact_id'):  # a contact set later: the form goes out once it has a phone
+    if contact_changed and sale.contact_id:  # a contact set later: the form goes out once it has a phone
         _send_form_automatically(user, sale)
     return get_sale_service(user=user, sale_id=sale.pk)
 
