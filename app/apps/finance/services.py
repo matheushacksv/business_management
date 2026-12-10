@@ -390,7 +390,7 @@ _INVOICE_FILE = Attachment.objects.filter(content_type__app_label='finance', con
 INVOICE_FILTERS = {
     'pending': Exists(_INVOICES.filter(done=False)),
     'done': Exists(_INVOICES.filter(done=True)),
-    'missing_attachment': Exists(_INVOICES.filter(done=True).exclude(Exists(_INVOICE_FILE))),
+    'missing_attachment': Exists(_INVOICES.filter(done=True, file_waived=False).exclude(Exists(_INVOICE_FILE))),
     'none': ~Exists(_INVOICES),
 }
 
@@ -630,6 +630,59 @@ def bulk_delete_transactions_service(*, user: User, ids: list[int]) -> int:
     return len(txs)
 
 
+def bulk_transaction_invoices_service(
+    *, user: User, kinds: list[str], already_done: bool = False, apply_to_series: bool = False,
+    ids: list[int] | None = None, **filters,
+) -> dict[str, int]:
+    """Create/remove the required NF kinds on transactions chosen by id or by the list filters."""
+    if ids is not None:
+        txs = list(_transactions_for(user).filter(pk__in=ids).prefetch_related('invoices').select_related('series', 'sale'))
+        if len(txs) != len(set(ids)):
+            raise Transaction.DoesNotExist('One or more transactions do not exist')
+    else:
+        txs = list(list_transactions_service(user=user, **filters).prefetch_related('invoices').select_related('series', 'sale'))
+
+    kinds = list(dict.fromkeys(kinds))
+    to_create, to_delete = [], []
+    series_updates: dict[int, TransactionSeries] = {}
+    affected = 0
+    with transaction.atomic(), pghistory.context(user=user.pk, source='transaction_bulk_invoices'):
+        for tx in txs:
+            invoices = list(tx.invoices.all())
+            existing = {invoice.kind for invoice in invoices}
+            missing = [kind for kind in kinds if kind not in existing and not (  # same rule as _save_invoice
+                kind == InvoiceKind.SERVICE and tx.sale_id and tx.sale.invoice_mode == InvoiceMode.PRODUCT)]
+            removable = [
+                invoice.pk for invoice in invoices
+                if invoice.kind not in kinds and not invoice.done and not invoice.asaas_id and not invoice.bling_id
+            ]
+            to_create.extend(
+                Invoice(
+                    transaction=tx, kind=kind, done=already_done,
+                    issue_date=tx.date if already_done else None,
+                )
+                for kind in missing
+            )
+            to_delete.extend(removable)
+            series_changed = False
+            if apply_to_series and tx.series and not tx.series.ended:
+                if tx.series.pk not in series_updates and tx.series.invoice_kinds != kinds:
+                    tx.series.invoice_kinds = kinds.copy()
+                    series_updates[tx.series.pk] = tx.series
+                series_changed = tx.series.pk in series_updates
+            if missing or removable or series_changed:
+                affected += 1
+
+        # ignore_conflicts gives get_or_create semantics if a concurrent request adds the same requirement.
+        if to_create:
+            Invoice.objects.bulk_create(to_create, ignore_conflicts=True, batch_size=500)
+        if to_delete:
+            Invoice.objects.filter(pk__in=to_delete).delete()
+        if series_updates:
+            TransactionSeries.objects.bulk_update(list(series_updates.values()), ['invoice_kinds'], batch_size=500)
+    return {'affected': affected, 'skipped': len(txs) - affected}
+
+
 def _reject_transfer_leg(tx: Transaction) -> None:
     if tx.transfer_id:  # type:ignore
         raise ValidationError('This transaction is part of a transfer: change the transfer instead')
@@ -813,6 +866,7 @@ def pending_invoices_service(
             has_attachment=Exists(has_attachment),
             pending_reason=Case(
                 When(done=False, then=Value('missing_invoice')),
+                When(file_waived=True, then=Value('done')),
                 When(has_attachment=False, then=Value('missing_attachment')),
                 default=Value('done'),
                 output_field=CharField(),
@@ -834,6 +888,79 @@ def pending_invoices_service(
     else:
         qs = qs.order_by('-transaction__date', '-id')
     return qs.filter(**{k: v for k, v in filters.items() if v not in (None, [])})
+
+
+def bulk_invoices_service(
+    *, user: User, action: str, ids: list[int] | None = None, issue_date=None,
+    use_transaction_date: bool = False, target_kind: str | None = None, **filters,
+) -> dict[str, int]:
+    """Apply one NF action to explicit ids or to every NF matching the pending-list filters."""
+    if ids is not None:
+        targets = list(_invoices_for(user).filter(pk__in=ids))
+        if len(targets) != len(set(ids)):
+            raise Invoice.DoesNotExist('One or more invoices do not exist')
+    else:
+        targets = list(pending_invoices_service(user=user, **filters))
+
+    if action == 'done' and not issue_date and not use_transaction_date:
+        raise ValidationError('A data de emissão é obrigatória')
+    if action == 'kind' and target_kind not in InvoiceKind.values:
+        raise ValidationError('Tipo de nota inválido')
+
+    changed: list[Invoice] = []
+    deleted: list[int] = []
+    now = timezone.now()
+    with transaction.atomic(), pghistory.context(user=user.pk, source='invoice_bulk'):
+        if action == 'done':
+            for invoice in targets:
+                if invoice.done:  # issued/received NFs keep their original date and number
+                    continue
+                invoice.done = True
+                invoice.issue_date = invoice.transaction.date if use_transaction_date else issue_date
+                invoice.updated_at = now
+                changed.append(invoice)
+            if changed:
+                Invoice.objects.bulk_update(changed, ['done', 'issue_date', 'updated_at'], batch_size=500)
+        elif action == 'kind':
+            occupied = {}
+            for transaction_id, existing_kind in Invoice.objects.filter(
+                transaction_id__in={invoice.transaction_id for invoice in targets}
+            ).values_list('transaction_id', 'kind'):
+                occupied.setdefault(transaction_id, set()).add(existing_kind)
+            product_only = set(Transaction.objects.filter(
+                pk__in=occupied, sale__invoice_mode=InvoiceMode.PRODUCT).values_list('pk', flat=True))
+            for invoice in targets:
+                if invoice.kind == target_kind or target_kind in occupied.get(invoice.transaction_id, set()):
+                    continue
+                if target_kind == InvoiceKind.SERVICE and invoice.transaction_id in product_only:
+                    continue  # same rule as _save_invoice: product-only sales issue no NFS-e
+                invoice.kind = target_kind
+                invoice.updated_at = now
+                changed.append(invoice)
+            if changed:
+                Invoice.objects.bulk_update(changed, ['kind', 'updated_at'], batch_size=500)
+        elif action == 'delete':
+            deleted = [
+                invoice.pk for invoice in targets
+                if not invoice.done and not invoice.asaas_id and not invoice.bling_id
+            ]
+            if deleted:
+                Invoice.objects.filter(pk__in=deleted).delete()
+        elif action in ('waive_file', 'unwaive_file'):
+            waived = action == 'waive_file'
+            for invoice in targets:
+                if not invoice.done or invoice.file_waived == waived:
+                    continue
+                invoice.file_waived = waived
+                invoice.updated_at = now
+                changed.append(invoice)
+            if changed:
+                Invoice.objects.bulk_update(changed, ['file_waived', 'updated_at'], batch_size=500)
+        else:
+            raise ValidationError('Ação de nota inválida')
+
+    affected = len(changed) + len(deleted)
+    return {'affected': affected, 'skipped': len(targets) - affected}
 
 
 def share_invoices_service(*, user: User, ids: list[int]) -> tuple[InvoiceShare, str]:

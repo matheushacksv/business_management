@@ -11,6 +11,8 @@ from ninja.pagination import PageNumberPagination, paginate
 
 from api.schemas.transactions_dto import (
     BulkIds,
+    BulkTransactionInvoices,
+    BulkTransactionInvoicesOut,
     BulkUpdateTransactions,
     CreateSeries,
     CreateTransaction,
@@ -87,6 +89,18 @@ def bulk_update_transactions_endpoint(request, data: BulkUpdateTransactions):
 @require_permission('transactions', DELETE)
 def bulk_delete_transactions_endpoint(request, data: BulkIds):
     return {'affected': services.bulk_delete_transactions_service(user=request.user, ids=data.ids)}
+
+
+@router.post('/transaction/bulk-invoices', response=BulkTransactionInvoicesOut)
+@require_permission('transactions', CHANGE)
+def bulk_transaction_invoices_endpoint(request, data: BulkTransactionInvoices):
+    fields = data.dict()
+    ids, kinds = fields.pop('ids'), fields.pop('kinds')
+    already_done, apply_to_series = fields.pop('already_done'), fields.pop('apply_to_series')
+    return services.bulk_transaction_invoices_service(
+        user=request.user, ids=ids, kinds=kinds, already_done=already_done,
+        apply_to_series=apply_to_series, **fields,
+    )
 
 
 @router.get('/transaction/{transaction_id}', response=TransactionOut)

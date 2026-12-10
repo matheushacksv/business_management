@@ -45,7 +45,10 @@ async function load() {
     loading.value = false
   }
 }
-watch(filters, () => (page.value === 1 ? load() : (page.value = 1)), { deep: true })
+watch(filters, () => {
+  selection.resetAllMatching()
+  page.value === 1 ? load() : (page.value = 1)
+}, { deep: true })
 watch(page, load)
 onMounted(load)
 
@@ -76,25 +79,49 @@ const columns: TableColumn<Pending>[] = [
       }),
     ]),
     row.original.notes && !row.original.done && h('p', { class: 'mt-1 max-w-xs text-xs text-warning' }, row.original.notes),
+    row.original.done && row.original.file_waived && h('p', { class: 'mt-1 text-xs text-muted' }, 'Arquivo dispensado'),
   ]) },
   { accessorKey: 'transaction_amount', header: () => h('span', { class: 'block text-right' }, 'Valor'),
     cell: ({ row }) => h('div', { class: 'text-right' }, h(SMoney, { value: row.original.transaction_amount })) },
 ]
 
-// Bulk: one PATCH per note (each one validates on its own: an issued NF still needs its number)
-const selection = useSelection<Pending>(() => items.value)
+const selection = useSelection<Pending>(() => items.value, () => count.value)
 const tableColumns = computed(() => auth.can('transactions', 'change') ? [selection.column, ...columns] : columns)
-const bulk = reactive({ date: today(), busy: false })
-async function bulkPatch(body: (n: Pending) => components['schemas']['PatchInvoice']) {
+const confirm = useConfirm()
+const bulk = reactive({ date: today(), useTransactionDate: false, busy: false })
+
+function activeFilters() {
+  const query: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(filters)) if (Array.isArray(value) ? value.length : value) query[key] = value
+  return query
+}
+
+type BulkAction = 'done' | 'kind' | 'delete' | 'waive_file' | 'unwaive_file'
+async function bulkAction(action: BulkAction, extra: Record<string, unknown> = {}) {
   bulk.busy = true
-  const results = await Promise.allSettled(selection.rows.value.map(n =>
-    unwrap(api.PATCH('/api/invoice/{invoice_id}', { params: { path: { invoice_id: n.id! } }, body: body(n) }))))
-  const failed = results.filter(r => r.status === 'rejected')
-  if (results.length > failed.length) notifySuccess(`${results.length - failed.length} nota(s) alterada(s)`)
-  if (failed.length) notifyError((failed[0] as PromiseRejectedResult).reason, `${failed.length} nota(s) não alterada(s)`)
-  selection.clear()
-  bulk.busy = false
-  load()
+  try {
+    const target = selection.allMatching.value ? activeFilters() : { ids: selection.ids.value }
+    const { affected, skipped } = await unwrap(api.POST('/api/invoice/bulk', {
+      body: { ...target, action, ...extra } as any,
+    }))
+    notifySuccess(`${affected} alteradas, ${skipped} ignoradas`)
+    selection.clear()
+    await load()
+  } catch (error) {
+    notifyError(error)
+  } finally {
+    bulk.busy = false
+  }
+}
+
+async function removeRequirements() {
+  const n = selection.count.value
+  if (!await confirm({
+    title: `Remover a exigência de ${n} nota(s)?`,
+    description: 'Somente notas ainda não concluídas e sem emissão no Asaas ou Bling serão removidas.',
+    confirmLabel: 'Remover exigência', color: 'error',
+  })) return
+  await bulkAction('delete')
 }
 
 // NF-e via Bling / NFS-e via Asaas, also again after an error; the reason of a failure stays on the note
@@ -151,20 +178,25 @@ async function customerSaved() {
 }
 
 const REASONS = [
-  { label: 'Todas', value: 'all' }, { label: 'Emitidas', value: 'issued' }, { label: 'Pendentes de emissão', value: 'missing_invoice' },
-  { label: 'Emitidas sem arquivo', value: 'missing_attachment' }, { label: 'Emitidas com arquivo', value: 'done' },
-  { label: 'Sem nota ou sem arquivo', value: 'pending' }, { label: 'Com erro', value: 'error' },
+  { label: 'Todas', value: 'all' },
+  { label: 'Sem nota', value: 'missing_invoice' },
+  { label: 'Sem arquivo', value: 'missing_attachment' },
+  { label: 'Completas', value: 'done' },
+  { label: 'Emitidas/recebidas', value: 'issued' },
+  { label: 'Sem nota ou sem arquivo', value: 'pending' },
+  { label: 'Com erro', value: 'error' },
 ]
 
 // Link for the accountant: the selected NFs, or all the filters show
 const share = reactive({ open: false, loading: false, url: '', password: '', expires: '' })
 async function createShare() {
   share.loading = true
-  const query: Record<string, unknown> = {}
-  for (const [k, v] of Object.entries(filters)) if (Array.isArray(v) ? v.length : v) query[k] = v
   try {
     const r = await unwrap(api.POST('/api/invoice/share', {
-      body: selection.rows.value.length ? { ids: selection.rows.value.map(n => n.id!) } : query as any }))
+      body: !selection.allMatching.value && selection.rows.value.length
+        ? { ids: selection.ids.value }
+        : activeFilters() as any,
+    }))
     Object.assign(share, { open: true, url: `${location.origin}/nf/${r.token}`, password: r.password, expires: r.expires_at })
   } catch (e) {
     notifyError(e)
@@ -179,7 +211,7 @@ const drawerOpen = ref(false)
 <template>
   <AppPage title="Notas fiscais">
     <template #actions>
-      <UButton v-if="auth.can('transactions', 'change')" :label="`Enviar ao contador (${selection.rows.value.length || count})`"
+      <UButton v-if="auth.can('transactions', 'change')" :label="`Enviar ao contador (${selection.count.value || count})`"
                icon="i-lucide-share-2" color="neutral" variant="outline" :loading="share.loading" :disabled="!count" @click="createShare" />
     </template>
     <template #toolbar>
@@ -203,14 +235,24 @@ const drawerOpen = ref(false)
       <UPagination v-if="count > 50" v-model:page="page" :total="count" :items-per-page="50" />
     </div>
 
-    <AppBulkBar :count="selection.rows.value.length" @clear="selection.clear">
-      <UInput v-model="bulk.date" type="date" size="sm" class="w-36" aria-label="Data de emissão" />
-      <UButton label="Concluída" icon="i-lucide-check-check" size="sm" variant="soft" :loading="bulk.busy" :disabled="!bulk.date"
-               @click="bulkPatch(n => ({ done: true, issue_date: n.issue_date ?? bulk.date }))" />
-      <UButton v-if="issuable.length" label="Emitir" icon="i-lucide-send" size="sm" variant="soft" :loading="bulk.busy"
-               @click="issue" />
-      <UButton label="Serviço" size="sm" color="neutral" variant="soft" :loading="bulk.busy" @click="bulkPatch(() => ({ kind: 'service' }))" />
-      <UButton label="Produto" size="sm" color="neutral" variant="soft" :loading="bulk.busy" @click="bulkPatch(() => ({ kind: 'product' }))" />
+    <AppBulkBar :count="selection.count.value" @clear="selection.clear">
+      <UButton v-if="selection.canSelectAll.value" :label="`Selecionar todas as ${count.toLocaleString('pt-BR')}`"
+               size="sm" color="primary" variant="ghost" @click="selection.selectAllMatching" />
+      <UInput v-model="bulk.date" type="date" size="sm" class="w-36" aria-label="Data de emissão" :disabled="bulk.useTransactionDate" />
+      <UCheckbox v-model="bulk.useTransactionDate" label="Data do lançamento" size="sm" />
+      <UButton label="Concluída" icon="i-lucide-check-check" size="sm" variant="soft" :loading="bulk.busy"
+               :disabled="!bulk.useTransactionDate && !bulk.date"
+               @click="bulkAction('done', bulk.useTransactionDate ? { use_transaction_date: true } : { issue_date: bulk.date })" />
+      <UButton v-if="!selection.allMatching.value && issuable.length" label="Emitir" icon="i-lucide-send" size="sm" variant="soft"
+               :loading="bulk.busy" :disabled="issuable.length > 50" @click="issue" />
+      <UButton label="Serviço" size="sm" color="neutral" variant="soft" :loading="bulk.busy"
+               @click="bulkAction('kind', { target_kind: 'service' })" />
+      <UButton label="Produto" size="sm" color="neutral" variant="soft" :loading="bulk.busy"
+               @click="bulkAction('kind', { target_kind: 'product' })" />
+      <UButton label="Arquivo dispensado" icon="i-lucide-file-x-2" size="sm" color="neutral" variant="soft" :loading="bulk.busy"
+               @click="bulkAction('waive_file')" />
+      <UButton label="Remover exigência" icon="i-lucide-trash-2" size="sm" color="error" variant="ghost" :loading="bulk.busy"
+               @click="removeRequirements" />
     </AppBulkBar>
     <UModal :open="!!failures.length" title="Não enviadas" @update:open="failures = []">
       <template #body>

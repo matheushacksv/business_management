@@ -3,6 +3,8 @@ from ninja import Query, Router
 from ninja.pagination import PageNumberPagination, paginate
 
 from api.schemas.invoices_dto import (
+    BulkInvoices,
+    BulkInvoicesOut,
     CreateInvoice,
     InvoiceOut,
     InvoiceShareOut,
@@ -40,6 +42,20 @@ def list_invoices_endpoint(request, transaction_id: int):
 @require_permission('transactions', VIEW)
 def pending_invoices_endpoint(request, filters: Query[PendingInvoiceFilters]):
     return services.pending_invoices_service(user=request.user, **filters.dict())
+
+
+@router.post('/invoice/bulk', response=BulkInvoicesOut)
+@require_permission('transactions', CHANGE)
+def bulk_invoices_endpoint(request, data: BulkInvoices):
+    fields = data.dict()
+    action, ids = fields.pop('action'), fields.pop('ids')
+    target_kind = fields.pop('target_kind')
+    if action == 'kind' and target_kind is None:
+        # With no separate target_kind, `kind` is the action value rather than a pending-list filter.
+        target_kind = fields.pop('kind')
+    return services.bulk_invoices_service(
+        user=request.user, action=action, ids=ids, target_kind=target_kind, **fields
+    )
 
 
 @router.post('/invoice/share', response=InvoiceShareOut)

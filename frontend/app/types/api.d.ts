@@ -477,6 +477,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transaction/bulk-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bulk Transaction Invoices Endpoint */
+        post: operations["api_endpoints_transactions_bulk_transaction_invoices_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transaction/{transaction_id}": {
         parameters: {
             query?: never;
@@ -943,6 +960,23 @@ export interface paths {
         get: operations["api_endpoints_invoices_pending_invoices_endpoint"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoice/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bulk Invoices Endpoint */
+        post: operations["api_endpoints_invoices_bulk_invoices_endpoint"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4634,6 +4668,65 @@ export interface components {
             /** Ids */
             ids: number[];
         };
+        /** BulkTransactionInvoicesOut */
+        BulkTransactionInvoicesOut: {
+            /** Affected */
+            affected: number;
+            /** Skipped */
+            skipped: number;
+        };
+        /** BulkTransactionInvoices */
+        BulkTransactionInvoices: {
+            /** Company Id */
+            company_id?: number[] | null;
+            /** Status */
+            status?: ("planned" | "realized" | "legal")[] | null;
+            /** Type */
+            type?: components["schemas"]["TransactionType"][] | null;
+            /** Group */
+            group?: components["schemas"]["Group"][] | null;
+            /** Subgroup Id */
+            subgroup_id?: number[] | null;
+            /** Account Id */
+            account_id?: number[] | null;
+            /** Contact Id */
+            contact_id?: number[] | null;
+            /** Amount Min */
+            amount_min?: number | string | null;
+            /** Amount Max */
+            amount_max?: number | string | null;
+            /** Search */
+            search?: string | null;
+            /** Date From */
+            date_from?: string | null;
+            /** Date To */
+            date_to?: string | null;
+            /** Competence From */
+            competence_from?: string | null;
+            /** Competence To */
+            competence_to?: string | null;
+            /** Ordering */
+            ordering?: ("date" | "-date" | "competence" | "-competence" | "amount" | "-amount" | "created_at" | "-created_at") | null;
+            /** Invoice */
+            invoice?: ("pending" | "done" | "missing_attachment" | "none")[] | null;
+            /** Ids */
+            ids?: number[] | null;
+            /**
+             * Kinds
+             * @default []
+             */
+            kinds: components["schemas"]["InvoiceKind"][];
+            /**
+             * Already Done
+             * @default false
+             */
+            already_done: boolean;
+            /**
+             * Apply To Series
+             * @default false
+             */
+            apply_to_series: boolean;
+        };
         /** PatchTransaction */
         PatchTransaction: {
             /** Subgroup Id */
@@ -5367,6 +5460,11 @@ export interface components {
              * @default false
              */
             done: boolean;
+            /**
+             * File Waived
+             * @default false
+             */
+            file_waived: boolean;
             /** Number */
             number?: string | null;
             /** Issue Date */
@@ -5454,6 +5552,11 @@ export interface components {
              * @default false
              */
             done: boolean;
+            /**
+             * File Waived
+             * @default false
+             */
+            file_waived: boolean;
             /** Number */
             number?: string | null;
             /** Issue Date */
@@ -5494,6 +5597,44 @@ export interface components {
             contact_name?: string | null;
             /** Needs Customer Fix */
             needs_customer_fix: boolean;
+        };
+        /** BulkInvoicesOut */
+        BulkInvoicesOut: {
+            /** Affected */
+            affected: number;
+            /** Skipped */
+            skipped: number;
+        };
+        /** BulkInvoices */
+        BulkInvoices: {
+            /** Company Id */
+            company_id?: number[] | null;
+            /** Date From */
+            date_from?: string | null;
+            /** Date To */
+            date_to?: string | null;
+            /** Direction */
+            direction?: ("receive" | "issue") | null;
+            kind?: components["schemas"]["InvoiceKind"] | null;
+            /** Reason */
+            reason?: ("pending" | "all" | "issued" | "missing_invoice" | "missing_attachment" | "done" | "error") | null;
+            /** Contact Id */
+            contact_id?: number | null;
+            /** Ids */
+            ids?: number[] | null;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "done" | "kind" | "delete" | "waive_file" | "unwaive_file";
+            target_kind?: components["schemas"]["InvoiceKind"] | null;
+            /** Issue Date */
+            issue_date?: string | null;
+            /**
+             * Use Transaction Date
+             * @default false
+             */
+            use_transaction_date: boolean;
         };
         /** InvoiceShareOut */
         InvoiceShareOut: {
@@ -5578,6 +5719,8 @@ export interface components {
             kind?: components["schemas"]["InvoiceKind"] | null;
             /** Done */
             done?: boolean | null;
+            /** File Waived */
+            file_waived?: boolean | null;
             /** Number */
             number?: string | null;
             /** Issue Date */
@@ -10309,6 +10452,30 @@ export interface operations {
             };
         };
     };
+    api_endpoints_transactions_bulk_transaction_invoices_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkTransactionInvoices"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkTransactionInvoicesOut"];
+                };
+            };
+        };
+    };
     api_endpoints_transactions_get_transaction_endpoint: {
         parameters: {
             query?: never;
@@ -11228,6 +11395,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PagedPendingInvoiceOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_invoices_bulk_invoices_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkInvoices"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkInvoicesOut"];
                 };
             };
         };

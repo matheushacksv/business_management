@@ -9,7 +9,7 @@ const confirm = useConfirm()
 const invoices = ref<Invoice[]>([])
 const loading = ref(false)
 const editing = ref<number | null>(null)
-const form = reactive({ done: false, number: '', issue_date: '' as string, notes: '' })
+const form = reactive({ done: false, file_waived: false, number: '', issue_date: '' as string, notes: '' })
 
 const kinds = [
   { label: 'NF de Serviço', value: 'service' },
@@ -40,7 +40,8 @@ async function requireInvoice(kind: string) {
 function edit(invoice: Invoice) {
   editing.value = invoice.id!
   Object.assign(form, {
-    done: invoice.done, number: invoice.number ?? '', issue_date: invoice.issue_date ?? '', notes: invoice.notes ?? '',
+    done: invoice.done, file_waived: invoice.file_waived, number: invoice.number ?? '',
+    issue_date: invoice.issue_date ?? '', notes: invoice.notes ?? '',
   })
 }
 
@@ -48,7 +49,10 @@ async function save(invoice: Invoice) {
   try {
     await unwrap(api.PATCH('/api/invoice/{invoice_id}', {
       params: { path: { invoice_id: invoice.id! } },
-      body: { done: form.done, number: form.number, issue_date: form.issue_date || null, notes: form.notes },
+      body: {
+        done: form.done, file_waived: form.done && form.file_waived,
+        number: form.number, issue_date: form.issue_date || null, notes: form.notes,
+      },
     }))
     editing.value = null
     notifySuccess('Nota atualizada')
@@ -107,6 +111,8 @@ watch(() => props.transactionId, load, { immediate: true })
 
       <div v-if="editing === invoice.id" class="grid gap-3 sm:grid-cols-2">
         <USwitch v-model="form.done" :label="invoice.direction === 'receive' ? 'Nota recebida' : 'Nota emitida'" class="sm:col-span-2" />
+        <USwitch v-if="form.done" v-model="form.file_waived" label="Arquivo dispensado"
+                 description="A nota fica completa mesmo sem anexo" class="sm:col-span-2" />
         <UFormField label="Número" :required="form.done && invoice.direction === 'issue'">
           <UInput v-model="form.number" class="w-full" />
         </UFormField>
@@ -125,6 +131,7 @@ watch(() => props.transactionId, load, { immediate: true })
         Nº {{ invoice.number || '—' }} · {{ formatDate(invoice.issue_date) }}
       </p>
       <p v-else-if="invoice.notes" class="text-xs text-muted">{{ invoice.notes }}</p>
+      <p v-if="invoice.done && invoice.file_waived && editing !== invoice.id" class="text-xs text-muted">Arquivo dispensado</p>
       <p v-if="invoice.error && !invoice.done && editing !== invoice.id" class="text-xs text-error">{{ invoice.error }}</p>
 
       <AppAttachments target="invoice" :target-id="invoice.id!" :editable="editable" />

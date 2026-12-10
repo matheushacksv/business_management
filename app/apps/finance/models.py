@@ -304,6 +304,7 @@ class Invoice(models.Model):
     transaction = models.ForeignKey(Transaction, on_delete=models.CASCADE, related_name='invoices')
     kind = models.CharField(max_length=10, choices=InvoiceKind.choices, default=InvoiceKind.SERVICE)
     done = models.BooleanField(default=False)  # received (expense) / issued (revenue)
+    file_waived = models.BooleanField(default=False)  # done NF intentionally needs no attachment
     number = models.CharField(max_length=60, blank=True)
     issue_date = models.DateField(null=True, blank=True)
     notes = models.TextField(blank=True)

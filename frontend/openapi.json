@@ -2461,6 +2461,43 @@
     ]
    }
   },
+  "/api/transaction/bulk-invoices": {
+   "post": {
+    "operationId": "api_endpoints_transactions_bulk_transaction_invoices_endpoint",
+    "summary": "Bulk Transaction Invoices Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BulkTransactionInvoicesOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Transactions"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BulkTransactionInvoices"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/transaction/{transaction_id}": {
    "get": {
     "operationId": "api_endpoints_transactions_get_transaction_endpoint",
@@ -5472,6 +5509,43 @@
     "tags": [
      "Invoices"
     ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/invoice/bulk": {
+   "post": {
+    "operationId": "api_endpoints_invoices_bulk_invoices_endpoint",
+    "summary": "Bulk Invoices Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BulkInvoicesOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Invoices"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BulkInvoices"
+       }
+      }
+     },
+     "required": true
+    },
     "security": [
      {
       "CookieJWTAuth": []
@@ -18406,6 +18480,295 @@
     "title": "BulkIds",
     "type": "object"
    },
+   "BulkTransactionInvoicesOut": {
+    "properties": {
+     "affected": {
+      "title": "Affected",
+      "type": "integer"
+     },
+     "skipped": {
+      "title": "Skipped",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "affected",
+     "skipped"
+    ],
+    "title": "BulkTransactionInvoicesOut",
+    "type": "object"
+   },
+   "BulkTransactionInvoices": {
+    "properties": {
+     "company_id": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "items": {
+         "enum": [
+          "planned",
+          "realized",
+          "legal"
+         ],
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     },
+     "type": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/TransactionType"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Type"
+     },
+     "group": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/Group"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group"
+     },
+     "subgroup_id": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Subgroup Id"
+     },
+     "account_id": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account Id"
+     },
+     "contact_id": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Id"
+     },
+     "amount_min": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Amount Min"
+     },
+     "amount_max": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Amount Max"
+     },
+     "search": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Search"
+     },
+     "date_from": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date From"
+     },
+     "date_to": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date To"
+     },
+     "competence_from": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Competence From"
+     },
+     "competence_to": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Competence To"
+     },
+     "ordering": {
+      "anyOf": [
+       {
+        "enum": [
+         "date",
+         "-date",
+         "competence",
+         "-competence",
+         "amount",
+         "-amount",
+         "created_at",
+         "-created_at"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ordering"
+     },
+     "invoice": {
+      "anyOf": [
+       {
+        "items": {
+         "enum": [
+          "pending",
+          "done",
+          "missing_attachment",
+          "none"
+         ],
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Invoice"
+     },
+     "ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "maxItems": 5000,
+        "minItems": 1,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ids"
+     },
+     "kinds": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/InvoiceKind"
+      },
+      "title": "Kinds",
+      "type": "array"
+     },
+     "already_done": {
+      "default": false,
+      "title": "Already Done",
+      "type": "boolean"
+     },
+     "apply_to_series": {
+      "default": false,
+      "title": "Apply To Series",
+      "type": "boolean"
+     }
+    },
+    "title": "BulkTransactionInvoices",
+    "type": "object"
+   },
    "PatchTransaction": {
     "properties": {
      "subgroup_id": {
@@ -20721,6 +21084,11 @@
       "title": "Done",
       "type": "boolean"
      },
+     "file_waived": {
+      "default": false,
+      "title": "File Waived",
+      "type": "boolean"
+     },
      "number": {
       "anyOf": [
        {
@@ -20992,6 +21360,11 @@
       "title": "Done",
       "type": "boolean"
      },
+     "file_waived": {
+      "default": false,
+      "title": "File Waived",
+      "type": "boolean"
+     },
      "number": {
       "anyOf": [
        {
@@ -21115,6 +21488,181 @@
      "needs_customer_fix"
     ],
     "title": "PendingInvoiceOut",
+    "type": "object"
+   },
+   "BulkInvoicesOut": {
+    "properties": {
+     "affected": {
+      "title": "Affected",
+      "type": "integer"
+     },
+     "skipped": {
+      "title": "Skipped",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "affected",
+     "skipped"
+    ],
+    "title": "BulkInvoicesOut",
+    "type": "object"
+   },
+   "BulkInvoices": {
+    "properties": {
+     "company_id": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     },
+     "date_from": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date From"
+     },
+     "date_to": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date To"
+     },
+     "direction": {
+      "anyOf": [
+       {
+        "enum": [
+         "receive",
+         "issue"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Direction"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/InvoiceKind"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "enum": [
+         "pending",
+         "all",
+         "issued",
+         "missing_invoice",
+         "missing_attachment",
+         "done",
+         "error"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "contact_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Id"
+     },
+     "ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "maxItems": 5000,
+        "minItems": 1,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ids"
+     },
+     "action": {
+      "enum": [
+       "done",
+       "kind",
+       "delete",
+       "waive_file",
+       "unwaive_file"
+      ],
+      "title": "Action",
+      "type": "string"
+     },
+     "target_kind": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/InvoiceKind"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "issue_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Issue Date"
+     },
+     "use_transaction_date": {
+      "default": false,
+      "title": "Use Transaction Date",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "action"
+    ],
+    "title": "BulkInvoices",
     "type": "object"
    },
    "InvoiceShareOut": {
@@ -21410,6 +21958,17 @@
        }
       ],
       "title": "Done"
+     },
+     "file_waived": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "File Waived"
      },
      "number": {
       "anyOf": [
