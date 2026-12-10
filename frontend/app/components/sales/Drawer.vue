@@ -207,7 +207,9 @@ async function linked() {
             </ul>
             <p v-else class="text-sm text-dimmed">Nenhuma parcela programada ainda.</p>
             <UButton v-if="canChange && auth.can('transactions', 'change')" label="Vincular lançamentos existentes"
-                     icon="i-lucide-link" color="neutral" variant="outline" @click="linkOpen = true" />
+                     icon="i-lucide-link" color="neutral" variant="outline" :disabled="!sale.contact_id"
+                     :title="sale.contact_id ? undefined : 'Defina o cliente da venda para vincular lançamentos'"
+                     @click="linkOpen = true" />
             <UButton v-if="canChange && auth.can('transactions', 'change') && withoutCharge" label="Gerar cobranças no Asaas"
                      icon="i-lucide-receipt" color="neutral" variant="outline" :loading="charging" @click="createCharges" />
 

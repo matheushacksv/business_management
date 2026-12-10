@@ -385,13 +385,26 @@ class LinkReceivablesTests(SalesBase):
         sale = self.sale(contact_id=self.client_contact.pk)
         outflow = self.inflow(type='outflow')
         other = self.inflow(contact=finance.create_contact_service(name='Outro'))
+        other_company = self.inflow(company=self.other_company)
         taken = self.inflow()
         Transaction.objects.filter(pk=taken.pk).update(sale=self.sale())
 
-        for pk in (outflow.pk, other.pk, taken.pk):
+        for pk in (outflow.pk, other.pk, other_company.pk, taken.pk):
             with self.subTest(transaction=pk):
                 self.assertEqual(self.link(sale, [pk]).status_code, 400)
         self.assertFalse(Transaction.objects.filter(sale=sale).exists())
+
+    def test_link_keeps_amount_status_and_invoice_requirements(self):
+        sale = self.sale(contact_id=self.client_contact.pk)
+        tx = self.inflow(type='inflow')
+        tx.status = TransactionStatus.REALIZED
+        tx.save(update_fields=['status'])
+        self.assertEqual(self.link(sale, [tx.pk]).status_code, 200)
+
+        tx.refresh_from_db()
+        self.assertEqual(tx.status, TransactionStatus.REALIZED)
+        self.assertEqual(tx.amount, D('1000.00'))
+        self.assertEqual(tx.invoices.count(), 0)  # linking never creates NF requirements
 
     def test_sale_without_customer_cannot_link(self):
         sale = self.sale()

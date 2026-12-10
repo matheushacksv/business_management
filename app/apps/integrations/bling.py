@@ -168,7 +168,7 @@ def check_product(config: BlingConfig, invoice: Invoice) -> list[str]:
     """Everything the NF-e needs from the system (no API call); its Bling product codes."""
     sale, contact = invoice.transaction.sale, invoice.transaction.contact
     if sale is None:
-        raise ValidationError('Parcela sem venda: vincule o lançamento à venda (Vendas → Parcelas → Vincular lançamentos) para montar a NF-e de produto')
+        raise ValidationError('Parcela sem venda: vincule o lançamento à venda (Vendas → Parcelas → Vincular lançamentos existentes) para montar a NF-e de produto')
     if sale.plan is None:  # type:ignore
         raise ValidationError('Venda sem plano: escolha o plano na venda para montar a NF-e de produto')
     skus = sale.plan.nfe_skus  # type:ignore

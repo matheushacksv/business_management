@@ -17,6 +17,7 @@ const saving = ref(false)
 watch(open, async (isOpen) => {
   if (!isOpen || !props.saleId) return
   selected.value = []
+  rows.value = []
   loading.value = true
   try {
     rows.value = await unwrap(api.GET('/api/sale/{sale_id}/receivables/candidates', {
@@ -58,7 +59,7 @@ async function link() {
 
 <template>
   <UModal v-model:open="open" title="Vincular lançamentos" :ui="{ content: 'sm:max-w-2xl' }"
-          description="Recebimentos do cliente que ainda não pertencem a nenhuma venda. Selecione os desta venda.">
+          description="Recebimentos do cliente que ainda não pertencem a nenhuma venda. Selecione os desta venda. Valores já recebidos passam a contar no recebido da venda e na liberação das comissões.">
     <template #body>
       <div v-if="loading" class="space-y-2">
         <USkeleton v-for="i in 4" :key="i" class="h-9 w-full" />
