@@ -2,21 +2,23 @@ import base64
 import io
 import json
 import urllib.error
+from datetime import date
 from unittest.mock import patch
 
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 
+from api.tests.tests_asaas import FakeAsaas
 from api.tests.tests_attachment import MEMORY_STORAGES
 from api.tests.tests_contract import ContractBase, SignersBase, SignersZapSign
 from api.tests.tests_integrations import DEAL
 from api.tests.tests_zapsign import Response
 from apps.companies.models import Company
 from apps.finance import services as finance
-from apps.finance.models import Contact, ContactPartner, Group
+from apps.finance.models import Contact, ContactPartner, Group, SalePart
 from apps.integrations import openwa
-from apps.integrations.models import WebhookEvent, WhatsAppConfig, ZapSignConfig
+from apps.integrations.models import AsaasConfig, PipedriveConfig, WebhookEvent, WhatsAppConfig, ZapSignConfig
 from apps.sales.models import ContractForm, ContractSignature, ContractTemplate, Sale, SaleContract, SignatureStatus
 
 CNPJ = '11222333000181'
@@ -313,6 +315,48 @@ class SubmitTests(FormBase):
             self.assertIn(part, text)
         self.assertNotIn('Contrato não gerado', text)
 
+    @patch('django.utils.timezone.localdate', lambda *a: date(2026, 12, 1))
+    def test_submit_completed_customer_data_creates_pending_asaas_charges(self):
+        self.method('PARCELADO NO ASAAS')
+        Contact.objects.filter(pk=self.contact.pk).update(
+            document='', postal_code='', address_number='', address_district='')  # as imported from Pipedrive
+        self.tx('500', date(2026, 11, 20), part=SalePart.DOWN_PAYMENT)  # overdue: its warning goes to the review
+        tx = self.tx('12000', date(2026, 12, 10))
+        AsaasConfig.objects.create(company=self.company, api_key='k', webhook_token='form-charges')
+        fake = FakeAsaas(self.company.cnpj)
+        form = self.form()
+
+        with patch('apps.integrations.asaas.request', fake):
+            response = self.post_form(form.token, due_day=15)
+
+        self.assertEqual(response.status_code, 204, response.content)
+        tx.refresh_from_db()
+        self.assertTrue(tx.asaas_id and tx.asaas_url)
+        payments = fake.made('POST', '/payments')
+        self.assertEqual(len(payments), 1)
+        self.assertEqual(payments[0][2]['dueDate'], '2026-12-15')  # the day chosen on the form
+        self.assertEqual(fake.made('POST', '/customers')[0][2]['cpfCnpj'], CNPJ)
+        self.assertIn('⚠️ 1 parcela(s) vencida(s) sem cobrança no Asaas', self.notices()[0][2])
+
+    def test_submit_with_all_receivables_charged_skips_asaas_and_adds_no_warning(self):
+        self.method('PARCELADO NO ASAAS')
+        self.sale2.receivables.all().delete()
+        tx = self.tx('12000', date(2026, 12, 10))
+        tx.asaas_id, tx.asaas_url = 'pay_existing', 'https://www.asaas.com/i/existing'
+        tx.save(update_fields=['asaas_id', 'asaas_url'])
+        AsaasConfig.objects.create(company=self.company, api_key='k', webhook_token='already-charged')
+        fake = FakeAsaas(self.company.cnpj)
+        form = self.form()
+
+        with patch('apps.integrations.asaas.request', fake):
+            response = self.post_form(form.token)
+
+        self.assertEqual(response.status_code, 204, response.content)
+        self.assertEqual(fake.calls, [])
+        notice = self.notices()[0][2]
+        self.assertNotIn('Nenhuma parcela a vencer sem cobrança', notice)
+        self.assertNotIn('Cobranças no Asaas', notice)
+
     def test_generation_failure_goes_to_the_notice_not_to_the_customer(self):
         ContractTemplate.objects.all().delete()
         form = self.form()
@@ -425,8 +469,8 @@ class PipedriveSendTests(TestCase):
     def setUp(self):
         from apps.users.models import User
         self.admin = User.objects.create_superuser(email='admin@test.com', password='Str@ngPassw8rd2026')
-        Company.objects.create(name='A', cnpj='81585365000127')
-        finance.create_subgroup_service(name='Assessorias', group=Group.OPERATING_REVENUE)
+        self.company = Company.objects.create(name='A', cnpj='81585365000127')
+        self.subgroup = finance.create_subgroup_service(name='Assessorias', group=Group.OPERATING_REVENUE)
         from ninja_jwt.tokens import AccessToken
         creds = self.client.post('/api/integrations/pipedrive/credentials', headers={'Authorization': f'Bearer {AccessToken.for_user(self.admin)}'}).json()  # type:ignore
         self.basic = 'Basic ' + base64.b64encode(f'{creds["username"]}:{creds["password"]}'.encode()).decode()
@@ -436,14 +480,33 @@ class PipedriveSendTests(TestCase):
         self.addCleanup(patcher.stop)
         configure_whatsapp()
 
-    def post(self):
-        return self.client.post('/api/webhooks/pipedrive/deal', data=DEAL, content_type='application/json', headers={'Authorization': self.basic})
+    def post(self, **over):
+        return self.client.post('/api/webhooks/pipedrive/deal', data={**DEAL, **over}, content_type='application/json',
+                                headers={'Authorization': self.basic})
 
     def test_import_sends_the_form_once(self):
         self.assertEqual(self.post().json()['status'], 'processed')
         self.assertEqual([(s[0], s[1]) for s in self.net.sent], [('suporte', '5551999990000@c.us')])
         self.post()  # the same deal again: ignored
         self.assertEqual(len(self.net.sent), 1)
+
+    def test_incomplete_customer_waits_for_the_form_before_asaas_charges(self):
+        PipedriveConfig.objects.update(subgroup=self.subgroup)
+        AsaasConfig.objects.create(company=self.company, api_key='k', webhook_token='pipedrive-incomplete')
+
+        with patch('apps.integrations.asaas.request') as request:
+            result = self.post(
+                client_document='', client_postal_code='', client_address_number='', client_district='',
+                first_installment_date='2027-01-10').json()
+
+        self.assertEqual(result['status'], 'processed', result)
+        self.assertIn('Cobranças no Asaas aguardando o formulário do cliente', result['message'])
+        sale = Sale.objects.get()
+        self.assertEqual(finance.customer_missing(sale.contact), ['CPF/CNPJ', 'CEP', 'número', 'bairro'])
+        self.assertEqual(sale.receivables.count(), 10)
+        self.assertTrue(ContractForm.objects.get(sale=sale).sent_at)
+        self.assertEqual([(s[0], s[1]) for s in self.net.sent], [('suporte', '5551999990000@c.us')])
+        request.assert_not_called()
 
     def test_import_never_fails_because_of_whatsapp(self):
         self.net.openwa_error = (500, {'message': 'down'})

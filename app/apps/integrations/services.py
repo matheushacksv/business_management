@@ -17,7 +17,7 @@ from pydantic import BaseModel, ValidationError as PydanticError, field_validato
 from apps.companies.models import Company
 from apps.companies.services import normalize_cnpj
 from apps.finance.models import Contact, ContactKind
-from apps.finance.services import check_customer, parse_amount
+from apps.finance.services import customer_missing, parse_amount
 from apps.integrations.lookups import plain
 from apps.integrations.meta_ads import extract_ad_id
 from apps.integrations.models import EventStatus, PipedriveConfig, WebhookEvent
@@ -271,8 +271,12 @@ def _import_deal(data: DealPayload) -> tuple[Sale, list[str]]:
         if data.first_installment_date:
             warnings += _receivables(user, sale, data, config)
     # outside the DB transaction: charges created on Asaas must not point to rolled-back receivables
-    from apps.integrations.asaas import charge_sale_warnings
-    warnings += charge_sale_warnings(user=user, sale=sale)
+    from apps.integrations.asaas import charge_sale_warnings, should_charge_sale
+    if customer_missing(contact):
+        if should_charge_sale(sale):
+            warnings.append('Cobranças no Asaas aguardando o formulário do cliente')
+    else:
+        warnings += charge_sale_warnings(user=user, sale=sale)
     if failure := send_form_automatically(user, sale):
         warnings.append(failure)
     return sale, warnings
@@ -291,8 +295,8 @@ def _crm_commissions(user: User, sale: Sale, data: DealPayload) -> list[str]:
 
 
 def _contact(data: DealPayload) -> Contact:
-    """Pipedrive person id, then document, then e-mail; otherwise a new contact. Fills blanks; becomes a
-    customer, so the customer data is required (error on the event)."""
+    """Pipedrive person id, then document, then e-mail; otherwise a new contact. Fills blanks and becomes a
+    customer; missing customer data is completed later through the public contract form."""
     document = normalize_cnpj(data.client_document)
     contact = (data.person_id and Contact.objects.filter(pipedrive_id=data.person_id).first()) \
         or (document and Contact.objects.filter(document=document).first()) \
@@ -311,7 +315,6 @@ def _contact(data: DealPayload) -> Contact:
             if field == 'pipedrive_id' and Contact.objects.filter(pipedrive_id=value).exclude(pk=contact.pk).exists():
                 continue
             setattr(contact, field, value)
-    check_customer(contact)
     contact.save()
     return contact
 
