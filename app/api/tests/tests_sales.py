@@ -346,6 +346,68 @@ class ReceivablesTests(SalesBase):
         self.assertFalse(Transaction.objects.exists())
 
 
+class LinkReceivablesTests(SalesBase):
+    def inflow(self, *, contact=None, company=None, amount='1000.00', type='inflow', day=date(2026, 2, 10), reference=''):
+        return finance.create_transaction_service(
+            user=self.admin, company_id=(company or self.company).pk, subgroup_id=self.revenue.pk,
+            date=day, amount=D(amount), type=type, contact_id=(contact or self.client_contact).pk, reference=reference,
+        )
+
+    def link(self, sale, ids, user=None):
+        return self.req('post', f'/api/sale/{sale.pk}/receivables/link', {'transaction_ids': ids}, user=user)
+
+    def test_links_imported_inflows_as_installments(self):
+        sale = self.sale(contact_id=self.client_contact.pk)
+        first = self.inflow(amount='1000.00', day=date(2026, 2, 10), reference='1/3')
+        second = self.inflow(amount='1000.00', day=date(2026, 3, 10), reference='2/3')
+
+        response = self.link(sale, [second.pk, first.pk])
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual([t['id'] for t in response.json()], [first.pk, second.pk])
+        self.assertEqual(set(Transaction.objects.filter(sale=sale).values_list('sale_part', flat=True)), {'installment'})
+
+    def test_candidates_list_only_unlinked_inflows_of_the_customer(self):
+        sale = self.sale(contact_id=self.client_contact.pk)
+        mine = self.inflow()
+        self.inflow(company=self.other_company)  # other company
+        self.inflow(contact=finance.create_contact_service(name='Outro'))  # other customer
+        self.inflow(type='outflow')  # not a receivable
+        linked = self.inflow()
+        Transaction.objects.filter(pk=linked.pk).update(sale=sale)
+
+        response = self.req('get', f'/api/sale/{sale.pk}/receivables/candidates')
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual([t['id'] for t in response.json()], [mine.pk])
+
+    def test_rejects_outflows_other_customers_and_taken_transactions(self):
+        sale = self.sale(contact_id=self.client_contact.pk)
+        outflow = self.inflow(type='outflow')
+        other = self.inflow(contact=finance.create_contact_service(name='Outro'))
+        taken = self.inflow()
+        Transaction.objects.filter(pk=taken.pk).update(sale=self.sale())
+
+        for pk in (outflow.pk, other.pk, taken.pk):
+            with self.subTest(transaction=pk):
+                self.assertEqual(self.link(sale, [pk]).status_code, 400)
+        self.assertFalse(Transaction.objects.filter(sale=sale).exists())
+
+    def test_sale_without_customer_cannot_link(self):
+        sale = self.sale()
+
+        self.assertEqual(self.link(sale, [self.inflow().pk]).status_code, 400)
+        self.assertEqual(self.req('get', f'/api/sale/{sale.pk}/receivables/candidates').json(), [])
+
+    def test_permissions(self):
+        sale = self.sale(contact_id=self.client_contact.pk)
+        tx = self.inflow()
+
+        self.assertEqual(self.link(sale, [tx.pk], user=self.manager).status_code, 403)
+        self.assertEqual(self.req('get', f'/api/sale/{sale.pk}/receivables/candidates', user=self.legal).status_code, 403)
+        self.assertIsNone(Transaction.objects.get(pk=tx.pk).sale_id)
+
+
 class SalesReportTests(SalesBase):
     def test_sold_vs_received(self):
         jan = self.sale(amount='1000', day=date(2026, 1, 10))

@@ -91,6 +91,10 @@ class GenerateReceivables(Schema):
     account_id: int | None = None
 
 
+class LinkReceivables(Schema):
+    transaction_ids: list[int] = Field(min_length=1)  # already imported inflows of the sale's customer
+
+
 class CreateSale(Schema):
     company_id: int
     date: dt.date

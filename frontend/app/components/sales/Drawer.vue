@@ -123,6 +123,13 @@ async function saved() {
   await load()
   emit('changed')
 }
+
+// Imported receivables (spreadsheet) that still belong to no sale
+const linkOpen = ref(false)
+async function linked() {
+  await load()
+  emit('changed')
+}
 </script>
 
 <template>
@@ -199,6 +206,8 @@ async function saved() {
               </li>
             </ul>
             <p v-else class="text-sm text-dimmed">Nenhuma parcela programada ainda.</p>
+            <UButton v-if="canChange && auth.can('transactions', 'change')" label="Vincular lançamentos existentes"
+                     icon="i-lucide-link" color="neutral" variant="outline" @click="linkOpen = true" />
             <UButton v-if="canChange && auth.can('transactions', 'change') && withoutCharge" label="Gerar cobranças no Asaas"
                      icon="i-lucide-receipt" color="neutral" variant="outline" :loading="charging" @click="createCharges" />
 
@@ -207,6 +216,8 @@ async function saved() {
               <SalesReceivablesFields v-model="gen" :company-id="sale.company_id" />
               <UButton label="Gerar parcelas" icon="i-lucide-calendar-plus" class="mt-4" :loading="generating" @click="generate" />
             </SPanel>
+
+            <SalesLinkReceivables v-model:open="linkOpen" :sale-id="sale.id!" :sale-amount="sale.amount" @linked="linked" />
           </template>
         </template>
 

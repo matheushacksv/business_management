@@ -8151,6 +8151,98 @@
     ]
    }
   },
+  "/api/sale/{sale_id}/receivables/candidates": {
+   "get": {
+    "operationId": "api_endpoints_sales_list_receivable_candidates_endpoint",
+    "summary": "List Receivable Candidates Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TransactionOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/sale/{sale_id}/receivables/link": {
+   "post": {
+    "operationId": "api_endpoints_sales_link_receivables_endpoint",
+    "summary": "Link Receivables Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TransactionOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LinkReceivables"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/sale/{sale_id}/commissions": {
    "get": {
     "operationId": "api_endpoints_sales_list_sale_commissions_endpoint",
@@ -24804,6 +24896,23 @@
      }
     },
     "title": "ContractSignedIn",
+    "type": "object"
+   },
+   "LinkReceivables": {
+    "properties": {
+     "transaction_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 1,
+      "title": "Transaction Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "transaction_ids"
+    ],
+    "title": "LinkReceivables",
     "type": "object"
    },
    "CommissionKind": {

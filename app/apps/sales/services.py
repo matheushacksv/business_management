@@ -384,6 +384,42 @@ def generate_receivables_service(
     return list(Transaction.objects.filter(pk__in=[t.pk for t in created]).order_by('date', 'id'))
 
 
+def unlinked_receivables_service(*, user: User, sale_id: int):
+    """Inflows of the sale's customer and company that still belong to no sale: candidates to link by hand."""
+    sale = get_sale_service(user=user, sale_id=sale_id)
+    if sale.contact_id is None:
+        return Transaction.objects.none()
+    return (Transaction.objects.filter(company_id=sale.company_id, contact_id=sale.contact_id,
+                                       type=TransactionType.INFLOW, sale__isnull=True, transfer__isnull=True)
+            .select_related('company', 'subgroup', 'account', 'contact').order_by('date', 'id'))
+
+
+def link_receivables_service(*, user: User, sale_id: int, transaction_ids: list[int]) -> list[Transaction]:
+    """Attach already imported inflows to the sale (the spreadsheet has no sale link and the automatic
+    match needs equal totals). They become installments; the sale drawer changes the down payment part."""
+    sale = get_sale_service(user=user, sale_id=sale_id)
+    if sale.contact_id is None:
+        raise ValidationError('Venda sem cliente: defina o cliente antes de vincular recebimentos')
+    ids = list(dict.fromkeys(transaction_ids))
+    if not ids:
+        raise ValidationError('Escolha ao menos um lançamento')
+    found = list(Transaction.objects.filter(pk__in=ids).select_related('company', 'contact'))
+    if len(found) != len(ids):
+        raise ValidationError('Lançamento não encontrado')
+    for tx in found:
+        if tx.company_id != sale.company_id or tx.contact_id != sale.contact_id:
+            raise ValidationError(f'Lançamento #{tx.pk} não é do cliente e da empresa da venda')
+        if tx.type != TransactionType.INFLOW or tx.transfer_id or tx.sale_id:
+            raise ValidationError(f'Lançamento #{tx.pk} não pode ser vinculado (saída, transferência ou já tem venda)')
+    with transaction.atomic(), pghistory.context(user=user.pk):
+        linked = Transaction.objects.filter(pk__in=ids, sale__isnull=True).update(
+            sale=sale, sale_part=SalePart.INSTALLMENT)
+        if linked != len(ids):
+            raise ValidationError('Um lançamento foi vinculado por outra pessoa: tente de novo')
+    return list(sale.receivables.filter(pk__in=ids).select_related(
+        'company', 'subgroup', 'account', 'contact').order_by('date', 'id'))
+
+
 # Commissions
 # On the full sale amount, released once the contract is signed and the customer paid the down payment (the
 # first installment when there is none; other kinds than seller/advisor: the first part paid), computed live so edited
