@@ -49,6 +49,7 @@ const filters = reactive({
   type: [] as string[],
   status: [] as string[],
   invoice: [] as string[],
+  no_sale: false,
   ordering: '-date',
 })
 // also the deep links from reports, e.g. /transactions?group=fixed_costs&date_from=2026-03-01&date_to=2026-03-31
@@ -98,7 +99,7 @@ watch(page, load)
 onMounted(load)
 
 function clearFilters() {
-  Object.assign(filters, { search: '', date_from: '', date_to: '', competence_from: '', competence_to: '', company_id: [], group: [], subgroup_id: [], account_id: [], type: [], status: [], invoice: [] })
+  Object.assign(filters, { search: '', date_from: '', date_to: '', competence_from: '', competence_to: '', company_id: [], group: [], subgroup_id: [], account_id: [], type: [], status: [], invoice: [], no_sale: false })
 }
 const activeFilters = computed(() => Object.entries(filters).filter(([k, v]) => k !== 'ordering' && (Array.isArray(v) ? v.length : v)).length)
 
@@ -277,6 +278,7 @@ watch(createOpen, (value) => { if (!value) copy.value = null })
       <USelectMenu v-model="filters.type" :items="TYPE_OPTIONS" value-key="value" multiple placeholder="Tipo" class="w-32" />
       <USelectMenu v-model="filters.status" :items="STATUS_FILTER_OPTIONS" value-key="value" multiple placeholder="Status" class="w-36" />
       <USelectMenu v-model="filters.invoice" :items="INVOICE_FILTER_OPTIONS" value-key="value" multiple placeholder="NF" class="w-36" />
+      <UCheckbox v-model="filters.no_sale" label="Sem venda" title="Entradas sem venda" class="shrink-0" />
       <USelect v-model="filters.ordering" :items="orderings" class="w-44" />
       <UButton v-if="activeFilters" :label="`Limpar (${activeFilters})`" icon="i-lucide-x" color="neutral" variant="ghost" @click="clearFilters" />
     </template>

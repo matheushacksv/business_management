@@ -381,18 +381,20 @@ class LinkReceivablesTests(SalesBase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual([t['id'] for t in response.json()], [mine.pk])
 
-    def test_rejects_outflows_other_customers_and_taken_transactions(self):
+    def test_rejects_outflows_and_other_company_but_allows_other_customer_and_relinking(self):
         sale = self.sale(contact_id=self.client_contact.pk)
         outflow = self.inflow(type='outflow')
-        other = self.inflow(contact=finance.create_contact_service(name='Outro'))
         other_company = self.inflow(company=self.other_company)
+        for pk, status in ((outflow.pk, 400), (other_company.pk, 404)):
+            with self.subTest(transaction=pk):
+                self.assertEqual(self.link(sale, [pk]).status_code, status)
+        self.assertFalse(Transaction.objects.filter(sale=sale).exists())
+
+        other = self.inflow(contact=finance.create_contact_service(name='Outro'))
         taken = self.inflow()
         Transaction.objects.filter(pk=taken.pk).update(sale=self.sale())
-
-        for pk in (outflow.pk, other.pk, other_company.pk, taken.pk):
-            with self.subTest(transaction=pk):
-                self.assertEqual(self.link(sale, [pk]).status_code, 400)
-        self.assertFalse(Transaction.objects.filter(sale=sale).exists())
+        self.assertEqual(self.link(sale, [other.pk, taken.pk]).status_code, 200)
+        self.assertEqual(Transaction.objects.filter(sale=sale, pk__in=[other.pk, taken.pk]).count(), 2)
 
     def test_link_keeps_amount_status_and_invoice_requirements(self):
         sale = self.sale(contact_id=self.client_contact.pk)

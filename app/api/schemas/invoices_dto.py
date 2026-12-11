@@ -49,6 +49,7 @@ class PendingInvoiceOut(InvoiceOut):
     company_id: int = Field(alias='transaction.company_id')
     company_name: str = Field(alias='transaction.company.name')
     contact_id: int | None = Field(alias='transaction.contact_id')
+    sale_id: int | None = Field(alias='transaction.sale_id')
     contact_name: str | None = None
     needs_customer_fix: bool
 

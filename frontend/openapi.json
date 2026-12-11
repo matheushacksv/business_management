@@ -1664,6 +1664,22 @@
      },
      {
       "in": "query",
+      "name": "no_sale",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "No Sale"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
       "name": "page",
       "schema": {
        "default": 1,
@@ -2028,6 +2044,22 @@
        "title": "Invoice"
       },
       "required": false
+     },
+     {
+      "in": "query",
+      "name": "no_sale",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "No Sale"
+      },
+      "required": false
      }
     ],
     "responses": {
@@ -2361,6 +2393,22 @@
        "title": "Invoice"
       },
       "required": false
+     },
+     {
+      "in": "query",
+      "name": "no_sale",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "No Sale"
+      },
+      "required": false
      }
     ],
     "responses": {
@@ -2412,6 +2460,43 @@
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/BulkUpdateTransactions"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/transaction/link-sale": {
+   "post": {
+    "operationId": "api_endpoints_transactions_link_transactions_to_sale_endpoint",
+    "summary": "Link Transactions To Sale Endpoint",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SeriesChangeOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Transactions"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LinkTransactionsToSale"
        }
       }
      },
@@ -6719,6 +6804,86 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/PagedSaleOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/sale/suggestions": {
+   "get": {
+    "operationId": "api_endpoints_sales_list_sale_suggestions_endpoint",
+    "summary": "List Sale Suggestions Endpoint",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "contact_id",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Contact Id"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "company_id",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Company Id"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "search",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Search"
+      },
+      "required": false
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/SaleSuggestionOut"
+         },
+         "title": "Response",
+         "type": "array"
         }
        }
       }
@@ -17536,6 +17701,17 @@
       "title": "Agreement Installment",
       "type": "boolean"
      },
+     "sale_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sale Id"
+     },
      "sale_part": {
       "enum": [
        "deposit",
@@ -17545,6 +17721,17 @@
       ],
       "title": "Sale Part",
       "type": "string"
+     },
+     "sale_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sale Label"
      },
      "company_name": {
       "title": "Company Name",
@@ -17719,7 +17906,9 @@
      "transfer_id",
      "collection_case_id",
      "agreement_installment",
+     "sale_id",
      "sale_part",
+     "sale_label",
      "company_name",
      "subgroup_name",
      "company",
@@ -18115,6 +18304,17 @@
        }
       ],
       "title": "Invoice"
+     },
+     "no_sale": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "No Sale"
      }
     },
     "title": "TransactionFilters",
@@ -18215,6 +18415,17 @@
       "title": "Agreement Installment",
       "type": "boolean"
      },
+     "sale_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sale Id"
+     },
      "sale_part": {
       "enum": [
        "deposit",
@@ -18224,6 +18435,17 @@
       ],
       "title": "Sale Part",
       "type": "string"
+     },
+     "sale_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sale Label"
      },
      "company_name": {
       "title": "Company Name",
@@ -18405,7 +18627,9 @@
      "transfer_id",
      "collection_case_id",
      "agreement_installment",
+     "sale_id",
      "sale_part",
+     "sale_label",
      "company_name",
      "subgroup_name",
      "company",
@@ -18552,6 +18776,284 @@
      "ids"
     ],
     "title": "BulkUpdateTransactions",
+    "type": "object"
+   },
+   "LinkTransactionsToSale": {
+    "properties": {
+     "company_id": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "items": {
+         "enum": [
+          "planned",
+          "realized",
+          "legal"
+         ],
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     },
+     "type": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/TransactionType"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Type"
+     },
+     "group": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/Group"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group"
+     },
+     "subgroup_id": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Subgroup Id"
+     },
+     "account_id": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account Id"
+     },
+     "contact_id": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Id"
+     },
+     "amount_min": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Amount Min"
+     },
+     "amount_max": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Amount Max"
+     },
+     "search": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Search"
+     },
+     "date_from": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date From"
+     },
+     "date_to": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date To"
+     },
+     "competence_from": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Competence From"
+     },
+     "competence_to": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Competence To"
+     },
+     "ordering": {
+      "anyOf": [
+       {
+        "enum": [
+         "date",
+         "-date",
+         "competence",
+         "-competence",
+         "amount",
+         "-amount",
+         "created_at",
+         "-created_at"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ordering"
+     },
+     "invoice": {
+      "anyOf": [
+       {
+        "items": {
+         "enum": [
+          "pending",
+          "done",
+          "missing_attachment",
+          "none"
+         ],
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Invoice"
+     },
+     "no_sale": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "No Sale"
+     },
+     "transaction_ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "maxItems": 5000,
+        "minItems": 1,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Transaction Ids"
+     },
+     "sale_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sale Id"
+     }
+    },
+    "required": [
+     "sale_id"
+    ],
+    "title": "LinkTransactionsToSale",
     "type": "object"
    },
    "BulkIds": {
@@ -18822,6 +19324,17 @@
        }
       ],
       "title": "Invoice"
+     },
+     "no_sale": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "No Sale"
      },
      "ids": {
       "anyOf": [
@@ -21550,6 +22063,17 @@
       ],
       "title": "Contact Id"
      },
+     "sale_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sale Id"
+     },
      "contact_name": {
       "anyOf": [
        {
@@ -21577,6 +22101,7 @@
      "company_id",
      "company_name",
      "contact_id",
+     "sale_id",
      "needs_customer_fix"
     ],
     "title": "PendingInvoiceOut",
@@ -23467,6 +23992,62 @@
      "count"
     ],
     "title": "PagedSaleOut",
+    "type": "object"
+   },
+   "SaleSuggestionOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "date": {
+      "format": "date",
+      "title": "Date",
+      "type": "string"
+     },
+     "amount": {
+      "title": "Amount",
+      "type": "string"
+     },
+     "contact_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Name"
+     },
+     "plan_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan Name"
+     },
+     "company_name": {
+      "title": "Company Name",
+      "type": "string"
+     },
+     "same_contact": {
+      "title": "Same Contact",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "date",
+     "amount",
+     "company_name",
+     "same_contact"
+    ],
+    "title": "SaleSuggestionOut",
     "type": "object"
    },
    "PatchSale": {

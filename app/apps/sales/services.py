@@ -9,7 +9,7 @@ from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
-from django.db.models import Case, DateField, DecimalField, Exists, F, OuterRef, ProtectedError, Q, Subquery, Sum, Value, When
+from django.db.models import BooleanField, Case, DateField, DecimalField, Exists, F, OuterRef, ProtectedError, Q, Subquery, Sum, Value, When
 from django.utils import timezone
 from django.db.models.functions import Coalesce, Greatest, TruncDate, TruncMonth
 
@@ -17,7 +17,7 @@ from apps.attachments.models import Attachment
 from apps.companies.models import MonthlyTax
 from apps.companies.services import list_companies_service
 from apps.finance.models import Contact, SalePart, SubGroup, Transaction, TransactionSeries, TransactionStatus, TransactionType
-from apps.finance.services import create_contact_service, create_series_service, create_transaction_service
+from apps.finance.services import create_contact_service, create_series_service, create_transaction_service, link_transactions_to_sale_service
 from apps.integrations import zapsign
 from apps.integrations.models import ZapSignConfig
 from apps.sales.models import FIXED_KINDS, FULL_RELEASE_KINDS, PERCENT_KINDS, STANDALONE_KINDS, AddOn, Adjustment, AdjustmentKind, Commission, ContractSignature, CommissionDue, CommissionKind, Plan, Product, SalaryPayment, Sale, Salesperson, SaleStatus, SalesConfig, SignatureStatus, StatementShare, StatementSignature
@@ -294,6 +294,30 @@ def get_sale_service(*, user: User, sale_id: int) -> Sale:
     return _with_totals(_sales_for(user)).get(pk=sale_id)
 
 
+def list_sale_suggestions_service(
+    *, user: User, contact_id: int | None = None, company_id: int | None = None, search: str | None = None,
+):
+    """Small picker list: the customer's sales first, then other sales of the same company."""
+    qs = _sales_for(user)
+    if company_id is not None:
+        list_companies_service(user=user).get(pk=company_id)
+        qs = qs.filter(company_id=company_id)
+    if search := (search or '').strip().removeprefix('#'):
+        condition = (
+            Q(contact__name__icontains=search) | Q(contact__company_name__icontains=search)
+            | Q(company__name__icontains=search)
+        )
+        if search.isdigit():
+            condition |= Q(pk=int(search))
+        qs = qs.filter(condition)
+    same_contact = Case(
+        When(contact_id=contact_id, then=Value(True)), default=Value(False), output_field=BooleanField(),
+    ) if contact_id is not None else Value(False, output_field=BooleanField())
+    return qs.annotate(same_contact=same_contact).select_related('contact', 'plan', 'company').order_by(
+        '-same_contact', '-date', '-id',
+    )[:30]
+
+
 def update_sale_service(*, user: User, sale_id: int, **fields) -> Sale:
     # ponytail: company is immutable, like transactions (receivables belong to it)
     sale = _sales_for(user).get(pk=sale_id)
@@ -395,29 +419,14 @@ def unlinked_receivables_service(*, user: User, sale_id: int):
 
 
 def link_receivables_service(*, user: User, sale_id: int, transaction_ids: list[int]) -> list[Transaction]:
-    """Attach already imported inflows to the sale (the spreadsheet has no sale link and the automatic
-    match needs equal totals). They become installments; the sale drawer changes the down payment part."""
+    """Attach imported inflows through the same rules used by every transaction screen."""
     sale = get_sale_service(user=user, sale_id=sale_id)
     if sale.contact_id is None:
         raise ValidationError('Venda sem cliente: defina o cliente antes de vincular recebimentos')
     ids = list(dict.fromkeys(transaction_ids))
-    if not ids:
-        raise ValidationError('Escolha ao menos um lançamento')
-    found = list(Transaction.objects.filter(pk__in=ids).select_related('company', 'contact'))
-    if len(found) != len(ids):
-        raise ValidationError('Lançamento não encontrado')
-    for tx in found:
-        if tx.company_id != sale.company_id or tx.contact_id != sale.contact_id:
-            raise ValidationError(f'Lançamento #{tx.pk} não é do cliente e da empresa da venda')
-        if tx.type != TransactionType.INFLOW or tx.transfer_id or tx.sale_id:
-            raise ValidationError(f'Lançamento #{tx.pk} não pode ser vinculado (saída, transferência ou já tem venda)')
-    with transaction.atomic(), pghistory.context(user=user.pk):
-        linked = Transaction.objects.filter(pk__in=ids, sale__isnull=True).update(
-            sale=sale, sale_part=SalePart.INSTALLMENT)
-        if linked != len(ids):
-            raise ValidationError('Um lançamento foi vinculado por outra pessoa: tente de novo')
+    link_transactions_to_sale_service(user=user, transaction_ids=ids, sale_id=sale.pk)
     return list(sale.receivables.filter(pk__in=ids).select_related(
-        'company', 'subgroup', 'account', 'contact').order_by('date', 'id'))
+        'company', 'subgroup', 'account', 'contact', 'sale__plan').order_by('date', 'id'))
 
 
 # Commissions
