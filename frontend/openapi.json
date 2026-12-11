@@ -23430,6 +23430,28 @@
       ],
       "title": "Scheduler Id"
      },
+     "effective_scheduler_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Effective Scheduler Id"
+     },
+     "effective_scheduler_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Effective Scheduler Name"
+     },
      "received_amount": {
       "title": "Received Amount",
       "type": "string"

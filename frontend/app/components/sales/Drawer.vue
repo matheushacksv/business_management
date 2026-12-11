@@ -171,6 +171,13 @@ async function linked() {
                 <dd><NuxtLink :to="`/registers/contacts/${sale.contact_id}`" class="text-primary hover:underline">{{ sale.contact_name }}</NuxtLink></dd>
               </div>
               <div><dt class="text-xs text-dimmed">Vendedor</dt><dd>{{ sale.salesperson_name ?? '—' }}</dd></div>
+              <div v-if="sale.effective_scheduler_id && sale.effective_scheduler_name">
+                <dt class="text-xs text-dimmed">SDR</dt>
+                <dd>
+                  <NuxtLink :to="{ path: '/sales/statement', query: { salesperson: sale.effective_scheduler_id } }"
+                            class="text-primary hover:underline">{{ sale.effective_scheduler_name }}</NuxtLink>
+                </dd>
+              </div>
               <div><dt class="text-xs text-dimmed">Forma de pagamento</dt><dd>{{ sale.payment_method || '—' }}</dd></div>
               <div><dt class="text-xs text-dimmed">Nota fiscal</dt><dd>{{ LABELS.invoiceMode[sale.invoice_mode!] }}</dd></div>
               <div><dt class="text-xs text-dimmed">Condições</dt><dd>{{ sale.payment_terms || '—' }}</dd></div>
@@ -223,7 +230,7 @@ async function linked() {
           </template>
         </template>
 
-        <SalesCommissions v-else-if="tab === 'commissions'" :sale-id="sale.id!" />
+        <SalesCommissions v-else-if="tab === 'commissions'" :sale-id="sale.id!" @scheduling-changed="load" />
         <UAlert v-else-if="tab === 'contract' && !sale.plan_requires_contract" title="Plano sem contrato"
                 description="Este plano não exige formulário, contrato ou assinatura." icon="i-lucide-file-minus" color="neutral" variant="subtle" />
         <SalesContract v-else-if="tab === 'contract'" :sale="sale" :editable="canChange" @changed="load(); emit('changed')" />

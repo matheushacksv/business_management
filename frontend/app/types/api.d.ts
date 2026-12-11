@@ -6082,6 +6082,10 @@ export interface components {
             delivery_responsible_id: number | null;
             /** Scheduler Id */
             scheduler_id: number | null;
+            /** Effective Scheduler Id */
+            effective_scheduler_id?: number | null;
+            /** Effective Scheduler Name */
+            effective_scheduler_name?: string | null;
             /** Received Amount */
             received_amount: string;
             /** Scheduled Amount */

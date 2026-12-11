@@ -4,6 +4,7 @@ import type { components } from '~/types/api'
 type Commission = components['schemas']['CommissionOut']
 type Kind = components['schemas']['CommissionKind']
 const props = defineProps<{ saleId: number }>()
+const emit = defineEmits<{ schedulingChanged: [] }>()
 
 const { api, unwrap, notifyError } = useApi()
 const auth = useAuth()
@@ -38,16 +39,18 @@ const saving = ref(false)
 async function add() {
   if (!form.salesperson_id || form.value == null) return
   saving.value = true
+  const kind = form.kind
   try {
     await unwrap(api.POST('/api/sale/{sale_id}/commissions', {
       params: { path: { sale_id: props.saleId } },
       body: {
-        kind: form.kind, salesperson_id: form.salesperson_id, description: form.description,
+        kind, salesperson_id: form.salesperson_id, description: form.description,
         ...(form.mode === 'percent' ? { percent: form.value.toFixed(2) } : { fixed_amount: form.value.toFixed(2) }),
       },
     }))
     form.salesperson_id = undefined
     form.description = ''
+    if (kind === 'scheduling') emit('schedulingChanged')
     await load()
   } catch (e) {
     notifyError(e)
@@ -60,6 +63,7 @@ async function remove(c: Commission) {
   if (!await confirm({ title: `Remover comissão de ${c.salesperson_name}?`, confirmLabel: 'Remover', color: 'error' })) return
   try {
     await unwrap(api.DELETE('/api/commission/{commission_id}', { params: { path: { commission_id: c.id } } }))
+    if (c.kind === 'scheduling') emit('schedulingChanged')
     await load()
   } catch (e) {
     notifyError(e)

@@ -10,7 +10,7 @@ from apps.finance import selectors as finance_selectors
 from apps.finance import services as finance
 from apps.finance.models import Group, Transaction, TransactionSeries, TransactionStatus
 from apps.sales import services
-from apps.sales.models import Commission, Product, Sale, SaleEvent, SalesConfig, Salesperson
+from apps.sales.models import Commission, CommissionKind, Product, Sale, SaleEvent, SalesConfig, Salesperson
 from apps.users.models import Role, User
 
 D = Decimal
@@ -52,6 +52,22 @@ class SalesBase(TestCase):
 
 
 class ProductAndSalespersonTests(SalesBase):
+    def test_sale_effective_sdr_uses_explicit_then_single_scheduling_commission(self):
+        sdr = services.create_salesperson_service(name='SDR')
+        other = services.create_salesperson_service(name='Other SDR')
+        sale = self.sale()
+        Commission.objects.create(sale=sale, salesperson=sdr, kind=CommissionKind.SCHEDULING, fixed_amount=D('300'))
+        before = self.req('get', f'/api/sale/{sale.pk}').json()
+        self.assertEqual((before['effective_scheduler_id'], before['effective_scheduler_name']), (sdr.pk, 'SDR'))
+        self.assertIsNone(before['scheduler_id'])
+        Commission.objects.create(sale=sale, salesperson=other, kind=CommissionKind.SCHEDULING, fixed_amount=D('300'))
+        self.assertIsNone(self.req('get', f'/api/sale/{sale.pk}').json()['effective_scheduler_id'])
+        sale.scheduler = other
+        sale.save(update_fields=['scheduler'])
+        got = self.req('get', f'/api/sale/{sale.pk}').json()
+        self.assertEqual((got['effective_scheduler_id'], got['effective_scheduler_name']), (other.pk, 'Other SDR'))
+        self.assertEqual(Commission.objects.filter(sale=sale).count(), 2)
+
     def test_product_crud(self):
         created = self.req('post', '/api/product', {'name': '  Low   Ticket '})
         self.assertEqual(created.status_code, 201)
@@ -229,7 +245,7 @@ class SaleCrudTests(SalesBase):
         for _ in range(5):
             self.sale(product_id=self.advisory.pk, salesperson_id=self.amanda.pk, contact_id=self.client_contact.pk)
 
-        with self.assertNumQueries(4):  # user + count + page (totals are annotations) + add-ons
+        with self.assertNumQueries(5):  # user + count + page with totals + add-ons + scheduling commissions
             self.req('get', '/api/sale')
 
     def test_history_records_user(self):
