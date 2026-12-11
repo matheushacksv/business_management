@@ -284,6 +284,8 @@ class SaleOut(ModelSchema):
     salesperson_name: str | None = Field(None, alias='salesperson.name')
     delivery_responsible_id: int | None
     scheduler_id: int | None
+    effective_scheduler_id: int | None = None
+    effective_scheduler_name: str | None = None
     received_amount: Decimal   # realized receivables
     scheduled_amount: Decimal  # planned receivables
     pending_amount: Decimal    # sale amount - received
@@ -321,6 +323,24 @@ class SaleOut(ModelSchema):
     @staticmethod
     def resolve_is_traffic(obj: Sale) -> bool:
         return bool(obj.fbclid or obj.ad_id)
+
+    @staticmethod
+    def _effective_scheduler(obj: Sale) -> Salesperson | None:
+        if obj.scheduler_id:
+            return obj.scheduler
+        people = {commission.salesperson_id: commission.salesperson for commission in obj.scheduling_commissions}
+        return next(iter(people.values())) if len(people) == 1 else None
+
+    @staticmethod
+    def resolve_effective_scheduler_id(obj: Sale) -> int | None:
+        person = SaleOut._effective_scheduler(obj)
+        return person.pk if person else None
+
+    @staticmethod
+    def resolve_effective_scheduler_name(obj: Sale) -> str | None:
+        person = SaleOut._effective_scheduler(obj)
+        return person.name if person else None
+
 
 
 class SaleFilters(Schema):

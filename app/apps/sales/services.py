@@ -9,7 +9,7 @@ from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
-from django.db.models import BooleanField, Case, DateField, DecimalField, Exists, F, OuterRef, ProtectedError, Q, Subquery, Sum, Value, When
+from django.db.models import BooleanField, Case, DateField, DecimalField, Exists, F, OuterRef, Prefetch, ProtectedError, Q, Subquery, Sum, Value, When
 from django.utils import timezone
 from django.db.models.functions import Coalesce, Greatest, TruncDate, TruncMonth
 
@@ -164,7 +164,13 @@ def _with_totals(qs):
     return qs.annotate(
         received_amount=_received(TransactionStatus.REALIZED),
         scheduled_amount=_received(TransactionStatus.PLANNED),
-    ).select_related('company', 'contact', 'product', 'plan', 'salesperson', 'delivery_responsible', 'contract_signature').prefetch_related('add_ons')
+    ).select_related(
+        'company', 'contact', 'product', 'plan', 'salesperson', 'delivery_responsible', 'scheduler', 'contract_signature',
+    ).prefetch_related('add_ons', Prefetch(
+        'commissions',
+        queryset=Commission.objects.filter(kind=CommissionKind.SCHEDULING).select_related('salesperson'),
+        to_attr='scheduling_commissions',
+    ))
 
 
 SALE_REFS = ('contact_id', 'product_id', 'plan_id', 'salesperson_id', 'delivery_responsible_id', 'scheduler_id')
