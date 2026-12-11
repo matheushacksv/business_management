@@ -61,6 +61,7 @@ from api.schemas.sales_dto import (
     ProductPatch,
     SaleFilters,
     SaleOut,
+    SaleSuggestionOut,
     SalespersonCreate,
     SalespersonOut,
     SalespersonPatch,
@@ -211,6 +212,16 @@ def create_sale_endpoint(request, data: CreateSale):
 @require_permission('sales', VIEW)
 def list_sales_endpoint(request, filters: Query[SaleFilters]):
     return services.list_sales_service(user=request.user, **filters.dict())
+
+
+@router.get('/sale/suggestions', response=list[SaleSuggestionOut])
+@require_permission('sales', VIEW)
+def list_sale_suggestions_endpoint(
+    request, contact_id: int | None = None, company_id: int | None = None, search: str | None = None,
+):
+    return services.list_sale_suggestions_service(
+        user=request.user, contact_id=contact_id, company_id=company_id, search=search,
+    )
 
 
 @router.get('/sale/{sale_id}', response=SaleOut)
@@ -435,7 +446,7 @@ def set_contract_signed_endpoint(request, sale_id: int, data: ContractSignedIn):
 def list_receivables_endpoint(request, sale_id: int):
     check_permission(request.user, 'transactions', VIEW)
     sale = services.get_sale_service(user=request.user, sale_id=sale_id)
-    return sale.receivables.select_related('company', 'subgroup', 'account', 'contact').order_by('date', 'id')
+    return sale.receivables.select_related('company', 'subgroup', 'account', 'contact', 'sale__plan').order_by('date', 'id')
 
 
 @router.post('/sale/{sale_id}/receivables', response={201: list[TransactionOut]})

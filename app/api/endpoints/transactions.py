@@ -18,6 +18,7 @@ from api.schemas.transactions_dto import (
     CreateTransaction,
     CreateTransfer,
     ImportInspectOut,
+    LinkTransactionsToSale,
     MappedImportOut,
     PatchSeries,
     PatchTransaction,
@@ -83,6 +84,20 @@ def bulk_update_transactions_endpoint(request, data: BulkUpdateTransactions):
     if 'sale_id' in fields:
         check_permission(request.user, 'sales', CHANGE)
     return {'affected': services.bulk_update_transactions_service(user=request.user, **fields)}
+
+
+@router.post('/transaction/link-sale', response=SeriesChangeOut)
+@require_permission('transactions', CHANGE)
+def link_transactions_to_sale_endpoint(request, data: LinkTransactionsToSale):
+    check_permission(request.user, 'sales', CHANGE)
+    ids = data.transaction_ids
+    if ids is None:
+        filters = data.dict(exclude={'transaction_ids', 'sale_id'}, exclude_none=True)
+        ids = list(services.list_transactions_service(user=request.user, **filters).values_list('pk', flat=True))
+    affected = services.link_transactions_to_sale_service(
+        user=request.user, transaction_ids=ids, sale_id=data.sale_id,
+    )
+    return {'affected': affected}
 
 
 @router.post('/transaction/bulk-delete', response=SeriesChangeOut)

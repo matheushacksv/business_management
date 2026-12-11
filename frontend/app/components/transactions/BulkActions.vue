@@ -112,24 +112,42 @@ function openEdit() {
   editOpen.value = true
 }
 
-// Sales of the selected contacts first; typing searches all
-const saleSearch = ref('')
-const sales = ref<{ label: string; value: number }[]>([])
-let timer: ReturnType<typeof setTimeout> | undefined
-async function loadSales() {
-  const contacts = [...new Set(props.rows.map(r => r.contact).filter(Boolean))] as number[]
-  const query = saleSearch.value ? { search: saleSearch.value } : contacts.length ? { contact_id: contacts } : {}
+// Direct sale actions also work for every row matching the current list filters.
+const saleLinkOpen = ref(false)
+const saleLinkId = ref<number | null>(null)
+const saleContext = computed(() => ({
+  contactId: props.rows[0]?.contact ?? null,
+  companyId: props.rows[0]?.company ?? null,
+}))
+function openSaleLink() {
+  saleLinkId.value = null
+  saleLinkOpen.value = true
+}
+async function applySaleLink(saleId: number | null) {
+  busy.value = true
   try {
-    const data = await unwrap(api.GET('/api/sale', { params: { query: { ...query, ordering: '-date' } as any } }))
-    sales.value = data.items.map(s => ({
-      label: `${s.contact_name ?? '—'} · #${s.id} · ${formatDate(s.date)} · ${formatMoney(s.amount)}`, value: s.id!,
+    const target = props.allMatching ? (props.filters ?? {}) : { transaction_ids: ids.value }
+    const { affected } = await unwrap(api.POST('/api/transaction/link-sale', {
+      body: { ...target, sale_id: saleId } as any,
     }))
-  } catch (e) {
-    notifyError(e)
+    notifySuccess(saleId === null ? `${affected} lançamento(s) desvinculado(s)` : `${affected} lançamento(s) vinculado(s) à venda`)
+    saleLinkOpen.value = false
+    editOpen.value = false
+    emit('done')
+  } catch (error) {
+    notifyError(error)
+  } finally {
+    busy.value = false
   }
 }
-watch(saleSearch, () => { clearTimeout(timer); timer = setTimeout(loadSales, 250) })
-watch(field, f => { if (f === 'sale_id') loadSales() })
+async function unlinkSales() {
+  if (!await confirm({
+    title: `Desvincular venda de ${selectedCount.value} lançamento(s)?`,
+    description: 'Os lançamentos serão mantidos, mas deixarão de contar no recebido da venda e nas comissões.',
+    confirmLabel: 'Desvincular', color: 'warning',
+  })) return
+  await applySaleLink(null)
+}
 </script>
 
 <template>
@@ -143,6 +161,10 @@ watch(field, f => { if (f === 'sale_id') loadSales() })
       <UButton label="Previsto" icon="i-lucide-clock" size="sm" color="neutral" variant="soft" :loading="busy" :disabled="allMatching"
                @click="apply({ status: 'planned' })" />
       <UButton label="Editar" icon="i-lucide-pencil" size="sm" color="neutral" variant="soft" :disabled="allMatching" @click="openEdit" />
+      <template v-if="auth.can('sales', 'change')">
+        <UButton label="Vincular à venda" icon="i-lucide-link" size="sm" color="neutral" variant="soft" :loading="busy" @click="openSaleLink" />
+        <UButton label="Desvincular venda" icon="i-lucide-unlink" size="sm" color="neutral" variant="ghost" :loading="busy" @click="unlinkSales" />
+      </template>
       <UButton label="Nota fiscal" icon="i-lucide-receipt-text" size="sm" color="neutral" variant="soft" @click="openInvoices" />
     </template>
     <UButton v-if="auth.can('transactions', 'delete')" icon="i-lucide-trash-2" size="sm" color="error" variant="ghost"
@@ -163,8 +185,8 @@ watch(field, f => { if (f === 'sale_id') loadSales() })
           <UInput v-else-if="field === 'date'" v-model="value" type="date" class="w-full" />
           <USelect v-else-if="field === 'competence'" v-model="value" :items="monthItems" class="w-full" />
           <UInputNumber v-else-if="field === 'shift_days'" v-model="value" class="w-full" />
-          <USelectMenu v-else-if="field === 'sale_id'" v-model="value" v-model:search-term="saleSearch" :items="sales"
-                       value-key="value" ignore-filter clear placeholder="Buscar venda" class="w-full" />
+          <AppSaleSelect v-else-if="field === 'sale_id'" v-model="value"
+                         :contact-id="saleContext.contactId" :company-id="saleContext.companyId" />
         </UFormField>
       </div>
     </template>
@@ -172,6 +194,21 @@ watch(field, f => { if (f === 'sale_id') loadSales() })
       <div class="flex w-full justify-end gap-2">
         <UButton label="Cancelar" color="neutral" variant="ghost" @click="editOpen = false" />
         <UButton label="Aplicar" :loading="busy" :disabled="!ready" @click="apply({ [field]: field === 'competence' ? `${value}-01` : value ?? null })" />
+      </div>
+    </template>
+  </UModal>
+
+  <UModal v-model:open="saleLinkOpen" :title="`Vincular ${selectedCount} lançamento(s) à venda`">
+    <template #body>
+      <UFormField label="Venda" description="Vendas do cliente do primeiro lançamento aparecem primeiro.">
+        <AppSaleSelect v-if="saleLinkOpen" v-model="saleLinkId"
+                       :contact-id="saleContext.contactId" :company-id="saleContext.companyId" />
+      </UFormField>
+    </template>
+    <template #footer>
+      <div class="flex w-full justify-end gap-2">
+        <UButton label="Cancelar" color="neutral" variant="ghost" @click="saleLinkOpen = false" />
+        <UButton label="Vincular" icon="i-lucide-link" :loading="busy" :disabled="!saleLinkId" @click="saleLinkId && applySaleLink(saleLinkId)" />
       </div>
     </template>
   </UModal>

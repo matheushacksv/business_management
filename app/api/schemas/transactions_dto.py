@@ -95,6 +95,12 @@ class TransactionFilters(ReportFilters):
     competence_to: dt.date | None = None
     ordering: Literal['date', '-date', 'competence', '-competence', 'amount', '-amount', 'created_at', '-created_at'] | None = None
     invoice: list[Literal['pending', 'done', 'missing_attachment', 'none']] | None = None  # NF situation
+    no_sale: bool | None = None  # inflows without a sale, excluding transfer legs
+
+
+class LinkTransactionsToSale(TransactionFilters):
+    transaction_ids: list[int] | None = Field(None, min_length=1, max_length=5000)  # else all matching the filters
+    sale_id: int | None  # null = unlink
 
 
 class TransactionOut(ModelSchema):
@@ -105,7 +111,9 @@ class TransactionOut(ModelSchema):
     transfer_id: int | None
     collection_case_id: int | None  # planned + set = out of DRE / cash flow
     agreement_installment: bool
+    sale_id: int | None
     sale_part: Literal['deposit', 'down_payment', 'installment', '']  # kind of sale receivable
+    sale_label: str | None
     # Names for display (the list query select_related()s them: no extra queries)
     company_name: str = Field(alias='company.name')
     subgroup_name: str = Field(alias='subgroup.name')
@@ -119,6 +127,13 @@ class TransactionOut(ModelSchema):
             'id', 'company', 'subgroup', 'account', 'contact', 'date', 'competence', 'amount',
             'type', 'status', 'reference', 'notes', 'asaas_id', 'flex_due', 'created_at', 'updated_at',
         ]
+
+    @staticmethod
+    def resolve_sale_label(obj: Transaction) -> str | None:
+        if not obj.sale_id:
+            return None
+        plan = obj.sale.plan.name if obj.sale.plan_id else None
+        return f'#{obj.sale_id}' + (f' · {plan}' if plan else '')
 
 
 class InvoiceBriefOut(Schema):

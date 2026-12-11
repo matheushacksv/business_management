@@ -11,7 +11,9 @@ export function useQueryFilters<T extends Record<string, unknown>>(filters: T) {
     if (raw == null) continue
     const list = (Array.isArray(raw) ? raw : [raw]).map(String)
     if (Array.isArray(initial)) target[key] = key.endsWith('_id') ? list.map(Number) : list
-    else target[key] = typeof initial === 'number' ? Number(list[0]) : list[0]
+    else if (typeof initial === 'number') target[key] = Number(list[0])
+    else if (typeof initial === 'boolean') target[key] = list[0] === 'true'
+    else target[key] = list[0]
   }
 
   watch(filters, () => {

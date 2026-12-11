@@ -25,6 +25,8 @@ lookups.ensure('subgroups').catch(notifyError)
 const canDuplicate = computed(() => auth.can('transactions', 'create') && !isLeg.value
   && lookups.cache.value.subgroups?.find(s => s.id === tx.value?.subgroup)?.group !== 'transfer')
 const canDelete = computed(() => auth.can('transactions', 'delete') && (!isLeg.value || !!transfer.value))
+const showSale = computed(() => tx.value?.type === 'inflow' && !isLeg.value)
+const canLinkSale = computed(() => showSale.value && auth.can('transactions', 'change') && auth.can('sales', 'change'))
 
 const tabs = [
   { label: 'Detalhes', value: 'details', icon: 'i-lucide-file-text' },
@@ -60,6 +62,39 @@ async function saved() {
   editing.value = false
   await load()
   emit('changed')
+}
+
+const saleLinkOpen = ref(false)
+const saleLinkId = ref<number | null>(null)
+const saleBusy = ref(false)
+function openSaleLink() {
+  saleLinkId.value = tx.value?.sale_id ?? null
+  saleLinkOpen.value = true
+}
+async function setSale(saleId: number | null) {
+  if (!tx.value) return
+  saleBusy.value = true
+  try {
+    await unwrap(api.POST('/api/transaction/link-sale', {
+      body: { transaction_ids: [tx.value.id!], sale_id: saleId },
+    }))
+    notifySuccess(saleId === null ? 'Lançamento desvinculado da venda' : 'Lançamento vinculado à venda')
+    saleLinkOpen.value = false
+    await saved()
+  } catch (error) {
+    notifyError(error)
+  } finally {
+    saleBusy.value = false
+  }
+}
+async function unlinkSale() {
+  if (!tx.value?.sale_id) return
+  if (!await confirm({
+    title: 'Desvincular lançamento da venda?',
+    description: 'O lançamento será mantido, mas deixará de contar no recebido da venda e nas comissões.',
+    confirmLabel: 'Desvincular', color: 'warning',
+  })) return
+  await setSale(null)
 }
 
 async function remove() {
@@ -171,6 +206,20 @@ const fields = computed(() => {
                   <template v-else>{{ value }}</template>
                 </dd>
               </div>
+              <div v-if="showSale" class="col-span-2">
+                <dt class="text-xs text-dimmed">Venda</dt>
+                <dd class="mt-1 flex flex-wrap items-center gap-2 text-sm text-highlighted">
+                  <NuxtLink v-if="tx.sale_id && auth.can('sales', 'view')" :to="`/sales?sale=${tx.sale_id}`"
+                            class="text-primary hover:underline">{{ tx.sale_label ?? `#${tx.sale_id}` }}</NuxtLink>
+                  <span v-else>{{ tx.sale_label ?? '—' }}</span>
+                  <template v-if="canLinkSale">
+                    <UButton v-if="tx.sale_id" label="Trocar" icon="i-lucide-repeat-2" size="xs" color="neutral" variant="outline" @click="openSaleLink" />
+                    <UButton v-if="tx.sale_id" label="Desvincular" icon="i-lucide-unlink" size="xs" color="neutral" variant="ghost"
+                             :loading="saleBusy" @click="unlinkSale" />
+                    <UButton v-else label="Vincular à venda" icon="i-lucide-link" size="xs" color="neutral" variant="outline" @click="openSaleLink" />
+                  </template>
+                </dd>
+              </div>
               <div v-if="tx.notes" class="col-span-2">
                 <dt class="text-xs text-dimmed">Observações</dt>
                 <dd class="text-sm text-highlighted whitespace-pre-line">{{ tx.notes }}</dd>
@@ -196,4 +245,20 @@ const fields = computed(() => {
       </div>
     </template>
   </USlideover>
+
+  <UModal v-model:open="saleLinkOpen" :title="tx?.sale_id ? 'Trocar venda do lançamento' : 'Vincular lançamento à venda'">
+    <template #body>
+      <UFormField label="Venda">
+        <AppSaleSelect v-if="saleLinkOpen && tx" v-model="saleLinkId" :contact-id="tx.contact" :company-id="tx.company"
+                       :initial-label="tx.sale_label" />
+      </UFormField>
+    </template>
+    <template #footer>
+      <div class="flex w-full justify-end gap-2">
+        <UButton label="Cancelar" color="neutral" variant="ghost" @click="saleLinkOpen = false" />
+        <UButton :label="tx?.sale_id ? 'Salvar venda' : 'Vincular'" icon="i-lucide-link" :loading="saleBusy"
+                 :disabled="!saleLinkId" @click="saleLinkId && setSale(saleLinkId)" />
+      </div>
+    </template>
+  </UModal>
 </template>

@@ -399,6 +399,7 @@ def list_transactions_service(
     *, user: User, company_id=None, date_from=None, date_to=None, competence_from=None, competence_to=None,
     status=None, type=None, group=None, subgroup_id=None, account_id=None, contact_id=None,
     amount_min=None, amount_max=None, search: str | None = None, ordering: str | None = None, invoice=None,
+    no_sale: bool = False,
 ):
     _extend_recurring_daily()
     # Every filter is optional; list values become `__in` lookups (multi-select)
@@ -424,6 +425,8 @@ def list_transactions_service(
     if invoice:
         chosen = invoice if isinstance(invoice, (list, tuple, set)) else [invoice]
         qs = qs.filter(reduce(or_, (INVOICE_FILTERS[i] for i in chosen)))
+    if no_sale:
+        qs = qs.filter(type=TransactionType.INFLOW, sale__isnull=True, transfer__isnull=True)
     if search:
         qs = qs.filter(
             Q(reference__icontains=search)
@@ -437,11 +440,11 @@ def list_transactions_service(
         if ordering not in TRANSACTION_ORDERING:
             raise ValidationError(f'Invalid ordering: {ordering}')
         qs = qs.order_by(ordering, '-id')  # -id keeps pagination stable on ties
-    return qs.select_related('company', 'subgroup', 'account', 'contact', 'sale')
+    return qs.select_related('company', 'subgroup', 'account', 'contact', 'sale__plan')
 
 
 def get_transaction_service(*, user: User, transaction_id: int) -> Transaction:
-    return _transactions_for(user).select_related('company', 'subgroup', 'account', 'contact').get(pk=transaction_id)
+    return _transactions_for(user).select_related('company', 'subgroup', 'account', 'contact', 'sale__plan').get(pk=transaction_id)
 
 
 def update_transaction_service(*, user: User, transaction_id: int, **fields) -> Transaction:
@@ -554,6 +557,46 @@ def _bulk_targets(user: User, ids: list[int]) -> list[Transaction]:
     return txs
 
 
+def _apply_sale_link(txs: list[Transaction], sale) -> None:
+    """The single sale-link rule used by the transaction endpoint, sale drawer and bulk editor.
+
+    `txs` and `sale` have already been restricted to the user's companies. A payer may differ from
+    the sale's customer. Moving between sales resets the part; relinking the same sale preserves it.
+    """
+    for tx in txs:
+        if tx.type != TransactionType.INFLOW:
+            raise ValidationError(f'Lançamento #{tx.pk} não é uma entrada e não pode ser vinculado a uma venda')
+        _reject_transfer_leg(tx)
+        if sale is not None and tx.company_id != sale.company_id:  # type:ignore
+            raise ValidationError(f'Lançamento #{tx.pk} é de outra empresa: escolha uma venda da mesma empresa')
+        same_sale = sale is not None and tx.sale_id == sale.pk  # type:ignore
+        previous_part = tx.sale_part
+        tx.sale_id = sale.pk if sale is not None else None  # type:ignore
+        tx.sale_part = previous_part if same_sale and previous_part else (
+            SalePart.INSTALLMENT if sale is not None else ''
+        )
+
+
+def link_transactions_to_sale_service(*, user: User, transaction_ids: list[int], sale_id: int | None) -> int:
+    """Link inflows to a sale, move them between sales, or unlink them when `sale_id` is None."""
+    ids = list(dict.fromkeys(transaction_ids))
+    if not ids:
+        raise ValidationError('Escolha ao menos um lançamento')
+    from apps.sales.models import Sale
+    with transaction.atomic(), pghistory.context(user=user.pk):
+        txs = list(_transactions_for(user).filter(pk__in=ids).select_for_update())
+        if len(txs) != len(ids):
+            raise Transaction.DoesNotExist('One or more transactions do not exist')
+        sale = Sale.objects.filter(company__in=list_companies_service(user=user)).get(pk=sale_id) \
+            if sale_id is not None else None
+        _apply_sale_link(txs, sale)
+        now = timezone.now()
+        for tx in txs:
+            tx.updated_at = now
+        Transaction.objects.bulk_update(txs, ['sale_id', 'sale_part', 'updated_at'], batch_size=500)
+    return len(txs)
+
+
 def bulk_update_transactions_service(*, user: User, ids: list[int], shift_days: int | None = None, **fields) -> int:
     """Set the same status/subgroup/contact/company/sale/date on many transactions, or shift their dates."""
     txs = _bulk_targets(user, ids)
@@ -572,11 +615,12 @@ def bulk_update_transactions_service(*, user: User, ids: list[int], shift_days: 
         for t in moving:
             t.company_id, t.account_id = company_id, None  # accounts belong to the company
         extra = {'company_id', 'account_id'}
-    if fields.get('sale_id') is not None:
+    sale_link = 'sale_id' in fields
+    sale_id = fields.pop('sale_id', None)
+    sale = None
+    if sale_id is not None:
         from apps.sales.models import Sale
-        sale = Sale.objects.filter(company__in=list_companies_service(user=user)).get(pk=fields['sale_id'])
-        if any(t.company_id != sale.company_id or t.type != TransactionType.INFLOW for t in txs):  # type:ignore
-            raise ValidationError('Only inflows of the sale company can be linked to it')
+        sale = Sale.objects.filter(company__in=list_companies_service(user=user)).get(pk=sale_id)
     now = timezone.now()
     realized = [t.pk for t in txs if t.status == TransactionStatus.PLANNED] if fields.get('status') == TransactionStatus.REALIZED else []
     flexes: dict[tuple, list[Transaction]] = {}  # (card, due): late installments of open dunning cards keep their date
@@ -594,17 +638,18 @@ def bulk_update_transactions_service(*, user: User, ids: list[int], shift_days: 
         if shift_days:
             t.date += dt.timedelta(days=shift_days)
         t.date = kept.get(t.pk, t.date)
-        if 'sale_id' in fields:  # linked: keeps its kind, else a regular installment; unlinked: no kind
-            t.sale_part = (t.sale_part or SalePart.INSTALLMENT) if t.sale_id else ''
         if t.pk in realized or (t.pk not in kept and t.date != original_date):
             t.flex_due = None
         t.updated_at = now
         t.apply_competence_rule()  # bulk_update skips save()
+    if sale_link:
+        _apply_sale_link(txs, sale)
     if flexes:
         from apps.dunning.services import flex
         for (card, due), group in flexes.items():
             flex(user, card, group, due)
-    update_fields = [*dict.fromkeys([*fields, *extra, 'competence']), 'flex_due', 'updated_at', *(['date'] if shift_days else []), *(['sale_part'] if 'sale_id' in fields else [])]
+    update_fields = [*dict.fromkeys([*fields, *extra, 'competence']), 'flex_due', 'updated_at',
+                     *(['date'] if shift_days else []), *(['sale_id', 'sale_part'] if sale_link else [])]
     if realized:
         from apps.integrations.asaas import receive_in_cash
         for t in txs:  # ponytail: one Asaas call per charged installment; fine for the handful settled at once

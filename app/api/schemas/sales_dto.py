@@ -92,7 +92,17 @@ class GenerateReceivables(Schema):
 
 
 class LinkReceivables(Schema):
-    transaction_ids: list[int] = Field(min_length=1)  # already imported inflows of the sale's customer
+    transaction_ids: list[int] = Field(min_length=1)  # already imported inflows
+
+
+class SaleSuggestionOut(Schema):
+    id: int
+    date: dt.date
+    amount: Decimal
+    contact_name: str | None = Field(None, alias='contact.name')
+    plan_name: str | None = Field(None, alias='plan.name')
+    company_name: str = Field(alias='company.name')
+    same_contact: bool
 
 
 class CreateSale(Schema):

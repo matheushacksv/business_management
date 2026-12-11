@@ -460,6 +460,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transaction/link-sale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link Transactions To Sale Endpoint */
+        post: operations["api_endpoints_transactions_link_transactions_to_sale_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transaction/bulk-delete": {
         parameters: {
             query?: never;
@@ -1229,6 +1246,23 @@ export interface paths {
         put?: never;
         /** Create Sale Endpoint */
         post: operations["api_endpoints_sales_create_sale_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sale/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sale Suggestions Endpoint */
+        get: operations["api_endpoints_sales_list_sale_suggestions_endpoint"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4416,11 +4450,15 @@ export interface components {
             collection_case_id: number | null;
             /** Agreement Installment */
             agreement_installment: boolean;
+            /** Sale Id */
+            sale_id: number | null;
             /**
              * Sale Part
              * @enum {string}
              */
             sale_part: "deposit" | "down_payment" | "installment" | "";
+            /** Sale Label */
+            sale_label: string | null;
             /** Company Name */
             company_name: string;
             /** Subgroup Name */
@@ -4576,6 +4614,8 @@ export interface components {
             ordering?: ("date" | "-date" | "competence" | "-competence" | "amount" | "-amount" | "created_at" | "-created_at") | null;
             /** Invoice */
             invoice?: ("pending" | "done" | "missing_attachment" | "none")[] | null;
+            /** No Sale */
+            no_sale?: boolean | null;
         };
         /** InvoiceBriefOut */
         InvoiceBriefOut: {
@@ -4605,11 +4645,15 @@ export interface components {
             collection_case_id: number | null;
             /** Agreement Installment */
             agreement_installment: boolean;
+            /** Sale Id */
+            sale_id: number | null;
             /**
              * Sale Part
              * @enum {string}
              */
             sale_part: "deposit" | "down_payment" | "installment" | "";
+            /** Sale Label */
+            sale_label: string | null;
             /** Company Name */
             company_name: string;
             /** Subgroup Name */
@@ -4697,6 +4741,47 @@ export interface components {
             /** Shift Days */
             shift_days?: number | null;
         };
+        /** LinkTransactionsToSale */
+        LinkTransactionsToSale: {
+            /** Company Id */
+            company_id?: number[] | null;
+            /** Status */
+            status?: ("planned" | "realized" | "legal")[] | null;
+            /** Type */
+            type?: components["schemas"]["TransactionType"][] | null;
+            /** Group */
+            group?: components["schemas"]["Group"][] | null;
+            /** Subgroup Id */
+            subgroup_id?: number[] | null;
+            /** Account Id */
+            account_id?: number[] | null;
+            /** Contact Id */
+            contact_id?: number[] | null;
+            /** Amount Min */
+            amount_min?: number | string | null;
+            /** Amount Max */
+            amount_max?: number | string | null;
+            /** Search */
+            search?: string | null;
+            /** Date From */
+            date_from?: string | null;
+            /** Date To */
+            date_to?: string | null;
+            /** Competence From */
+            competence_from?: string | null;
+            /** Competence To */
+            competence_to?: string | null;
+            /** Ordering */
+            ordering?: ("date" | "-date" | "competence" | "-competence" | "amount" | "-amount" | "created_at" | "-created_at") | null;
+            /** Invoice */
+            invoice?: ("pending" | "done" | "missing_attachment" | "none")[] | null;
+            /** No Sale */
+            no_sale?: boolean | null;
+            /** Transaction Ids */
+            transaction_ids?: number[] | null;
+            /** Sale Id */
+            sale_id: number | null;
+        };
         /** BulkIds */
         BulkIds: {
             /** Ids */
@@ -4743,6 +4828,8 @@ export interface components {
             ordering?: ("date" | "-date" | "competence" | "-competence" | "amount" | "-amount" | "created_at" | "-created_at") | null;
             /** Invoice */
             invoice?: ("pending" | "done" | "missing_attachment" | "none")[] | null;
+            /** No Sale */
+            no_sale?: boolean | null;
             /** Ids */
             ids?: number[] | null;
             /**
@@ -5627,6 +5714,8 @@ export interface components {
             company_name: string;
             /** Contact Id */
             contact_id: number | null;
+            /** Sale Id */
+            sale_id: number | null;
             /** Contact Name */
             contact_name?: string | null;
             /** Needs Customer Fix */
@@ -6173,6 +6262,26 @@ export interface components {
             items: components["schemas"]["SaleOut"][];
             /** Count */
             count: number;
+        };
+        /** SaleSuggestionOut */
+        SaleSuggestionOut: {
+            /** Id */
+            id: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Amount */
+            amount: string;
+            /** Contact Name */
+            contact_name?: string | null;
+            /** Plan Name */
+            plan_name?: string | null;
+            /** Company Name */
+            company_name: string;
+            /** Same Contact */
+            same_contact: boolean;
         };
         /** PatchSale */
         PatchSale: {
@@ -10327,6 +10436,7 @@ export interface operations {
                 competence_to?: string | null;
                 ordering?: ("date" | "-date" | "competence" | "-competence" | "amount" | "-amount" | "created_at" | "-created_at") | null;
                 invoice?: ("pending" | "done" | "missing_attachment" | "none")[] | null;
+                no_sale?: boolean | null;
                 page?: number;
                 page_size?: number | null;
             };
@@ -10390,6 +10500,7 @@ export interface operations {
                 competence_to?: string | null;
                 ordering?: ("date" | "-date" | "competence" | "-competence" | "amount" | "-amount" | "created_at" | "-created_at") | null;
                 invoice?: ("pending" | "done" | "missing_attachment" | "none")[] | null;
+                no_sale?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -10425,6 +10536,7 @@ export interface operations {
                 competence_to?: string | null;
                 ordering?: ("date" | "-date" | "competence" | "-competence" | "amount" | "-amount" | "created_at" | "-created_at") | null;
                 invoice?: ("pending" | "done" | "missing_attachment" | "none")[] | null;
+                no_sale?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -10453,6 +10565,30 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["BulkUpdateTransactions"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesChangeOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_transactions_link_transactions_to_sale_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkTransactionsToSale"];
             };
         };
         responses: {
@@ -12049,6 +12185,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SaleOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_list_sale_suggestions_endpoint: {
+        parameters: {
+            query?: {
+                contact_id?: number | null;
+                company_id?: number | null;
+                search?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleSuggestionOut"][];
                 };
             };
         };

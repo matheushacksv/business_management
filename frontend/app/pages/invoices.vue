@@ -30,6 +30,43 @@ const contactEdit = reactive({
   open: false, loading: false, issuing: false,
   contact: null as Contact | null, invoice: null as Pending | null,
 })
+const saleLink = reactive({
+  open: false, saving: false, invoice: null as Pending | null, saleId: null as number | null,
+})
+
+function canLinkSale(invoice: Pending) {
+  return auth.can('transactions', 'change') && auth.can('sales', 'change') && !!invoice.transaction_id
+    && (invoice.error?.startsWith('Parcela sem venda') || (!invoice.sale_id && invoice.direction === 'issue'))
+}
+function saleLinkButton(invoice: Pending) {
+  if (!canLinkSale(invoice)) return null
+  return h(UButton, {
+    label: 'Vincular à venda', icon: 'i-lucide-link', size: 'xs', color: 'neutral', variant: 'outline',
+    loading: saleLink.saving && saleLink.invoice?.id === invoice.id,
+    onClick: (event: Event) => { event.stopPropagation(); openSaleLink(invoice) },
+  })
+}
+function openSaleLink(invoice: Pending) {
+  saleLink.invoice = invoice
+  saleLink.saleId = null
+  saleLink.open = true
+}
+async function linkSale() {
+  if (!saleLink.invoice || !saleLink.saleId) return
+  saleLink.saving = true
+  try {
+    await unwrap(api.POST('/api/transaction/link-sale', {
+      body: { transaction_ids: [saleLink.invoice.transaction_id], sale_id: saleLink.saleId },
+    }))
+    notifySuccess('Lançamento vinculado à venda')
+    saleLink.open = false
+    await load()
+  } catch (error) {
+    notifyError(error)
+  } finally {
+    saleLink.saving = false
+  }
+}
 
 async function load() {
   loading.value = true
@@ -77,7 +114,9 @@ const columns: TableColumn<Pending>[] = [
         disabled: contactEdit.issuing,
         onClick: (event: Event) => { event.stopPropagation(); editCustomer(row.original) },
       }),
+      saleLinkButton(row.original),
     ]),
+    !row.original.error && canLinkSale(row.original) && h('div', { class: 'mt-1' }, [saleLinkButton(row.original)]),
     row.original.notes && !row.original.done && h('p', { class: 'mt-1 max-w-xs text-xs text-warning' }, row.original.notes),
     row.original.done && row.original.file_waived && h('p', { class: 'mt-1 text-xs text-muted' }, 'Arquivo dispensado'),
   ]) },
@@ -263,6 +302,21 @@ const drawerOpen = ref(false)
     </UModal>
     <AppShareModal v-model:open="share.open" :url="share.url" :password="share.password" :expires="share.expires" />
     <AppContactFormModal v-model:open="contactEdit.open" :contact="contactEdit.contact" @saved="customerSaved" />
+    <UModal v-model:open="saleLink.open" title="Vincular lançamento da nota à venda">
+      <template #body>
+        <UFormField label="Venda" description="Se o cliente tiver apenas uma venda sugerida, ela já vem selecionada.">
+          <AppSaleSelect v-if="saleLink.open && saleLink.invoice" v-model="saleLink.saleId"
+                         :contact-id="saleLink.invoice.contact_id" :company-id="saleLink.invoice.company_id" preselect-single />
+        </UFormField>
+      </template>
+      <template #footer>
+        <div class="flex w-full justify-end gap-2">
+          <UButton label="Cancelar" color="neutral" variant="ghost" @click="saleLink.open = false" />
+          <UButton label="Vincular" icon="i-lucide-link" :loading="saleLink.saving" :disabled="!saleLink.saleId"
+                   @click="linkSale" />
+        </div>
+      </template>
+    </UModal>
     <TransactionsDrawer v-model:open="drawerOpen" :transaction-id="selected" @changed="load" />
   </AppPage>
 </template>
