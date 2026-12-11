@@ -10,6 +10,7 @@ from api.tests.tests_sales import MEMORY_STORAGES
 from apps.companies.models import Company
 from apps.finance import services as finance
 from apps.finance.models import Contact, Group, Invoice, Transaction, TransactionStatus
+from apps.finance.services import INVOICE_ISSUE_REQUIRES_REALIZED
 from apps.integrations import asaas
 from apps.integrations.models import AsaasConfig, WebhookEvent
 from apps.sales import services as sales
@@ -98,6 +99,22 @@ class AsaasTests(TestCase):
             finance.create_invoice_service(user=self.admin, transaction_id=down.pk, kind='service')
         with self.assertRaisesMessage(ValidationError, 'Venda com nota só de produto não emite NFS-e'):
             asaas.request_nfse(AsaasConfig.objects.get(), down, None)
+
+    def test_planned_nfse_is_blocked_for_direct_and_automatic_paths(self):
+        self.configure()
+        down = Transaction.objects.get(reference='Entrada')
+        config = AsaasConfig.objects.get()
+        self.fake.calls.clear()
+
+        with self.assertRaisesMessage(ValidationError, INVOICE_ISSUE_REQUIRES_REALIZED):
+            asaas.request_nfse(config, down, None)
+        self.assertEqual(self.fake.calls, [])
+
+        reason = asaas.issue_after_settle(down, None)
+        self.assertEqual(reason, INVOICE_ISSUE_REQUIRES_REALIZED)
+        self.assertEqual(self.fake.calls, [])
+        invoice = Invoice.objects.get(transaction=down, kind='service')
+        self.assertEqual(invoice.error, INVOICE_ISSUE_REQUIRES_REALIZED)
 
     def test_service_only_contract_invoices_the_whole_installment(self):
         self.configure()

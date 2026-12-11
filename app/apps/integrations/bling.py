@@ -24,7 +24,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.finance.models import Contact, Invoice, InvoiceKind, Transaction, TransactionStatus
-from apps.finance.services import check_customer
+from apps.finance.services import check_customer, check_invoice_issue_realized
 from apps.integrations.asaas import _label, attach_files
 from apps.integrations.models import BlingConfig, EventStatus, WebhookEvent
 from apps.sales.models import InvoiceMode
@@ -206,6 +206,7 @@ def issue_service(*, invoice_id: int) -> Invoice:
         pk=invoice_id, kind=InvoiceKind.PRODUCT)
     if invoice.done:
         raise ValidationError('NF de produto já emitida')
+    check_invoice_issue_realized(transaction_id=invoice.transaction_id)
     company_id = invoice.transaction.company_id  # type:ignore
     config = BlingConfig.objects.filter(company_id=company_id).first()
     if config is None:

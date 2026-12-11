@@ -14,7 +14,8 @@ from apps.assistant.models import Action, Conversation
 from apps.companies.models import Company
 from apps.dunning.models import Activity, ActivityEvent, Card, Stage
 from apps.finance import services as finance
-from apps.finance.models import Contact, ContactEvent, Group, Invoice, InvoiceEvent, InvoiceKind, Transaction, TransactionEvent
+from apps.finance.models import Contact, ContactEvent, Group, Invoice, InvoiceEvent, InvoiceKind, Transaction, TransactionEvent, TransactionStatus
+from apps.finance.services import INVOICE_ISSUE_REQUIRES_REALIZED
 from apps.integrations.models import AsaasConfig, BlingConfig
 from apps.sales import services as sales
 from apps.users.models import Role, User
@@ -198,6 +199,9 @@ class IssueInvoicesActionTests(TestCase):
         sales.generate_receivables_service(user=self.admin, sale_id=sale.pk, subgroup_id=subgroup.pk,
                                            first_date=dt.date(2026, 12, 10), installments=2)
         self.charged, self.cash = Transaction.objects.filter(sale=sale).order_by('date')
+        Transaction.objects.filter(pk__in=[self.charged.pk, self.cash.pk]).update(status=TransactionStatus.REALIZED)
+        self.charged.refresh_from_db()
+        self.cash.refresh_from_db()
         Transaction.objects.filter(pk=self.charged.pk).update(asaas_id='pay_9')
         self.nfse_charged = Invoice.objects.get_or_create(transaction=self.charged, kind=InvoiceKind.SERVICE)[0]
         self.nfse_cash = Invoice.objects.get_or_create(transaction=self.cash, kind=InvoiceKind.SERVICE)[0]
@@ -232,7 +236,8 @@ class IssueInvoicesActionTests(TestCase):
 
     def test_propose_lists_and_changes_nothing(self):
         p = self.propose(self.nfse_charged, self.nfse_cash, self.nfe, self.to_receive)
-        self.assertEqual((p['title'], p['link']), ('Emitir 3 nota(s)', '/invoices?direction=issue&reason=missing_invoice'))
+        self.assertEqual((p['title'], p['link']),
+                         ('Emitir 3 nota(s)', '/invoices?direction=issue&reason=missing_invoice&transaction_status=realized'))
         self.assertEqual(p['lines'][0], 'NF de Serviço · Fulano · R$ 100,00 · parcela única — não será emitida: '
                                         'NF a receber do fornecedor, não a emitir')
         self.assertIn('NF de Produto · Fulano · R$ 1.500,00 · parcela 1/2', p['lines'])
@@ -274,6 +279,26 @@ class IssueInvoicesActionTests(TestCase):
         self.assertEqual(r.status, 'failed')
         self.assertIn(f'#{p["id"]} Emitir 1 nota(s) — falhou (0 enviada(s) para emissão; 1 com erro: Fulano: '
                       'Asaas: Município não habilitado)', actions.resolved_note(self.conv))
+
+    def test_only_planned_invoices_cannot_be_proposed(self):
+        Transaction.objects.filter(pk=self.charged.pk).update(status=TransactionStatus.PLANNED)
+
+        with self.assertRaisesRegex(ValidationError, 'Realizado'):
+            self.propose(self.nfse_charged, self.nfe)
+
+        self.assertFalse(self.asaas.calls or self.bling.calls)
+        self.assertFalse(Action.objects.exists())
+
+    def test_confirm_rechecks_realized_status_before_sending(self):
+        proposal = self.propose(self.nfse_cash)
+        Transaction.objects.filter(pk=self.cash.pk).update(status=TransactionStatus.PLANNED)
+
+        result = actions.confirm_action_service(user=self.admin, action_id=proposal['id'])
+
+        self.assertEqual(result.status, 'failed')
+        self.assertIn(INVOICE_ISSUE_REQUIRES_REALIZED, result.result)
+        self.assertFalse(self.asaas.made('GET', '/invoices'))
+        self.assertFalse(self.asaas.made('POST', '/invoices'))
 
     def test_refuses_done_sent_and_to_receive(self):
         Invoice.objects.filter(pk=self.nfse_charged.pk).update(done=True, issue_date=dt.date(2026, 11, 30))

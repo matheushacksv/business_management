@@ -16,7 +16,8 @@ from api.tests.tests_assistant_actions import sources
 from api.tests.tests_bling import ADDRESS, FakeBling
 from apps.companies.models import Company
 from apps.finance import services as finance
-from apps.finance.models import Contact, Group, Invoice, InvoiceEvent, InvoiceKind, Transaction
+from apps.finance.models import Contact, Group, Invoice, InvoiceEvent, InvoiceKind, Transaction, TransactionStatus
+from apps.finance.services import INVOICE_ISSUE_REQUIRES_REALIZED
 from apps.integrations.invoices import problem
 from apps.integrations.models import AsaasConfig, BlingConfig
 from apps.sales import services as sales
@@ -62,6 +63,9 @@ class InvoiceIssueTests(TestCase):
         sales.generate_receivables_service(user=self.admin, sale_id=sale.pk, subgroup_id=subgroup.pk,
                                            first_date=dt.date(2026, 12, 10), installments=2)
         self.charged, self.cash = Transaction.objects.filter(sale=sale).order_by('date')
+        Transaction.objects.filter(pk__in=[self.charged.pk, self.cash.pk]).update(status=TransactionStatus.REALIZED)
+        self.charged.refresh_from_db()
+        self.cash.refresh_from_db()
         Transaction.objects.filter(pk=self.charged.pk).update(asaas_id='pay_9')
         self.nfse = Invoice.objects.get_or_create(transaction=self.charged, kind=InvoiceKind.SERVICE)[0]
         self.nfse_cash = Invoice.objects.get_or_create(transaction=self.cash, kind=InvoiceKind.SERVICE)[0]
@@ -148,6 +152,35 @@ class InvoiceIssueTests(TestCase):
                                     headers={'Authorization': f'Bearer {AccessToken.for_user(self.admin)}'})
         self.assertEqual(too_many.status_code, 422)
         self.assertFalse(self.asaas.made('POST', '/invoices'))
+
+    def test_planned_retry_is_blocked_before_any_integration_call(self):
+        Transaction.objects.filter(pk=self.charged.pk).update(status=TransactionStatus.PLANNED)
+        Invoice.objects.filter(pk=self.nfse.pk).update(error='CEP do cliente inválido')
+
+        response = self.issue(self.nfse)
+
+        self.assertEqual(response.json(), [{
+            'invoice_id': self.nfse.pk, 'ok': False, 'message': INVOICE_ISSUE_REQUIRES_REALIZED,
+        }])
+        self.assertFalse(self.asaas.made('GET', '/invoices'))
+        self.assertFalse(self.asaas.made('POST', '/invoices'))
+        self.assertFalse(self.bling.calls)
+
+    def test_mixed_batch_issues_only_realized_service_and_product_invoices(self):
+        Transaction.objects.filter(pk=self.charged.pk).update(status=TransactionStatus.PLANNED)
+
+        response = self.issue(self.nfse, self.nfe, self.nfse_cash, self.nfe_cash)
+
+        results = response.json()
+        self.assertEqual([r['ok'] for r in results], [False, False, True, True])
+        self.assertEqual([r['message'] for r in results[:2]], [INVOICE_ISSUE_REQUIRES_REALIZED] * 2)
+        self.assertEqual(len(self.asaas.made('POST', '/invoices')), 1)
+        self.assertEqual(self.asaas.made('POST', '/invoices')[0][2]['externalReference'], f'nfse-tx-{self.cash.pk}')
+        self.assertEqual(len(self.bling.made('POST', '/nfe')), 1)
+        self.nfse_cash.refresh_from_db()
+        self.nfe_cash.refresh_from_db()
+        self.assertTrue(self.nfse_cash.asaas_id)
+        self.assertTrue(self.nfe_cash.done)
 
     def test_migration_moves_errors_out_of_notes(self):
         Invoice.objects.filter(pk=self.nfse.pk).update(asaas_id='inv_1', notes='Asaas: CEP do cliente inválido')

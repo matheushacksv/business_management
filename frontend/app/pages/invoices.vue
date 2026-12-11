@@ -19,7 +19,7 @@ const UButton = resolveComponent('UButton')
 
 const filters = reactive({
   direction: undefined as string | undefined, kind: undefined as string | undefined, reason: 'all',
-  company_id: [] as number[], date_from: '', date_to: today(),
+  transaction_status: 'realized', company_id: [] as number[], date_from: '', date_to: today(),
 })
 useQueryFilters(filters)
 const page = ref(1)
@@ -82,6 +82,7 @@ async function load() {
     loading.value = false
   }
 }
+watch(() => filters.transaction_status, () => selection.clear())
 watch(filters, () => {
   selection.resetAllMatching()
   page.value === 1 ? load() : (page.value = 1)
@@ -91,6 +92,10 @@ onMounted(load)
 
 const columns: TableColumn<Pending>[] = [
   { accessorKey: 'transaction_date', header: 'Data', cell: ({ row }) => formatDate(row.original.transaction_date) },
+  { accessorKey: 'transaction_status', header: 'Lançamento', cell: ({ row }) => h('div', [
+    h(SStatusBadge, { kind: 'status', value: row.original.transaction_status }),
+    isPlannedInvoiceIssue(row.original) && h('p', { class: 'mt-1 max-w-52 text-xs text-warning' }, PLANNED_INVOICE_ISSUE_MESSAGE),
+  ]) },
   { accessorKey: 'contact_name', header: 'Cliente/Fornecedor', cell: ({ row }) => row.original.contact_name ?? '—' },
   { accessorKey: 'company_name', header: 'Empresa', meta: { class: { td: 'text-muted' } } },
   { accessorKey: 'kind', header: 'Nota', cell: ({ row }) => h('div', [
@@ -164,7 +169,8 @@ async function removeRequirements() {
 }
 
 // NF-e via Bling / NFS-e via Asaas, also again after an error; the reason of a failure stays on the note
-const issuable = computed(() => selection.rows.value.filter(n => n.direction === 'issue' && !n.done))
+const issuable = computed(() => selection.rows.value.filter(canIssueInvoice))
+const plannedIssues = computed(() => selection.rows.value.filter(isPlannedInvoiceIssue))
 const failures = ref<string[]>([])
 function showIssueResults(rows: Pending[], results: IssueResult[]) {
   const ok = results.filter(r => r.ok).length
@@ -173,9 +179,10 @@ function showIssueResults(rows: Pending[], results: IssueResult[]) {
     .map(r => `${rows.find(n => n.id === r.invoice_id)?.contact_name ?? `#${r.invoice_id}`}: ${r.message}`)
 }
 async function issue() {
+  const rows = issuable.value
+  if (!rows.length) return notifyError(new Error(PLANNED_INVOICE_ISSUE_MESSAGE))
   bulk.busy = true
   try {
-    const rows = issuable.value
     const results = await unwrap(api.POST('/api/invoice/issue', { body: { ids: rows.map(n => n.id!) } }))
     showIssueResults(rows, results)
     selection.clear()
@@ -204,6 +211,11 @@ async function editCustomer(invoice: Pending) {
 async function customerSaved() {
   const invoice = contactEdit.invoice
   if (!invoice) return
+  if (!canIssueInvoice(invoice)) {
+    notifyError(new Error(PLANNED_INVOICE_ISSUE_MESSAGE))
+    await load()
+    return
+  }
   contactEdit.issuing = true
   try {
     const results = await unwrap(api.POST('/api/invoice/issue', { body: { ids: [invoice.id!] } }))
@@ -259,6 +271,9 @@ const drawerOpen = ref(false)
       <USelect v-model="filters.kind" :items="[{ label: 'Serviço', value: 'service' }, { label: 'Produto', value: 'product' }]"
                placeholder="Serviço e produto" class="w-44" />
       <USelect v-model="filters.reason" :items="REASONS" class="w-56" />
+      <USelect v-model="filters.transaction_status"
+               :items="[{ label: 'Realizados', value: 'realized' }, { label: 'Previstos', value: 'planned' }, { label: 'Todos', value: 'all' }]"
+               aria-label="Status do lançamento" class="w-40" />
       <USelectMenu v-model="filters.company_id" :items="lookups.options.companies.value" value-key="value" multiple placeholder="Empresas" class="w-44" />
       <UInput v-model="filters.date_from" type="date" class="w-40" aria-label="De" />
       <UInput v-model="filters.date_to" type="date" class="w-40" aria-label="Até" />
@@ -282,8 +297,13 @@ const drawerOpen = ref(false)
       <UButton label="Concluída" icon="i-lucide-check-check" size="sm" variant="soft" :loading="bulk.busy"
                :disabled="!bulk.useTransactionDate && !bulk.date"
                @click="bulkAction('done', bulk.useTransactionDate ? { use_transaction_date: true } : { issue_date: bulk.date })" />
-      <UButton v-if="!selection.allMatching.value && issuable.length" label="Emitir" icon="i-lucide-send" size="sm" variant="soft"
-               :loading="bulk.busy" :disabled="issuable.length > 50" @click="issue" />
+      <span v-if="plannedIssues.length" class="max-w-72 text-xs text-warning">
+        {{ plannedIssues.length }} nota(s) de lançamentos Previstos não serão emitidas. Realize o recebimento antes.
+      </span>
+      <UButton v-if="!selection.allMatching.value && (issuable.length || plannedIssues.length)"
+               :label="issuable.length ? `Emitir (${issuable.length})` : 'Emitir'" icon="i-lucide-send" size="sm" variant="soft"
+               :loading="bulk.busy" :disabled="!issuable.length || issuable.length > 50"
+               :title="issuable.length ? undefined : PLANNED_INVOICE_ISSUE_MESSAGE" @click="issue" />
       <UButton label="Serviço" size="sm" color="neutral" variant="soft" :loading="bulk.busy"
                @click="bulkAction('kind', { target_kind: 'service' })" />
       <UButton label="Produto" size="sm" color="neutral" variant="soft" :loading="bulk.busy"

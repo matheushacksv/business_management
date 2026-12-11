@@ -825,6 +825,21 @@ def delete_transfer_service(*, user: User, transfer_id: int) -> None:
 # Invoices (NF) services
 # Access follows the transaction's company.
 
+INVOICE_ISSUE_REQUIRES_REALIZED = (
+    'NF de cliente só pode ser emitida quando o lançamento estiver Realizado. '
+    'Realize o recebimento antes de emitir.'
+)
+
+
+def check_invoice_issue_realized(*, transaction_id: int) -> None:
+    """Last local check before an integration call; never trusts a possibly stale transaction instance."""
+    tx = Transaction.objects.only('type', 'status').get(pk=transaction_id)
+    if tx.type != TransactionType.INFLOW:
+        raise ValidationError('NF a receber do fornecedor, não a emitir')
+    if tx.status != TransactionStatus.REALIZED:
+        raise ValidationError(INVOICE_ISSUE_REQUIRES_REALIZED)
+
+
 def _invoices_for(user: User):
     return Invoice.objects.filter(
         transaction__company__in=list_companies_service(user=user)
@@ -896,7 +911,7 @@ INVOICE_PENDING_REASONS = ('missing_invoice', 'missing_attachment')
 def pending_invoices_service(
     *, user: User, company_id=None, date_from=None, date_to=None,
     direction: str | None = None, kind: str | None = None, reason: str | None = None,
-    contact_id: int | None = None,
+    contact_id: int | None = None, transaction_status: str | None = None,
 ):
     """NFs by situation. reason: None/'pending' = not received/issued yet or done without the file;
     'all'; 'issued' = done, with or without the file; 'error' = not done, the last issuing failed;
@@ -927,6 +942,7 @@ def pending_invoices_service(
         'error__gt': '' if reason == 'error' else None,
         'transaction__contact_id': contact_id,
         'transaction__type': {'receive': TransactionType.OUTFLOW, 'issue': TransactionType.INFLOW}.get(direction or ''),
+        'transaction__status': transaction_status if transaction_status in TransactionStatus.values else None,
     }
     if reason in (None, 'pending'):
         qs = qs.exclude(pending_reason='done')  # oldest pending first (model ordering)

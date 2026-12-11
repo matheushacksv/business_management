@@ -9,7 +9,7 @@ from apps.attachments import services as attachment_services
 from apps.attachments.models import Attachment
 from apps.companies.models import Company
 from apps.finance import services
-from apps.finance.models import Group, Invoice, InvoiceEvent, InvoiceKind, Transaction, TransactionSeries, TransactionType
+from apps.finance.models import Group, Invoice, InvoiceEvent, InvoiceKind, Transaction, TransactionSeries, TransactionStatus, TransactionType
 from apps.users.models import Role, User
 
 D = Decimal
@@ -320,6 +320,40 @@ class InvoiceEndpointTests(TestCase):
         for name, (query, expected) in cases.items():
             with self.subTest(filter=name):
                 self.assertCountEqual([i['id'] for i in self.pending(query, user=self.admin)], [i.pk for i in expected])
+
+    def test_pending_transaction_status_filter_and_metadata(self):
+        planned = self.invoice(tx=self.revenue)
+        realized_tx = self.tx(
+            self.sales, TransactionType.INFLOW, day=date(2026, 2, 6), status=TransactionStatus.REALIZED,
+        )
+        realized = self.invoice(tx=realized_tx, kind=InvoiceKind.PRODUCT)
+
+        cases = {
+            'realized': {realized.pk},
+            'planned': {planned.pk},
+            'all': {planned.pk, realized.pk},
+        }
+        for status, expected in cases.items():
+            with self.subTest(status=status):
+                response = self.client.get(
+                    f'/api/invoice/pending?reason=all&transaction_status={status}', headers=auth_for(self.finance),
+                )
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertEqual(response.json()['count'], len(expected))
+                self.assertEqual({row['id'] for row in response.json()['items']}, expected)
+                self.assertTrue(all(row['transaction_status'] == status or status == 'all'
+                                    for row in response.json()['items']))
+        # Other consumers keep the previous unfiltered behavior; the Notas fiscais screen sends realized by default.
+        self.assertCountEqual([row['id'] for row in self.pending('reason=all')], [planned.pk, realized.pk])
+        invalid = self.client.get('/api/invoice/pending?transaction_status=unknown', headers=auth_for(self.finance))
+        self.assertEqual(invalid.status_code, 422)
+
+    def test_today_counts_only_realized_pending_invoices(self):
+        self.invoice(tx=self.revenue)
+        self.invoice(tx=self.tx(self.sales, TransactionType.INFLOW, day=date(2020, 1, 1),
+                                status=TransactionStatus.REALIZED))
+        response = self.client.get('/api/home/today', headers=auth_for(self.finance))
+        self.assertEqual(response.json()['invoices']['count'], 1)
 
     def test_pending_admin_sees_all_companies(self):
         self.invoice()

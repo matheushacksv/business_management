@@ -182,7 +182,8 @@ def _check_invoices(user, args):
         lines = [*lines[:15], f'e mais {len(lines) - 15}']
     lines.append(f'Total: {_brl(sum(i.transaction.amount for i in ok))} em {len(ok)} nota(s)')
     kinds = {i.kind for i in ok}
-    link = '/invoices?direction=issue&reason=missing_invoice' + (f'&kind={kinds.pop()}' if len(kinds) == 1 else '')
+    link = '/invoices?direction=issue&reason=missing_invoice&transaction_status=realized' \
+        + (f'&kind={kinds.pop()}' if len(kinds) == 1 else '')
     return {'invoice_ids': [pk for pk, _, _ in rows]}, f'Emitir {len(ok)} nota(s)', lines, link
 
 
@@ -251,8 +252,8 @@ DEFINITIONS = [
      'input_schema': {'type': 'object', 'properties': {'transaction_id': {'type': 'integer'}}, 'required': ['transaction_id']}},
     {'name': 'propose_issue_invoices', 'description': 'Propõe emitir notas fiscais a clientes, uma ou várias (até 50): '
      'NF de produto pelo Bling; NF de serviço (NFS-e) pelo Asaas, vinculada à cobrança quando o lançamento tem uma, senão '
-     'avulsa para o cliente. invoice_ids = campo id de invoices_pending (direction=issue). O card mostra as que não '
-     'podem ser emitidas e por quê.' + _CONFIRM,
+     'avulsa para o cliente. Só emita notas cujo lançamento esteja Realizado. invoice_ids = campo id de '
+     'invoices_pending (direction=issue, transaction_status=realized). O card mostra as que não podem ser emitidas e por quê.' + _CONFIRM,
      'input_schema': {'type': 'object', 'properties': {'invoice_ids': {
          'type': 'array', 'items': {'type': 'integer'}, 'minItems': 1, 'maxItems': MAX_INVOICES}}, 'required': ['invoice_ids']}},
     {'name': 'propose_create_task', 'description': 'Propõe criar uma tarefa avulsa da equipe (aba Tarefas). priority: '

@@ -178,6 +178,15 @@ class AssistantToolHandlersTests(TestCase):
         self.assertEqual({i['pending_reason'] for i in res['invoices']}, {'missing_invoice', 'missing_attachment'})
         self.assertTrue(all(i['link'].startswith('/transactions?transaction=') for i in res['invoices']))
 
+        Transaction.objects.filter(pk=tx1.pk).update(status=TransactionStatus.REALIZED)
+        realized = HANDLERS['invoices_pending'](self.admin, transaction_status='realized')
+        planned = HANDLERS['invoices_pending'](self.admin, transaction_status='planned')
+        self.assertEqual(realized['total_count'], 1)
+        self.assertEqual(realized['invoices'][0]['transaction_status'], TransactionStatus.REALIZED)
+        self.assertIn('transaction_status=realized', realized['list_link'])
+        self.assertEqual(planned['total_count'], 1)
+        self.assertEqual(planned['invoices'][0]['transaction_status'], TransactionStatus.PLANNED)
+
         res_missing = HANDLERS['invoices_pending'](self.admin, reason='missing_invoice')
         self.assertEqual(res_missing['total_count'], 1)
 

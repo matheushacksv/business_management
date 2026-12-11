@@ -5565,6 +5565,11 @@ export interface components {
             /** Transaction Id */
             transaction_id: number;
             /**
+             * Transaction Status
+             * @enum {string}
+             */
+            transaction_status: "planned" | "realized";
+            /**
              * Direction
              * @enum {string}
              */
@@ -5644,6 +5649,8 @@ export interface components {
             reason?: ("pending" | "all" | "issued" | "missing_invoice" | "missing_attachment" | "done" | "error") | null;
             /** Contact Id */
             contact_id?: number | null;
+            /** Transaction Status */
+            transaction_status?: ("realized" | "planned" | "all") | null;
         };
         /** PagedPendingInvoiceOut */
         PagedPendingInvoiceOut: {
@@ -5656,6 +5663,11 @@ export interface components {
         PendingInvoiceOut: {
             /** Transaction Id */
             transaction_id: number;
+            /**
+             * Transaction Status
+             * @enum {string}
+             */
+            transaction_status: "planned" | "realized";
             /**
              * Direction
              * @enum {string}
@@ -5743,6 +5755,8 @@ export interface components {
             reason?: ("pending" | "all" | "issued" | "missing_invoice" | "missing_attachment" | "done" | "error") | null;
             /** Contact Id */
             contact_id?: number | null;
+            /** Transaction Status */
+            transaction_status?: ("realized" | "planned" | "all") | null;
             /** Ids */
             ids?: number[] | null;
             /**
@@ -5786,6 +5800,8 @@ export interface components {
             reason?: ("pending" | "all" | "issued" | "missing_invoice" | "missing_attachment" | "done" | "error") | null;
             /** Contact Id */
             contact_id?: number | null;
+            /** Transaction Status */
+            transaction_status?: ("realized" | "planned" | "all") | null;
             /** Ids */
             ids?: number[] | null;
         };
@@ -11554,6 +11570,7 @@ export interface operations {
                 kind?: components["schemas"]["InvoiceKind"] | null;
                 reason?: ("pending" | "all" | "issued" | "missing_invoice" | "missing_attachment" | "done" | "error") | null;
                 contact_id?: number | null;
+                transaction_status?: ("realized" | "planned" | "all") | null;
                 page?: number;
                 page_size?: number | null;
             };

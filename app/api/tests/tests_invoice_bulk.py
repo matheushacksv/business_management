@@ -6,7 +6,7 @@ from ninja_jwt.tokens import AccessToken
 
 from apps.companies.models import Company
 from apps.finance import services
-from apps.finance.models import Group, Invoice, InvoiceKind, TransactionType
+from apps.finance.models import Group, Invoice, InvoiceKind, InvoiceShare, TransactionStatus, TransactionType
 from apps.users.models import Role, User
 
 
@@ -27,10 +27,10 @@ class BulkInvoiceEndpointTests(TestCase):
         self.expense = self.tx()
         self.other_expense = self.tx(company=self.other_company)
 
-    def tx(self, company=None, day=date(2026, 1, 10)):
+    def tx(self, company=None, day=date(2026, 1, 10), **extra):
         return services.create_transaction_service(
             user=self.admin, company_id=(company or self.company).pk, subgroup_id=self.rent.pk,
-            date=day, amount=Decimal('100'), type=TransactionType.OUTFLOW,
+            date=day, amount=Decimal('100'), type=TransactionType.OUTFLOW, **extra,
         )
 
     def invoice(self, tx=None, **fields):
@@ -98,6 +98,28 @@ class BulkInvoiceEndpointTests(TestCase):
         self.assertTrue(Invoice.objects.get(pk=january.pk).done)
         self.assertFalse(Invoice.objects.get(pk=february.pk).done)
         self.assertFalse(Invoice.objects.get(pk=other.pk).done)
+
+    def test_bulk_and_share_by_filters_honor_transaction_status(self):
+        planned = self.invoice()
+        realized = self.invoice(self.tx(status=TransactionStatus.REALIZED))
+
+        response = self.bulk({
+            'action': 'done', 'issue_date': '2026-01-12', 'reason': 'pending',
+            'transaction_status': 'realized',
+        })
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json(), {'affected': 1, 'skipped': 0})
+        self.assertFalse(Invoice.objects.get(pk=planned.pk).done)
+        self.assertTrue(Invoice.objects.get(pk=realized.pk).done)
+
+        response = self.client.post(
+            '/api/invoice/share', data={'reason': 'all', 'transaction_status': 'planned'},
+            content_type='application/json', headers=auth_for(self.finance),
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        share = InvoiceShare.objects.get(token=response.json()['token'])
+        self.assertEqual(list(share.invoices.values_list('pk', flat=True)), [planned.pk])
 
     def test_bulk_kind_skips_unique_conflicts_and_supports_filtered_target_kind(self):
         conflict_tx = self.tx()

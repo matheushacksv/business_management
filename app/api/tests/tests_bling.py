@@ -12,7 +12,8 @@ from ninja_jwt.tokens import AccessToken
 
 from apps.companies.models import Company
 from apps.finance import services as finance
-from apps.finance.models import Contact, Group, Invoice, InvoiceKind, Transaction
+from apps.finance.models import Contact, Group, Invoice, InvoiceKind, Transaction, TransactionStatus
+from apps.finance.services import INVOICE_ISSUE_REQUIRES_REALIZED
 from apps.integrations import bling
 from apps.integrations.invoices import problem
 from apps.integrations.models import BlingConfig, WebhookEvent
@@ -57,6 +58,8 @@ class BlingTests(TestCase):
         sales.generate_receivables_service(user=self.admin, sale_id=sale.pk, subgroup_id=subgroup.pk,
                                            first_date=date(2026, 12, 10), installments=10)
         self.tx = Transaction.objects.filter(sale=sale).first()
+        Transaction.objects.filter(pk=self.tx.pk).update(status=TransactionStatus.REALIZED)
+        self.tx.refresh_from_db()
         self.invoice = Invoice.objects.create(transaction=self.tx, kind=InvoiceKind.PRODUCT)
         self.config = BlingConfig.objects.create(company=self.company, client_id='cid', client_secret='secret', nature_id=7,
                                                  nature_no_ie_id=8, nature_no_ie_name='Venda a não contribuinte',
@@ -164,6 +167,18 @@ class BlingTests(TestCase):
         self.fake.status = 5
         bling.issue_service(invoice_id=self.invoice.pk)
         self.assertEqual(len(self.fake.made('POST', '/nfe')), 2)
+
+    def test_planned_product_nfe_is_blocked_for_direct_and_automatic_paths(self):
+        Transaction.objects.filter(pk=self.tx.pk).update(status=TransactionStatus.PLANNED)
+
+        with self.assertRaisesMessage(ValidationError, INVOICE_ISSUE_REQUIRES_REALIZED):
+            bling.issue_service(invoice_id=self.invoice.pk)
+        self.assertEqual(self.fake.calls, [])
+
+        bling.issue_on_payment(self.invoice)  # automatic flows record the reason without raising
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.error, INVOICE_ISSUE_REQUIRES_REALIZED)
+        self.assertEqual(self.fake.calls, [])
 
     def test_payment_without_plan_items_leaves_reason(self):
         self.plan.nfe_skus = []
