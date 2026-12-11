@@ -16,6 +16,7 @@ const kinds = [
   { label: 'NF de Produto', value: 'product' },
 ]
 const missingKinds = computed(() => kinds.filter(k => !invoices.value.some(i => i.kind === k.value)))
+const hasPlannedIssue = computed(() => invoices.value.some(isPlannedInvoiceIssue))
 
 async function load() {
   loading.value = true
@@ -74,6 +75,7 @@ async function remove(invoice: Invoice) {
 
 const issuing = ref(false)
 async function issue(invoice: Invoice) {
+  if (!canIssueInvoice(invoice)) return notifyError(new Error(PLANNED_INVOICE_ISSUE_MESSAGE))
   issuing.value = true
   try {
     const [r] = await unwrap(api.POST('/api/invoice/issue', { body: { ids: [invoice.id!] } }))
@@ -93,6 +95,8 @@ watch(() => props.transactionId, load, { immediate: true })
   <div class="space-y-4">
     <USkeleton v-if="loading" class="h-16 w-full" />
     <p v-else-if="!invoices.length" class="text-sm text-dimmed">Este lançamento não exige nota fiscal.</p>
+    <UAlert v-if="!loading && hasPlannedIssue" color="warning" variant="subtle" icon="i-lucide-lock"
+            title="Emissão bloqueada para lançamento Previsto" :description="PLANNED_INVOICE_ISSUE_MESSAGE" />
 
     <div v-for="invoice in invoices" :key="invoice.id!" class="rounded-xl ring ring-default p-4 space-y-3">
       <div class="flex items-center gap-2">
@@ -103,7 +107,8 @@ watch(() => props.transactionId, load, { immediate: true })
           :color="invoice.done ? 'success' : 'warning'" variant="subtle" size="sm" />
         <div class="ms-auto flex gap-1" v-if="editable && editing !== invoice.id">
           <UButton v-if="invoice.direction === 'issue' && !invoice.done" :label="invoice.error ? 'Reemitir' : 'Emitir'"
-                   icon="i-lucide-send" size="sm" variant="soft" :loading="issuing" @click="issue(invoice)" />
+                   icon="i-lucide-send" size="sm" variant="soft" :loading="issuing" :disabled="!canIssueInvoice(invoice)"
+                   :title="canIssueInvoice(invoice) ? undefined : PLANNED_INVOICE_ISSUE_MESSAGE" @click="issue(invoice)" />
           <UButton icon="i-lucide-pencil" color="neutral" variant="ghost" size="sm" aria-label="Editar" @click="edit(invoice)" />
           <UButton icon="i-lucide-trash-2" color="error" variant="ghost" size="sm" aria-label="Remover" @click="remove(invoice)" />
         </div>

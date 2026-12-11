@@ -5552,6 +5552,27 @@
      },
      {
       "in": "query",
+      "name": "transaction_status",
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "realized",
+          "planned",
+          "all"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Transaction Status"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
       "name": "page",
       "schema": {
        "default": 1,
@@ -21659,6 +21680,14 @@
       "title": "Transaction Id",
       "type": "integer"
      },
+     "transaction_status": {
+      "enum": [
+       "planned",
+       "realized"
+      ],
+      "title": "Transaction Status",
+      "type": "string"
+     },
      "direction": {
       "enum": [
        "receive",
@@ -21753,6 +21782,7 @@
     },
     "required": [
      "transaction_id",
+     "transaction_status",
      "direction",
      "created_at",
      "updated_at"
@@ -21903,6 +21933,22 @@
        }
       ],
       "title": "Contact Id"
+     },
+     "transaction_status": {
+      "anyOf": [
+       {
+        "enum": [
+         "realized",
+         "planned",
+         "all"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Transaction Status"
      }
     },
     "title": "PendingInvoiceFilters",
@@ -21934,6 +21980,14 @@
      "transaction_id": {
       "title": "Transaction Id",
       "type": "integer"
+     },
+     "transaction_status": {
+      "enum": [
+       "planned",
+       "realized"
+      ],
+      "title": "Transaction Status",
+      "type": "string"
      },
      "direction": {
       "enum": [
@@ -22092,6 +22146,7 @@
     },
     "required": [
      "transaction_id",
+     "transaction_status",
      "direction",
      "created_at",
      "updated_at",
@@ -22220,6 +22275,22 @@
        }
       ],
       "title": "Contact Id"
+     },
+     "transaction_status": {
+      "anyOf": [
+       {
+        "enum": [
+         "realized",
+         "planned",
+         "all"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Transaction Status"
      },
      "ids": {
       "anyOf": [
@@ -22401,6 +22472,22 @@
        }
       ],
       "title": "Contact Id"
+     },
+     "transaction_status": {
+      "anyOf": [
+       {
+        "enum": [
+         "realized",
+         "planned",
+         "all"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Transaction Status"
      },
      "ids": {
       "anyOf": [

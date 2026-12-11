@@ -417,7 +417,10 @@ def today_selector(*, user: User) -> dict:
         }
         for key, (type_, when) in windows.items():
             out[key] = planned.filter(when, type=type_).aggregate(count=Count('id'), amount=_sum())
-        out['invoices'] = {'count': pending_invoices_service(user=user, reason='pending', date_to=today).count(), 'amount': None}
+        pending = pending_invoices_service(
+            user=user, reason='pending', date_to=today, transaction_status=TransactionStatus.REALIZED,
+        )
+        out['invoices'] = {'count': pending.count(), 'amount': None}
     if has_permission(user, 'sales', VIEW):
         due = list(list_commissions_service(user=user, month=today, status='pending'))
         out['commissions'] = {'count': len(due), 'amount': sum((commission_amount(c) for c in due), ZERO)}

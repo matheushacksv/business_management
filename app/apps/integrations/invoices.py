@@ -7,7 +7,8 @@ import pghistory
 from django.core.exceptions import ValidationError
 
 from apps.companies.services import list_companies_service
-from apps.finance.models import Invoice, InvoiceKind, TransactionType
+from apps.finance.models import Invoice, InvoiceKind, TransactionStatus, TransactionType
+from apps.finance.services import INVOICE_ISSUE_REQUIRES_REALIZED
 from apps.integrations import asaas, bling
 from apps.integrations.models import BlingConfig
 from apps.users.models import User
@@ -23,6 +24,8 @@ def problem(invoice: Invoice) -> str:
         return 'NF a receber do fornecedor, não a emitir'
     if invoice.done:
         return 'NF já emitida'
+    if tx.status != TransactionStatus.REALIZED:
+        return INVOICE_ISSUE_REQUIRES_REALIZED
     if invoice.asaas_id or (invoice.bling_id and not invoice.error):  # a rejected Bling NF-e keeps its id and is sent again
         return 'NF já enviada para emissão'
     try:

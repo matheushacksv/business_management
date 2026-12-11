@@ -230,16 +230,18 @@ def commissions(user: User, month: str, salesperson_id: int | None = None, statu
 
 def invoices_pending(user: User, company_id: int | None = None, date_from: str | None = None,
                      date_to: str | None = None, reason: str | None = None, direction: str | None = None,
-                     kind: str | None = None) -> dict:
+                     kind: str | None = None, transaction_status: str | None = None) -> dict:
     if reason is not None and reason not in INVOICE_REASONS:
         raise ValidationError(f'reason inválido: use {", ".join(INVOICE_REASONS)}')
     if direction not in (None, 'issue', 'receive') or kind not in (None, *InvoiceKind.values):
         raise ValidationError('direction: issue|receive; kind: service|product')
+    if transaction_status not in (None, 'realized', 'planned', 'all'):
+        raise ValidationError('transaction_status: realized|planned|all')
     df = _parse_date(date_from, 'date_from')
     dt_ = _parse_date(date_to, 'date_to')
     qs = pending_invoices_service(
         user=user, company_id=[company_id] if company_id else None, date_from=df, date_to=dt_, reason=reason,
-        direction=direction, kind=kind,
+        direction=direction, kind=kind, transaction_status=transaction_status,
     )
     rows = list(qs.select_related('transaction__series')[:LIMIT])
     return {
@@ -253,6 +255,7 @@ def invoices_pending(user: User, company_id: int | None = None, date_from: str |
             'sent': bool(inv.asaas_id or inv.bling_id) and not inv.error,  # already sent to Asaas/Bling, awaiting authorization
             'error': inv.error or None,  # the last issuing failed: fix the cause and issue again
             'transaction_ref': _label(inv.transaction),
+            'transaction_status': inv.transaction.status,
             'issue_date': inv.issue_date.isoformat() if inv.issue_date else None,
             'transaction_date': inv.transaction.date.isoformat(),
             'transaction_amount': _money(inv.transaction.amount),
@@ -261,6 +264,7 @@ def invoices_pending(user: User, company_id: int | None = None, date_from: str |
             'link': f'/transactions?transaction={inv.transaction_id}',  # type:ignore[attr-defined]
         } for inv in rows],
         'list_link': _url('/invoices', reason=reason or 'pending', company_id=company_id, direction=direction, kind=kind,
+                          transaction_status=transaction_status,
                           date_from=df.isoformat() if df else None, date_to=dt_.isoformat() if dt_ else None),
     }
 
@@ -590,12 +594,14 @@ DEFINITIONS = [
      '(missing_invoice), NFs sem arquivo anexado (missing_attachment), com erro na última emissão (error, motivo em error), '
      'todas pendentes (pending) ou tudo (all). '
      'direction: issue = a emitir para clientes, receive = a receber de fornecedores. kind: service|product. '
+     'transaction_status: realized|planned|all; NF de cliente só pode ser emitida com lançamento realized. '
      'sent = já enviada ao Asaas/Bling, aguardando autorização. Datas no formato AAAA-MM-DD.',
      'input_schema': {'type': 'object', 'properties': {
          'company_id': {'type': 'integer'}, 'date_from': {'type': 'string'}, 'date_to': {'type': 'string'},
          'reason': {'type': 'string', 'enum': list(INVOICE_REASONS)},
          'direction': {'type': 'string', 'enum': ['issue', 'receive']},
-         'kind': {'type': 'string', 'enum': list(InvoiceKind.values)}}}},
+         'kind': {'type': 'string', 'enum': list(InvoiceKind.values)},
+          'transaction_status': {'type': 'string', 'enum': ['realized', 'planned', 'all']}}}},
     {'name': 'cash_projection', 'description': 'Projeção de entradas, saídas e saldo em caixa para os próximos N dias '
      '(30, 60 ou 90) por semana ou mês, considerando previsto e realizado.',
      'input_schema': {'type': 'object', 'properties': {

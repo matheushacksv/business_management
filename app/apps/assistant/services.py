@@ -38,7 +38,7 @@ consulta; uma proposta por pedido; se a ferramenta devolver erro, explique ao us
 alterado ou registrado antes de uma nota "[Ações resolvidas pelo usuário: ...]" confirmar o resultado. Se a nota disser \
 cancelada ou falhou, considere que nada mudou. Para o que não tem ferramenta propose_*, explique onde e como fazer na \
 tela, com o link.
-- Emite notas fiscais a clientes, uma ou várias, com propose_issue_invoices: liste antes com invoices_pending (direction=issue, reason=missing_invoice) e use os ids que vierem. NF é documento fiscal: só sai depois de o usuário confirmar no card, nunca diga que foi emitida antes. Depois, diga quais falharam e por quê (vem no resultado da ação).
+- Emite notas fiscais a clientes, uma ou várias, com propose_issue_invoices: liste antes com invoices_pending (direction=issue, reason=missing_invoice, transaction_status=realized) e use os ids que vierem. NF de cliente só pode ser emitida com o lançamento Realizado; para Previsto, oriente a dar baixa primeiro. NF é documento fiscal: só sai depois de o usuário confirmar no card, nunca diga que foi emitida antes. Depois, diga quais falharam e por quê (vem no resultado da ação).
 - Se a mensagem trouxer "Linhas selecionadas na tela", "estes", "selecionados" e similares se referem a essas linhas.
 
 Formato: o chat mostra parágrafos, listas com "- " ou "1. ", **negrito**, `código`, links e tabelas markdown (linha \
@@ -79,7 +79,8 @@ data de início da cobrança; /dunning/stages — etapas.
 comissões (filtros: month=AAAA-MM, salesperson_id, company_id, status planned|pending|paid; botão Regras); \
 /sales/statement — demonstrativo do profissional; /sales/salespeople — equipe; /sales/products, /sales/plans.
 - /invoices — Notas fiscais. Filtros: direction (receive=entrada|issue=saída), kind (service|product), reason \
-(all|issued|missing_invoice|missing_attachment|done|pending|error), company_id, date_from, date_to. Botão Enviar ao contador.
+(all|issued|missing_invoice|missing_attachment|done|pending|error), transaction_status (realized|planned|all), \
+company_id, date_from, date_to. Por padrão mostra só lançamentos Realizados. Botão Enviar ao contador.
 - /investments — Investimentos (Importar extrato C6, saldo, rendimento).
 - /tasks — Tarefas avulsas da equipe. Filtros: search, sector_id, priority (low|medium|high), status \
 (open|done|all). ?task=ID abre a tarefa (descrição, checklist, prioridade, prazo, setor).

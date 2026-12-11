@@ -35,6 +35,7 @@ class PatchInvoice(Schema):
 
 class InvoiceOut(ModelSchema):
     transaction_id: int
+    transaction_status: Literal['planned', 'realized'] = Field(alias='transaction.status')
     direction: Literal['receive', 'issue']
 
     class Meta:
@@ -76,6 +77,7 @@ class PendingInvoiceFilters(Schema):
     kind: InvoiceKind | None = None
     reason: Literal['pending', 'all', 'issued', 'missing_invoice', 'missing_attachment', 'done', 'error'] | None = None
     contact_id: int | None = None
+    transaction_status: Literal['realized', 'planned', 'all'] | None = None
 
 
 class ShareInvoices(PendingInvoiceFilters):

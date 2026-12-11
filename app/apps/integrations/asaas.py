@@ -26,7 +26,7 @@ from apps.attachments.models import Attachment
 from apps.attachments.services import MAX_SIZE
 from apps.companies.models import Company
 from apps.finance.models import Account, Contact, ContactKind, Invoice, InvoiceKind, Transaction, TransactionStatus, TransactionType
-from apps.finance.services import check_customer
+from apps.finance.services import check_customer, check_invoice_issue_realized
 from apps.integrations.models import AsaasConfig, EventStatus, WebhookEvent
 from apps.sales.models import InvoiceMode, Sale
 from apps.users.models import User
@@ -404,6 +404,7 @@ def request_nfse(config: AsaasConfig, tx: Transaction, p: dict | None) -> bool:
     installment is fully invoiced, a product NF-e on top would pay the taxes twice."""
     if product_only(tx):
         raise ValidationError('Venda com nota só de produto não emite NFS-e')
+    check_invoice_issue_realized(transaction_id=tx.pk)
     origin = {'payment': p['id']} if p else {'externalReference': f'nfse-tx-{tx.pk}'}
     value = Decimal(str(p['value'])) if p else tx.amount
     over = lambda i: Decimal(str(i.get('value') or 0)) > _share_value(tx, config, value) + CENT  # noqa: E731
