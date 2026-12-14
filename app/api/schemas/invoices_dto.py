@@ -45,8 +45,11 @@ class InvoiceOut(ModelSchema):
 
 class PendingInvoiceOut(InvoiceOut):
     pending_reason: Literal['missing_invoice', 'missing_attachment', 'done']
+    has_attachment: bool
     transaction_date: dt.date = Field(alias='transaction.date')
     transaction_amount: Decimal = Field(alias='transaction.amount')
+    transaction_reference: str = Field(alias='transaction.reference')
+    sale_part: Literal['deposit', 'down_payment', 'installment', ''] = Field(alias='transaction.sale_part')
     company_id: int = Field(alias='transaction.company_id')
     company_name: str = Field(alias='transaction.company.name')
     contact_id: int | None = Field(alias='transaction.contact_id')

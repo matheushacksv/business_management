@@ -17,13 +17,14 @@ const receivables = ref<Transaction[]>([])
 const tab = ref('summary')
 const editing = ref(false)
 const canChange = computed(() => auth.can('sales', 'change'))
-const tabs = [
+const tabs = computed(() => [
   { label: 'Resumo', value: 'summary', icon: 'i-lucide-file-text' },
   { label: 'Parcelas', value: 'receivables', icon: 'i-lucide-calendar-range' },
+  ...(auth.can('transactions', 'view') ? [{ label: 'Notas fiscais', value: 'invoices', icon: 'i-lucide-receipt-text' }] : []),
   { label: 'Comissões', value: 'commissions', icon: 'i-lucide-hand-coins' },
   { label: 'Contrato', value: 'contract', icon: 'i-lucide-file-signature' },
   { label: 'Histórico', value: 'history', icon: 'i-lucide-history' },
-]
+])
 
 async function load() {
   if (!props.saleId) return
@@ -122,6 +123,11 @@ async function saved() {
   editing.value = false
   await load()
   emit('changed')
+}
+
+function openPlan() {
+  tab.value = 'summary'
+  editing.value = canChange.value
 }
 
 // Imported receivables (spreadsheet) that still belong to no sale
@@ -230,6 +236,9 @@ async function linked() {
           </template>
         </template>
 
+        <SalesInvoices v-else-if="tab === 'invoices' && auth.can('transactions', 'view')"
+                       :sale-id="sale.id!" :receivables="receivables"
+                       @changed="load(); emit('changed')" @open-plan="openPlan" />
         <SalesCommissions v-else-if="tab === 'commissions'" :sale-id="sale.id!" @scheduling-changed="load" />
         <UAlert v-else-if="tab === 'contract' && !sale.plan_requires_contract" title="Plano sem contrato"
                 description="Este plano não exige formulário, contrato ou assinatura." icon="i-lucide-file-minus" color="neutral" variant="subtle" />

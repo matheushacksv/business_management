@@ -908,6 +908,32 @@ def delete_invoice_service(*, user: User, invoice_id: int) -> None:
 INVOICE_PENDING_REASONS = ('missing_invoice', 'missing_attachment')
 
 
+def _with_pending_invoice_details(qs):
+    has_attachment = Attachment.objects.filter(
+        content_type=ContentType.objects.get_for_model(Invoice), object_id=OuterRef('pk')
+    )
+    return qs.annotate(
+        has_attachment=Exists(has_attachment),
+        pending_reason=Case(
+            When(done=False, then=Value('missing_invoice')),
+            When(file_waived=True, then=Value('done')),
+            When(has_attachment=False, then=Value('missing_attachment')),
+            default=Value('done'),
+            output_field=CharField(),
+        ),
+        ref_date=Coalesce('issue_date', 'transaction__date'),
+    ).select_related('transaction__company', 'transaction__contact')
+
+
+def sale_invoices_service(*, user: User, sale_id: int):
+    """Every NF required by the receivables of a sale the user can see."""
+    from apps.sales.services import get_sale_service
+    sale = get_sale_service(user=user, sale_id=sale_id)
+    return _with_pending_invoice_details(
+        _invoices_for(user).filter(transaction__sale=sale)
+    ).order_by('transaction__date', 'kind', 'id')
+
+
 def pending_invoices_service(
     *, user: User, company_id=None, date_from=None, date_to=None,
     direction: str | None = None, kind: str | None = None, reason: str | None = None,
@@ -917,24 +943,7 @@ def pending_invoices_service(
     'all'; 'issued' = done, with or without the file; 'error' = not done, the last issuing failed;
     or one situation (missing_invoice, missing_attachment, done).
     The period is the issue date of done NFs, else the transaction's."""
-    has_attachment = Attachment.objects.filter(
-        content_type=ContentType.objects.get_for_model(Invoice), object_id=OuterRef('pk')
-    )
-    qs = (
-        _invoices_for(user)
-        .annotate(
-            has_attachment=Exists(has_attachment),
-            pending_reason=Case(
-                When(done=False, then=Value('missing_invoice')),
-                When(file_waived=True, then=Value('done')),
-                When(has_attachment=False, then=Value('missing_attachment')),
-                default=Value('done'),
-                output_field=CharField(),
-            ),
-            ref_date=Coalesce('issue_date', 'transaction__date'),
-        )
-        .select_related('transaction__company', 'transaction__contact')
-    )
+    qs = _with_pending_invoice_details(_invoices_for(user))
     filters = {
         'transaction__company_id__in': company_id, 'ref_date__gte': date_from, 'ref_date__lte': date_to, 'kind': kind,
         'pending_reason': None if reason in (None, 'pending', 'all', 'issued', 'error') else reason,

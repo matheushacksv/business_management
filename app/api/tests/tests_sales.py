@@ -362,6 +362,87 @@ class ReceivablesTests(SalesBase):
         self.assertFalse(Transaction.objects.exists())
 
 
+class SaleInvoicesTests(SalesBase):
+    def setUp(self):
+        super().setUp()
+        self.target = self.sale(contact_id=self.client_contact.pk)
+        self.other_sale = self.sale(contact_id=self.client_contact.pk)
+
+    def receivable(self, sale, *, day=date(2026, 1, 10), reference='1/12', status=TransactionStatus.PLANNED,
+                   kinds=('service',), sale_part='installment', company=None):
+        tx = finance.create_transaction_service(
+            user=self.admin, company_id=(company or self.company).pk, subgroup_id=self.revenue.pk,
+            date=day, amount=D('1000'), type='inflow', status=status, contact_id=self.client_contact.pk,
+            reference=reference, invoice_kinds=list(kinds),
+        )
+        Transaction.objects.filter(pk=tx.pk).update(sale=sale, sale_part=sale_part)
+        tx.refresh_from_db()
+        return tx
+
+    def test_returns_only_the_sales_invoices_ordered_by_date_and_kind(self):
+        early = self.receivable(self.target, reference='Entrada', sale_part='down_payment')
+        late = self.receivable(self.target, day=date(2026, 2, 10), reference='2/12', kinds=('service', 'product'))
+        self.receivable(self.other_sale, reference='Outra venda')
+
+        response = self.req('get', f'/api/sale/{self.target.pk}/invoices')
+
+        self.assertEqual(response.status_code, 200, response.content)
+        items = response.json()
+        self.assertEqual(
+            [row['id'] for row in items],
+            [early.invoices.get(kind='service').pk, late.invoices.get(kind='product').pk, late.invoices.get(kind='service').pk],
+        )
+        self.assertEqual(items[0]['transaction_reference'], 'Entrada')
+        self.assertEqual(items[0]['sale_part'], 'down_payment')
+        self.assertTrue(all(row['sale_id'] == self.target.pk for row in items))
+
+    def test_company_scope(self):
+        other = self.sale(company=self.other_company)
+
+        self.assertEqual(self.req('get', f'/api/sale/{other.pk}/invoices').status_code, 404)
+
+    def test_requires_transactions_view_permission(self):
+        self.assertEqual(self.req('get', f'/api/sale/{self.target.pk}/invoices', user=self.manager).status_code, 403)
+
+    def test_invoice_situation_and_transaction_fields(self):
+        customer = finance.create_contact_service(
+            name='Cliente', kind='customer', document='11222333000181', email='c@x.com',
+            postal_code='90000000', address_number='10', address_district='Centro',
+        )
+        sale = self.sale(contact_id=customer.pk)
+        tx = finance.create_transaction_service(
+            user=self.admin, company_id=self.company.pk, subgroup_id=self.revenue.pk,
+            date=date(2026, 3, 10), amount=D('250.50'), type='inflow', status=TransactionStatus.REALIZED,
+            contact_id=customer.pk, reference='1/12', invoice_kinds=['product', 'service'],
+        )
+        Transaction.objects.filter(pk=tx.pk).update(sale=sale, sale_part='installment')
+        product = tx.invoices.get(kind='product')
+        product.error = 'Cliente sem inscrição estadual'
+        product.save(update_fields=['error'])
+        service = tx.invoices.get(kind='service')
+        finance.update_invoice_service(
+            user=self.admin, invoice_id=service.pk, done=True, file_waived=True,
+            issue_date=date(2026, 3, 10), number='123',
+        )
+
+        response = self.req('get', f'/api/sale/{sale.pk}/invoices')
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = {row['id']: row for row in response.json()}
+        pending = rows[product.pk]
+        self.assertEqual(pending['pending_reason'], 'missing_invoice')
+        self.assertEqual(pending['error'], 'Cliente sem inscrição estadual')
+        self.assertTrue(pending['needs_customer_fix'])
+        self.assertFalse(pending['has_attachment'])
+        self.assertEqual(pending['transaction_date'], '2026-03-10')
+        self.assertEqual(D(pending['transaction_amount']), D('250.50'))
+        self.assertEqual(pending['transaction_reference'], '1/12')
+        self.assertEqual(pending['transaction_status'], 'realized')
+        self.assertEqual(pending['sale_part'], 'installment')
+        complete = rows[service.pk]
+        self.assertEqual(complete['pending_reason'], 'done')
+        self.assertTrue(complete['file_waived'])
+
+
 class LinkReceivablesTests(SalesBase):
     def inflow(self, *, contact=None, company=None, amount='1000.00', type='inflow', day=date(2026, 2, 10), reference=''):
         return finance.create_transaction_service(

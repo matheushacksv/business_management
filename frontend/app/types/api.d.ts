@@ -1636,6 +1636,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sale/{sale_id}/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sale Invoices Endpoint */
+        get: operations["api_endpoints_sales_list_sale_invoices_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sale/{sale_id}/receivables": {
         parameters: {
             query?: never;
@@ -5713,6 +5730,8 @@ export interface components {
              * @enum {string}
              */
             pending_reason: "missing_invoice" | "missing_attachment" | "done";
+            /** Has Attachment */
+            has_attachment: boolean;
             /**
              * Transaction Date
              * Format: date
@@ -5720,6 +5739,13 @@ export interface components {
             transaction_date: string;
             /** Transaction Amount */
             transaction_amount: string;
+            /** Transaction Reference */
+            transaction_reference: string;
+            /**
+             * Sale Part
+             * @enum {string}
+             */
+            sale_part: "deposit" | "down_payment" | "installment" | "";
             /** Company Id */
             company_id: number;
             /** Company Name */
@@ -12973,6 +12999,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SaleOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_list_sale_invoices_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingInvoiceOut"][];
                 };
             };
         };
