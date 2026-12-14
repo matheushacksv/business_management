@@ -221,16 +221,16 @@ class AddOnTests(ContractBase):
         self.installments(12)
         self.method('ASAAS')
         html = self.generate().html
-        self.assertIn('<ul><li>Implantação</li><li>Página 1</li><li>Página 2</li><li>Bônus 1</li><li>Bônus 2</li></ul>', html)
+        self.assertIn('<ul><li><span data-type="auto" data-id="adicionais">Implantação</span></li><li><span data-type="auto" data-id="adicionais">Página 1</span></li><li><span data-type="auto" data-id="adicionais">Página 2</span></li><li><span data-type="auto" data-id="adicionais">Bônus 1</span></li><li><span data-type="auto" data-id="adicionais">Bônus 2</span></li></ul>', html)
 
     def test_only_extras_or_only_add_ons_or_nothing(self):
         self.installments(12)
         self.method('ASAAS')
-        self.assertIn('<ul><li>Bônus 1</li><li>Bônus 2</li></ul>', self.generate().html)
+        self.assertIn('<ul><li><span data-type="auto" data-id="adicionais">Bônus 1</span></li><li><span data-type="auto" data-id="adicionais">Bônus 2</span></li></ul>', self.generate().html)
         self.sale2.add_ons.set([self.add_on('CRM', 'Implantação')])
         Sale.objects.filter(pk=self.sale2.pk).update(contract_extras='')
         html = self.generate().html
-        self.assertIn('<ul><li>Implantação</li></ul>', html)
+        self.assertIn('<ul><li><span data-type="auto" data-id="adicionais">Implantação</span></li></ul>', html)
         self.assertNotIn('Bônus', html)
         self.sale2.add_ons.clear()
         self.assertNotIn('Implantação', self.generate().html)
