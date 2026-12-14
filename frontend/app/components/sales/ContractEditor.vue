@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { mergeAttributes } from '@tiptap/core'
+import { Mark, mergeAttributes } from '@tiptap/core'
 import TextAlign from '@tiptap/extension-text-align'
 
 // Visual editor of a contract: the stored HTML keeps `{{key}}`, the editor shows each key as a chip
 const model = defineModel<string>({ required: true })
-const props = defineProps<{ keys: string[]; disabled?: boolean; page?: boolean }>()
+const props = withDefaults(defineProps<{ keys: string[]; disabled?: boolean; page?: boolean; highlight?: boolean }>(), { highlight: true })
 const { notifyError } = useApi()
 
 const KEY = /\{\{(\w+)\}\}/g
@@ -19,7 +19,17 @@ const content = ref(toEditor(model.value))
 watch(model, (html) => { if (html !== fromEditor(content.value)) content.value = toEditor(html) })
 watch(content, html => (model.value = fromEditor(html)))
 
-const extensions = [TextAlign.configure({ types: ['heading', 'paragraph'] })]
+// Text generated from the sale's data (`<span data-type="auto" data-id="key">`), kept so the user can review it
+const AutoField = Mark.create({
+  name: 'autoField',
+  inclusive: false,
+  addAttributes() {
+    return { id: { default: null, parseHTML: (el: HTMLElement) => el.getAttribute('data-id'), renderHTML: (attrs: any) => ({ 'data-id': attrs.id }) } }
+  },
+  parseHTML() { return [{ tag: 'span[data-type="auto"]' }] },
+  renderHTML({ HTMLAttributes }) { return ['span', mergeAttributes({ 'data-type': 'auto' }, HTMLAttributes), 0] },
+})
+const extensions = [TextAlign.configure({ types: ['heading', 'paragraph'] }), AutoField]
 const mention = {
   renderHTML: ({ options, node }: any) => ['span', mergeAttributes({ 'data-type': 'mention' }, options.HTMLAttributes), `{{${node.attrs.label ?? node.attrs.id}}}`],
   renderText: ({ node }: any) => `{{${node.attrs.label ?? node.attrs.id}}}`,
@@ -99,13 +109,42 @@ function scrollToHeading(pos: number) {
   editor.chain().focus().setTextSelection(pos + 1).run()
   ;(editor.view.nodeDOM(pos) as HTMLElement | null)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
-defineExpose({ insertKey, headings, scrollToHeading })
+/** Generated points in document order; consecutive pieces of the same key (a whole list) are merged */
+function autoFields() {
+  const out: { key: string; text: string; from: number; to: number }[] = []
+  let last: string | null = null
+  ed.value?.editor?.state.doc.descendants((node: any, pos: number) => {
+    if (!node.isText) return
+    const mark = node.marks.find((m: any) => m.type.name === 'autoField')
+    if (!mark) {
+      if (node.text.trim()) last = null  // plain text between two uses of the same key: two separate points
+      return
+    }
+    const key = mark.attrs.id as string
+    const prev = out[out.length - 1]
+    if (prev && last === key) {
+      prev.text += ` ${node.text}`
+      prev.to = pos + node.nodeSize
+    }
+    else out.push({ key, text: node.text, from: pos, to: pos + node.nodeSize })
+    last = key
+  })
+  return out
+}
+function focusRange(from: number, to: number) {
+  const editor = ed.value?.editor
+  if (!editor) return
+  editor.chain().focus().setTextSelection({ from, to }).scrollIntoView().run()
+  const node = editor.view.domAtPos(from).node as Node
+  ;(node instanceof HTMLElement ? node : node.parentElement)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
+defineExpose({ insertKey, headings, scrollToHeading, autoFields, focusRange })
 </script>
 
 <template>
   <div :class="page ? 'h-full overflow-auto bg-elevated' : 'rounded-lg border border-default'">
     <UEditor v-slot="{ editor }" ref="ed" v-model="content" content-type="html" :editable="!disabled" :extensions="extensions"
-             :image="{ allowBase64: true }" :mention="mention as any" class="contract-editor"
+             :image="{ allowBase64: true }" :mention="mention as any" class="contract-editor" :class="{ 'show-auto': highlight }"
              :ui="{ base: page ? 'mx-auto my-6 min-h-[297mm] max-w-[210mm] bg-white px-6 py-10 leading-relaxed text-black shadow-lg sm:px-[20mm] sm:py-[18mm]' : 'mx-auto min-h-[60vh] max-w-[210mm] bg-white p-8 text-black sm:px-12' }">
       <UEditorToolbar v-if="!disabled" :editor="editor" :items="items(editor) as any" class="sticky top-0 z-10 border-b border-default bg-default px-2 py-1" />
       <UEditorMentionMenu :editor="editor" :items="keyItems" char="{{" />
@@ -118,4 +157,5 @@ defineExpose({ insertKey, headings, scrollToHeading })
 .contract-editor :deep(.ProseMirror ol) { list-style-type: lower-alpha; padding-left: 1.5rem; }
 .contract-editor :deep(.ProseMirror ul) { list-style-type: disc; padding-left: 1.5rem; }
 .contract-editor :deep(.ProseMirror img) { max-width: 100%; }
+.contract-editor.show-auto :deep(.ProseMirror span[data-type="auto"]) { background: rgb(252 211 77 / 0.3); border-bottom: 1px dotted rgb(180 83 9); }
 </style>

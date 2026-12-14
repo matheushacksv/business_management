@@ -219,6 +219,21 @@ def _fill(template: str, values: dict[str, str]) -> str:
     return _PLACEHOLDER.sub(lambda m: values.get(m[1], m[0]), _KEY_PARAGRAPH.sub(block, template))
 
 
+def _mark(values: dict[str, str]) -> dict[str, str]:
+    """Wraps each generated value in a `data-type="auto"` span (the editor highlights them for review); lists mark each item."""
+    def span(key: str, text: str) -> str:
+        return f'<span data-type="auto" data-id="{key}">{text}</span>'
+    out = {}
+    for key, value in values.items():
+        if not value:
+            out[key] = value
+        elif value.startswith('<ul'):
+            out[key] = re.sub(r'<li>(.*?)</li>', lambda m: f'<li>{span(key, m[1])}</li>', value)
+        else:
+            out[key] = span(key, value)
+    return out
+
+
 def generate_contract_service(*, user: User, sale_id: int, template_id: int | None = None) -> SaleContract:
     """Fills the template (the company's default one when none is chosen) with the sale's data and stores it as the
     sale's draft, overwriting the previous one."""
@@ -235,7 +250,7 @@ def generate_contract_service(*, user: User, sale_id: int, template_id: int | No
     now = timezone.now()
     with transaction.atomic(), pghistory.context(user=user.pk):
         contract, _ = SaleContract.objects.update_or_create(sale=sale, defaults={
-            'html': _fill(template.html, values), 'template': template, 'generated_at': now, 'updated_at': now, 'generated_by': user})
+            'html': _fill(template.html, _mark(values)), 'template': template, 'generated_at': now, 'updated_at': now, 'generated_by': user})
     return contract
 
 

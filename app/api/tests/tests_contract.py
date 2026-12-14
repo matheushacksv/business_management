@@ -38,6 +38,10 @@ MASTER = RENAME.rename(TEMPLATE_SEED.convert_master(OLD_MASTER))
 COMPANY_SEED = importlib.import_module('apps.companies.migrations.0007_seed_contract_text')
 
 
+def AUTO(key, text):
+    return f'<span data-type="auto" data-id="{key}">{text}</span>'
+
+
 class ContractBase(Base):
     """A sale of R$ 12.000,00 of a company customer with one partner, plan, and the master loaded."""
 
@@ -81,18 +85,30 @@ class GenerationTests(ContractBase):
         self.method('ASAAS')
         html = self.generate().html
         self.assertEqual(set(re.findall(r'\{\{(\w+)\}\}', html)), set(SIGNATURE_BLOCKS))  # all filled but the signatures
-        self.assertIn('<b>Cliente Ltda</b>, pessoa jurídica de direito privado inscrita no CNPJ sob o n. '
+        self.assertIn('<span data-type="auto" data-id="texto"><b>Cliente Ltda</b>, pessoa jurídica de direito privado inscrita no CNPJ sob o n. '
                       '11.222.333/0001-81, com sede na Rua das Flores, 95, Campo Duna, Garopaba/SC, CEP 88495-000, '
                       'e endereço eletrônico: cli@test.com, neste ato representada por <b>MARIA SOUZA</b>, brasileira, '
-                      'casada, residente em Rua A, 1, Centro, Garopaba/SC, inscrito no CPF sob o n. 123.456.789-09.', html)
+                      'casada, residente em Rua A, 1, Centro, Garopaba/SC, inscrito no CPF sob o n. 123.456.789-09.</span>', html)
         self.assertIn('<b>CONTRATADO: A LTDA</b>, pessoa jurídica', html)
-        self.assertIn('<p>Starter</p>', html)
-        self.assertIn('<ul><li>01 reunião</li><li>02 assessorias</li></ul>', html)  # blank lines dropped
-        self.assertIn('<ul><li>Apostila A</li><li>Apostila B</li></ul>', html)
-        self.assertIn('<ul><li>Bônus 1</li><li>Bônus 2</li></ul>', html)
-        self.assertEqual(html.count('R$ 6.000,00'), 2)  # half of the sale, twice
-        self.assertIn('Garopaba, ', html)
+        self.assertIn('<p>'+AUTO('plano', 'Starter')+'</p>', html)
+        self.assertIn('<ul><li>'+AUTO('entregaveis', '01 reunião')+'</li><li>'+AUTO('entregaveis', '02 assessorias')+'</li></ul>', html)  # blank lines dropped
+        self.assertIn('<ul><li>'+AUTO('apostilas', 'Apostila A')+'</li><li>'+AUTO('apostilas', 'Apostila B')+'</li></ul>', html)
+        self.assertIn('<ul><li>'+AUTO('adicionais', 'Bônus 1')+'</li><li>'+AUTO('adicionais', 'Bônus 2')+'</li></ul>', html)
+        self.assertEqual(html.count(AUTO('metade', '6.000,00')), 2)  # half of the sale, twice
+        self.assertIn(AUTO('cidade', 'Garopaba') + ', ', html)
         self.assertIn('{{assinatura_contratante}}', html)  # filled when the PDF is rendered
+
+    def test_markers_survive_saving_and_empty_values_have_none(self):
+        self.installments(1, '12000', status=REALIZED)
+        Sale.objects.filter(pk=self.sale2.pk).update(contract_extras='')
+        html = self.generate().html
+        for key in ('texto', 'plano', 'entregaveis', 'forma_de_pagamento', 'data_extenso'):
+            self.assertIn(f'data-type="auto" data-id="{key}"', html)
+        self.assertIn('data-id="apostilas"', html)
+        self.assertNotIn('data-id="adicionais"', html)
+        saved = self.api('put', f'/sale/{self.sale2.pk}/contract', {'html': html}).json()['html']
+        self.assertEqual(saved.count('data-type="auto"'), html.count('data-type="auto"'))
+        self.assertIn(AUTO('plano', 'Starter'), saved)
 
     def test_two_partners(self):
         ContactPartner.objects.create(contact=self.contact, name='João Lima', cpf='98765432100', position=2)
@@ -151,7 +167,7 @@ class GenerationTests(ContractBase):
 
 class PaymentClauseTests(ContractBase):
     def clause(self):
-        return self.generate().html
+        return re.sub(r'</?span[^>]*>', '', self.generate().html)  # without the review markers
 
     def test_1_pix_in_full(self):
         self.installments(1, '12000', status=REALIZED)
@@ -535,7 +551,7 @@ class TemplateChoiceTests(ContractBase):
         other = ContractTemplate.objects.create(company=self.company, name='Curto', html='<p>Contrato de {{razao_social}}</p>')
         self.assertEqual(self.generate().template_id, self.template.pk)
         r = self.api('post', f'/sale/{self.sale2.pk}/contract/generate?template_id={other.pk}')
-        self.assertEqual((r.json()['html'], r.json()['template_id']), ('<p>Contrato de Cliente Ltda</p>', other.pk))
+        self.assertEqual((r.json()['html'], r.json()['template_id']), ('<p>Contrato de '+AUTO('razao_social', 'Cliente Ltda')+'</p>', other.pk))
         self.assertEqual(self.api('post', f'/sale/{self.sale2.pk}/contract/generate?template_id=999999').status_code, 400)
 
     def test_template_of_another_company_is_not_usable(self):
