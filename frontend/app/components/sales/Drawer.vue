@@ -14,6 +14,7 @@ const confirm = useConfirm()
 
 const sale = ref<Sale | null>(null)
 const receivables = ref<Transaction[]>([])
+const invoicesRef = ref<{ load: () => Promise<void> } | null>(null)
 const tab = ref('summary')
 const editing = ref(false)
 const canChange = computed(() => auth.can('sales', 'change'))
@@ -93,6 +94,15 @@ async function remove() {
 
 const saleParts = [{ label: 'Sinal', value: 'deposit' }, { label: 'Entrada', value: 'down_payment' }, { label: 'Parcela', value: 'installment' }]
 const withoutCharge = computed(() => receivables.value.filter(t => t.status === 'planned' && !t.asaas_id).length)
+const redoOpen = ref(false)
+const canRedo = computed(() => canChange.value && auth.can('transactions', 'create') && auth.can('transactions', 'delete')
+  && receivables.value.some(t => t.status === 'planned' && t.type === 'inflow'))
+async function receivablesRedone() {
+  await load()
+  await invoicesRef.value?.load()
+  emit('changed')
+}
+
 const charging = ref(false)
 async function createCharges() {
   charging.value = true
@@ -225,6 +235,8 @@ async function linked() {
                      @click="linkOpen = true" />
             <UButton v-if="canChange && auth.can('transactions', 'change') && withoutCharge" label="Gerar cobranças no Asaas"
                      icon="i-lucide-receipt" color="neutral" variant="outline" :loading="charging" @click="createCharges" />
+            <UButton v-if="canRedo" label="Refazer parcelas" icon="i-lucide-refresh-cw" color="warning" variant="outline"
+                     @click="redoOpen = true" />
 
             <SPanel v-if="canChange && auth.can('transactions', 'create') && toSchedule > 0.005" title="Programar recebimento"
                     :description="`Falta programar ${formatMoney(toSchedule)}`">
@@ -233,10 +245,12 @@ async function linked() {
             </SPanel>
 
             <SalesLinkReceivables v-model:open="linkOpen" :sale-id="sale.id!" :sale-amount="sale.amount" @linked="linked" />
+            <SalesRedoReceivables v-model:open="redoOpen" :sale-id="sale.id!" :company-id="sale.company_id"
+                                  :receivables="receivables" @settled="receivablesRedone" />
           </template>
         </template>
 
-        <SalesInvoices v-else-if="tab === 'invoices' && auth.can('transactions', 'view')"
+        <SalesInvoices v-else-if="tab === 'invoices' && auth.can('transactions', 'view')" ref="invoicesRef"
                        :sale-id="sale.id!" :receivables="receivables"
                        @changed="load(); emit('changed')" @open-plan="openPlan" />
         <SalesCommissions v-else-if="tab === 'commissions'" :sale-id="sale.id!" @scheduling-changed="load" />

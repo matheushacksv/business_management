@@ -33,6 +33,7 @@ from apps.users.models import User
 
 BASE_URL = {True: 'https://api-sandbox.asaas.com/v3', False: 'https://api.asaas.com/v3'}
 PAID = {'PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED'}
+PAID_CHARGE_STATUSES = {'RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'}
 DEAD_NFSE = {'ERROR', 'CANCELED', 'PROCESSING_CANCELLATION'}
 CENT = Decimal('0.01')
 
@@ -237,10 +238,22 @@ def receive_in_cash(tx: Transaction) -> None:
         return
     config = _config(tx.company_id)  # type:ignore
     payment = request(config, 'GET', f'/payments/{tx.asaas_id}')
-    if payment.get('deleted') or payment.get('status') in {'RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'}:
+    if payment.get('deleted') or payment.get('status') in PAID_CHARGE_STATUSES:
         return
     request(config, 'POST', f'/payments/{tx.asaas_id}/receiveInCash',
             {'paymentDate': tx.date.isoformat(), 'value': float(tx.amount), 'notifyCustomer': False})
+
+
+def check_charge_not_paid(tx: Transaction) -> None:
+    """Preflight a destructive action: a charge settled on Asaas must be settled locally first."""
+    if not tx.asaas_id:
+        return
+    payment = request(_config(tx.company_id), 'GET', f'/payments/{tx.asaas_id}')  # type:ignore
+    if payment.get('status') in PAID_CHARGE_STATUSES:
+        raise ValidationError(
+            f'A cobrança da parcela #{tx.pk} consta como paga no Asaas. '
+            'Aguarde a baixa automática ou registre o pagamento da parcela antes de refazer as parcelas'
+        )
 
 
 def sync_charge(tx: Transaction, deleted: bool = False) -> None:

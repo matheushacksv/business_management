@@ -16,7 +16,7 @@ from django.db.models.functions import Coalesce, Greatest, TruncDate, TruncMonth
 from apps.attachments.models import Attachment
 from apps.companies.models import MonthlyTax
 from apps.companies.services import list_companies_service
-from apps.finance.models import Contact, SalePart, SubGroup, Transaction, TransactionSeries, TransactionStatus, TransactionType
+from apps.finance.models import Account, Contact, SalePart, SubGroup, Transaction, TransactionSeries, TransactionStatus, TransactionType
 from apps.finance.services import create_contact_service, create_series_service, create_transaction_service, link_transactions_to_sale_service
 from apps.integrations import zapsign
 from apps.integrations.models import ZapSignConfig
@@ -365,6 +365,27 @@ def delete_sale_service(*, user: User, sale_id: int) -> None:
         sale.delete()
 
 
+def _validate_receivables_plan(
+    *, sale: Sale, remaining: Decimal, subgroup_id: int, installments: int, down_payment: Decimal,
+    account_id: int | None,
+) -> None:
+    """Validate before redo deletes any Asaas charge, and again inside the generation transaction."""
+    if not SubGroup.objects.filter(pk=subgroup_id).exists():
+        raise ValidationError('Subgroup does not exist')
+    if account_id is not None and not Account.objects.filter(pk=account_id, company_id=sale.company_id).exists():
+        raise ValidationError('Account does not exist in this company')
+    if remaining <= 0:
+        raise ValidationError('Sale is already fully scheduled')
+    if down_payment < 0 or down_payment >= remaining:
+        raise ValidationError('Down payment must be lower than the amount to schedule')
+    if installments < 0 or (installments == 0 and down_payment <= 0):
+        raise ValidationError('installments must be at least 1')
+    if installments > 120:
+        raise ValidationError('count must be between 1 and 120')
+    if installments > 1 and remaining - down_payment < Decimal('0.01') * installments:
+        raise ValidationError('total_amount is too small for this many installments')
+
+
 def generate_receivables_service(
     *, user: User, sale_id: int, subgroup_id: int, first_date: dt.date, installments: int,
     down_payment: Decimal = ZERO, down_payment_date: dt.date | None = None,
@@ -376,17 +397,13 @@ def generate_receivables_service(
     only a down payment whose installments will be scheduled later.
     """
     sale = get_sale_service(user=user, sale_id=sale_id)
-    if not SubGroup.objects.filter(pk=subgroup_id).exists():
-        raise ValidationError('Subgroup does not exist')
     linked = sale.receivables.filter(type=TransactionType.INFLOW).aggregate(
         total=Coalesce(Sum('amount'), Value(ZERO), output_field=MONEY))['total']
     remaining = sale.amount - linked
-    if remaining <= 0:
-        raise ValidationError('Sale is already fully scheduled')
-    if down_payment < 0 or down_payment >= remaining:
-        raise ValidationError('Down payment must be lower than the amount to schedule')
-    if installments < 0 or (installments == 0 and down_payment <= 0):
-        raise ValidationError('installments must be at least 1')
+    _validate_receivables_plan(
+        sale=sale, remaining=remaining, subgroup_id=subgroup_id, installments=installments,
+        down_payment=down_payment, account_id=account_id,
+    )
 
     common = {
         'company_id': sale.company_id, 'subgroup_id': subgroup_id, 'type': TransactionType.INFLOW,  # type:ignore
@@ -412,6 +429,66 @@ def generate_receivables_service(
         if down_payment > 0:
             Transaction.objects.filter(pk=created[0].pk).update(sale_part=SalePart.DOWN_PAYMENT)
     return list(Transaction.objects.filter(pk__in=[t.pk for t in created]).order_by('date', 'id'))
+
+
+def redo_receivables_service(
+    *, user: User, sale_id: int, subgroup_id: int, first_date: dt.date, installments: int,
+    down_payment: Decimal = ZERO, down_payment_date: dt.date | None = None,
+    account_id: int | None = None,
+) -> dict[str, list[Transaction] | list[str]]:
+    """Replace planned receivables and their Asaas charges; realized inflows stay and reduce the new plan."""
+    from apps.dunning.services import flex_card_of
+    from apps.integrations import asaas
+
+    sale = get_sale_service(user=user, sale_id=sale_id)
+    open_receivables = list(sale.receivables.filter(
+        type=TransactionType.INFLOW, status=TransactionStatus.PLANNED,
+    ).prefetch_related('invoices').order_by('date', 'id'))
+    if not open_receivables:
+        raise ValidationError('A venda não tem parcelas em aberto para refazer')
+
+    realized = sale.receivables.filter(type=TransactionType.INFLOW, status=TransactionStatus.REALIZED).aggregate(
+        total=Coalesce(Sum('amount'), Value(ZERO), output_field=MONEY))['total']
+    _validate_receivables_plan(
+        sale=sale, remaining=sale.amount - realized, subgroup_id=subgroup_id, installments=installments,
+        down_payment=down_payment, account_id=account_id,
+    )
+    if down_payment and sale.receivables.filter(
+            type=TransactionType.INFLOW, status=TransactionStatus.REALIZED, sale_part=SalePart.DOWN_PAYMENT).exists():
+        raise ValidationError('Já existe uma entrada recebida; a nova entrada deve ser zero')
+
+    # Every refusal happens before the first external deletion.
+    for tx in open_receivables:
+        if any(invoice.done or invoice.bling_id or invoice.asaas_id for invoice in tx.invoices.all()):
+            raise ValidationError(f'A parcela #{tx.pk} tem nota fiscal emitida ou em emissão e não pode ser refeita')
+        if tx.collection_case_id or tx.agreement_installment:
+            raise ValidationError(f'A parcela #{tx.pk} está vinculada ao jurídico e não pode ser refeita')
+        if flex_card_of(tx):
+            raise ValidationError(f'A parcela #{tx.pk} está em um card de cobrança e não pode ser refeita')
+    for tx in open_receivables:
+        asaas.check_charge_not_paid(tx)
+
+    # Outside the database transaction: after each remote delete, immediately remove the stale local link. If a later
+    # call fails, retrying continues from the remaining charges and never leaves a receivable pointing at a deleted one.
+    for tx in open_receivables:
+        if tx.asaas_id:
+            asaas.sync_charge(tx, deleted=True)
+            with pghistory.context(user=user.pk):
+                Transaction.objects.filter(pk=tx.pk).update(asaas_id='', asaas_url='')
+
+    with transaction.atomic(), pghistory.context(user=user.pk):
+        series_ids = {tx.series_id for tx in open_receivables if tx.series_id}
+        Transaction.objects.filter(pk__in=[tx.pk for tx in open_receivables]).delete()
+        TransactionSeries.objects.filter(pk__in=series_ids, transactions=None).delete()
+        created = generate_receivables_service(
+            user=user, sale_id=sale.pk, subgroup_id=subgroup_id, first_date=first_date, installments=installments,
+            down_payment=down_payment, down_payment_date=down_payment_date, account_id=account_id,
+        )
+
+    warnings = asaas.charge_sale_warnings(user=user, sale=sale)
+    receivables = list(sale.receivables.filter(pk__in=[tx.pk for tx in created]).select_related(
+        'company', 'subgroup', 'account', 'contact', 'sale__plan').order_by('date', 'id'))
+    return {'receivables': receivables, 'warnings': warnings}
 
 
 def unlinked_receivables_service(*, user: User, sale_id: int):

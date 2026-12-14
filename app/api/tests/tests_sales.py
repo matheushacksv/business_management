@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
@@ -8,7 +9,9 @@ from ninja_jwt.tokens import AccessToken
 from apps.companies.models import Company
 from apps.finance import selectors as finance_selectors
 from apps.finance import services as finance
-from apps.finance.models import Group, Transaction, TransactionSeries, TransactionStatus
+from apps.finance.models import Group, Invoice, Transaction, TransactionSeries, TransactionStatus
+from apps.integrations.models import AsaasConfig
+from apps.legal.models import CollectionCase
 from apps.sales import services
 from apps.sales.models import Commission, CommissionKind, Product, Sale, SaleEvent, SalesConfig, Salesperson
 from apps.users.models import Role, User
@@ -22,6 +25,31 @@ MEMORY_STORAGES = {
 
 def auth_for(user):
     return {'Authorization': f'Bearer {AccessToken.for_user(user)}'}  # type:ignore
+
+
+class RedoAsaas:
+    """Small Asaas stand-in for redo: old charges have a status; new ones get unique ids."""
+    def __init__(self, paid=()):
+        self.paid, self.calls, self.n = set(paid), [], 0
+
+    def __call__(self, config, method, path, body=None, **query):
+        self.calls.append((method, path, body, query))
+        if method == 'GET':
+            if path.startswith('/payments/'):
+                payment_id = path.rsplit('/', 1)[-1]
+                return {'id': payment_id, 'status': 'RECEIVED' if payment_id in self.paid else 'PENDING'}
+            return {'data': []}
+        if method == 'DELETE':
+            return {'deleted': True}
+        self.n += 1
+        if path == '/customers':
+            return {'id': 'cus_redo'}
+        if path == '/payments':
+            return {'id': f'pay_new_{self.n}', 'invoiceUrl': f'https://www.asaas.com/i/new_{self.n}'}
+        return {}
+
+    def made(self, method, path=None):
+        return [call for call in self.calls if call[0] == method and (path is None or call[1] == path)]
 
 
 class SalesBase(TestCase):
@@ -264,6 +292,11 @@ class ReceivablesTests(SalesBase):
         body.update(data)
         return self.req('post', f'/api/sale/{sale.pk}/receivables', body, user=user)
 
+    def redo(self, sale, user=None, **data):
+        body = {'subgroup_id': self.revenue.pk, 'first_date': '2027-06-10', 'installments': 2}
+        body.update(data)
+        return self.req('post', f'/api/sale/{sale.pk}/receivables/redo', body, user=user)
+
     def test_installments_only(self):
         sale = self.sale(contact_id=self.client_contact.pk)
 
@@ -360,6 +393,163 @@ class ReceivablesTests(SalesBase):
         self.assertEqual(self.generate(sale, user=self.manager).status_code, 403)
         self.assertEqual(self.req('get', f'/api/sale/{sale.pk}/receivables', user=self.legal).status_code, 403)
         self.assertFalse(Transaction.objects.exists())
+
+    def test_redo_replaces_open_receivables_and_their_empty_series_and_invoices(self):
+        sale = self.sale(amount='3000')
+        self.generate(sale, installments=3)
+        old = list(Transaction.objects.filter(sale=sale).order_by('series_index'))
+        old_series_id = old[0].series_id
+        pending = Invoice.objects.create(transaction=old[0], kind='service')
+        Sale.objects.filter(pk=sale.pk).update(amount='6000')
+
+        response = self.redo(sale, installments=4)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+        self.assertEqual(data['warnings'], [])
+        self.assertEqual(len(data['receivables']), 4)
+        self.assertEqual({D(tx['amount']) for tx in data['receivables']}, {D('1500')})
+        self.assertFalse(Transaction.objects.filter(pk__in=[tx.pk for tx in old]).exists())
+        self.assertFalse(Invoice.objects.filter(pk=pending.pk).exists())
+        self.assertFalse(TransactionSeries.objects.filter(pk=old_series_id).exists())
+        self.assertEqual(Transaction.objects.get(sale=sale, series_index=1).date.isoformat(), '2027-06-10')
+
+    def test_redo_keeps_realized_receivables_and_schedules_only_the_remaining_amount(self):
+        sale = self.sale(amount='5000')
+        self.generate(sale, installments=5)
+        old = list(Transaction.objects.filter(sale=sale).order_by('series_index'))
+        realized_ids = [tx.pk for tx in old[:2]]
+        Transaction.objects.filter(pk__in=realized_ids).update(status=TransactionStatus.REALIZED)
+        old_series_id = old[0].series_id
+        Sale.objects.filter(pk=sale.pk).update(amount='6000')
+
+        response = self.redo(sale, installments=2)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        realized = Transaction.objects.filter(pk__in=realized_ids).order_by('series_index')
+        self.assertEqual([(tx.status, tx.amount, tx.series_id) for tx in realized],
+                         [(TransactionStatus.REALIZED, D('1000'), old_series_id)] * 2)
+        planned = Transaction.objects.filter(sale=sale, status=TransactionStatus.PLANNED)
+        self.assertEqual([tx.amount for tx in planned.order_by('series_index')], [D('2000'), D('2000')])
+        self.assertEqual(sum(tx.amount for tx in Transaction.objects.filter(sale=sale)), D('6000'))
+        self.assertTrue(TransactionSeries.objects.filter(pk=old_series_id).exists())
+
+    def test_redo_deletes_old_asaas_charges_and_creates_the_new_ones(self):
+        customer = finance.create_contact_service(
+            name='Cliente Asaas', kind='customer', document='12345678000190', email='cliente@x.com',
+            postal_code='90000000', address_number='10', address_district='Centro',
+        )
+        sale = self.sale(amount='3000', contact_id=customer.pk, payment_method='BOLETO - ASAAS')
+        self.generate(sale, installments=3)
+        old = list(Transaction.objects.filter(sale=sale).order_by('series_index'))
+        for index, tx in enumerate(old, 1):
+            Transaction.objects.filter(pk=tx.pk).update(
+                asaas_id=f'pay_old_{index}', asaas_url=f'https://www.asaas.com/i/old_{index}')
+        AsaasConfig.objects.create(company=self.company, api_key='k', webhook_token='redo', sandbox=True)
+        fake = RedoAsaas()
+
+        with patch('apps.integrations.asaas.request', fake):
+            response = self.redo(sale, installments=2, down_payment='300', down_payment_date='2027-05-01')
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['warnings'], [])
+        self.assertEqual({call[1] for call in fake.made('DELETE')},
+                         {f'/payments/pay_old_{index}' for index in range(1, 4)})
+        self.assertEqual(len(fake.made('POST', '/payments')), 3)
+        new = Transaction.objects.filter(sale=sale)
+        self.assertEqual(new.count(), 3)
+        self.assertTrue(all(tx.asaas_id.startswith('pay_new_') for tx in new))
+        self.assertEqual({tx.amount for tx in new}, {D('300'), D('1350')})
+
+    def test_redo_refuses_receivables_with_issued_or_issuing_invoices(self):
+        sale = self.sale()
+        self.generate(sale, installments=2)
+        old_ids = list(Transaction.objects.filter(sale=sale).values_list('pk', flat=True))
+        invoice = Invoice.objects.create(transaction_id=old_ids[0], kind='service')
+
+        for field, value in (('done', True), ('bling_id', 'bl_1'), ('asaas_id', 'inv_1')):
+            with self.subTest(field=field):
+                values = {'done': False, 'issue_date': date(2026, 2, 10) if field == 'done' else None,
+                          'bling_id': '', 'asaas_id': '', field: value}
+                Invoice.objects.filter(pk=invoice.pk).update(**values)
+                response = self.redo(sale)
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertIn('nota fiscal', response.json()['detail'][0])
+                self.assertCountEqual(Transaction.objects.filter(sale=sale).values_list('pk', flat=True), old_ids)
+
+    def test_redo_refuses_legal_receivables(self):
+        sale = self.sale(contact_id=self.client_contact.pk)
+        self.generate(sale, installments=2)
+        old_ids = list(Transaction.objects.filter(sale=sale).values_list('pk', flat=True))
+        case = CollectionCase.objects.create(company=self.company, contact=self.client_contact)
+
+        for values in ({'collection_case': case, 'agreement_installment': False},
+                       {'collection_case': None, 'agreement_installment': True}):
+            with self.subTest(values=values):
+                Transaction.objects.filter(pk=old_ids[0]).update(**values)
+                response = self.redo(sale)
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertIn('jurídico', response.json()['detail'][0])
+                self.assertCountEqual(Transaction.objects.filter(sale=sale).values_list('pk', flat=True), old_ids)
+
+    def test_redo_refuses_a_late_receivable_in_a_dunning_card(self):
+        from apps.dunning.models import Card, Stage
+
+        sale = self.sale(contact_id=self.client_contact.pk)
+        self.generate(sale, installments=2)
+        first = Transaction.objects.filter(sale=sale).order_by('date').first()
+        Card.objects.create(company=self.company, contact=self.client_contact, stage=Stage.objects.first(),
+                            overdue_since=first.date)
+
+        response = self.redo(sale)
+
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn('card de cobrança', response.json()['detail'][0])
+        self.assertEqual(Transaction.objects.filter(sale=sale).count(), 2)
+
+    def test_redo_refuses_a_charge_paid_on_asaas_without_deleting_anything(self):
+        sale = self.sale(contact_id=self.client_contact.pk)
+        self.generate(sale, installments=2)
+        old = list(Transaction.objects.filter(sale=sale).order_by('series_index'))
+        for index, tx in enumerate(old, 1):
+            Transaction.objects.filter(pk=tx.pk).update(asaas_id=f'pay_old_{index}', asaas_url='https://old')
+        AsaasConfig.objects.create(company=self.company, api_key='k', webhook_token='paid-redo')
+        fake = RedoAsaas(paid={'pay_old_2'})
+
+        with patch('apps.integrations.asaas.request', fake):
+            response = self.redo(sale)
+
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn('Aguarde a baixa automática ou registre o pagamento', response.json()['detail'][0])
+        self.assertEqual(fake.made('DELETE'), [])
+        self.assertEqual(fake.made('POST', '/payments'), [])
+        self.assertEqual(set(Transaction.objects.filter(sale=sale).values_list('asaas_id', flat=True)),
+                         {'pay_old_1', 'pay_old_2'})
+
+    def test_redo_rejects_a_second_down_payment_when_one_is_already_realized(self):
+        sale = self.sale(amount='3000')
+        self.generate(sale, installments=2, down_payment='500', down_payment_date='2026-01-15')
+        Transaction.objects.filter(sale=sale, sale_part='down_payment').update(status=TransactionStatus.REALIZED)
+
+        response = self.redo(sale, down_payment='100')
+
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn('entrada recebida', response.json()['detail'][0])
+        self.assertEqual(Transaction.objects.filter(sale=sale).count(), 3)
+
+    def test_redo_permissions_and_company_scope(self):
+        sale = self.sale()
+        self.generate(sale, installments=2)
+        self.assertEqual(self.redo(sale, user=self.manager).status_code, 403)
+        self.assertEqual(Transaction.objects.filter(sale=sale).count(), 2)
+
+        other = self.sale(company=self.other_company)
+        services.generate_receivables_service(
+            user=self.admin, sale_id=other.pk, subgroup_id=self.revenue.pk,
+            first_date=date(2026, 2, 10), installments=2,
+        )
+        self.assertEqual(self.redo(other).status_code, 404)
+        self.assertEqual(Transaction.objects.filter(sale=other).count(), 2)
 
 
 class SaleInvoicesTests(SalesBase):
