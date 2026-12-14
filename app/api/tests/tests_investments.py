@@ -76,18 +76,64 @@ class InvestmentTests(TestCase):
         self.assertEqual(Transaction.objects.get().subgroup.group, Group.TRANSFER)
         self.assertEqual([i['institution'] for i in self.api('get', '/investment?holder=reserve').json()], [inv['institution']])
 
-    def test_each_application_is_cash_or_profit_and_the_balance_splits(self):
+    def test_profit_applications_split_yield_and_cash_redemption_preserves_it(self):
         inv = self.create()
         self.move(inv, 'application', '30000', '2026-10-07')
         profit = self.move(inv, 'application', '10000', '2026-11-04').json()
         self.assertFalse(profit['profit'])
         self.assertTrue(self.api('patch', f'/investment-movement/{profit["id"]}', {'profit': True}).json()['profit'])
         self.move(inv, 'balance', '40800', '2026-11-30')  # +2%: shared by both
-        self.move(inv, 'redemption', '20400', '2026-12-01')  # half of each
         got = self.api('get', f'/investment/{inv["id"]}').json()
-        self.assertEqual((Decimal(got['balance']), Decimal(got['profit_balance'])), (Decimal('20400'), Decimal('5100')))
+        self.assertEqual((Decimal(got['balance']), Decimal(got['profit_balance'])), (Decimal('40800'), Decimal('10200')))
+        redemption = self.move(inv, 'redemption', '20400', '2026-12-01').json()
+        self.assertFalse(redemption['profit'])
+        got = self.api('get', f'/investment/{inv["id"]}').json()
+        self.assertEqual((Decimal(got['balance']), Decimal(got['profit_balance'])), (Decimal('20400'), Decimal('10200')))
         balance = next(m for m in self.api('get', f'/investment/{inv["id"]}/movements').json() if m['kind'] == 'balance')
-        self.assertEqual(self.api('patch', f'/investment-movement/{balance["id"]}', {'profit': True}).status_code, 400)
+        r = self.api('patch', f'/investment-movement/{balance["id"]}', {'profit': True})
+        self.assertEqual((r.status_code, r.json()['detail']), (400, ['Só aplicação ou resgate é de caixa ou de lucros']))
+
+    def test_profit_redemption_reduces_profit_and_excess_uses_cash(self):
+        inv = self.create()
+        self.move(inv, 'application', '30000', '2026-10-07')
+        profit = self.move(inv, 'application', '10000', '2026-11-04').json()
+        self.api('patch', f'/investment-movement/{profit["id"]}', {'profit': True})
+        redemption = self.move(inv, 'redemption', '2000', '2026-12-01').json()
+        self.assertTrue(self.api('patch', f'/investment-movement/{redemption["id"]}', {'profit': True}).json()['profit'])
+        got = self.api('get', f'/investment/{inv["id"]}').json()
+        self.assertEqual((Decimal(got['balance']), Decimal(got['profit_balance'])), (Decimal('38000'), Decimal('8000')))
+        excess = self.move(inv, 'redemption', '9000', '2026-12-02').json()
+        self.api('patch', f'/investment-movement/{excess["id"]}', {'profit': True})
+        got = self.api('get', f'/investment/{inv["id"]}').json()
+        self.assertEqual((Decimal(got['balance']), Decimal(got['profit_balance'])), (Decimal('29000'), Decimal('0')))
+
+    def test_cash_redemption_uses_profit_only_after_company_cash(self):
+        inv = self.create()
+        self.move(inv, 'application', '100', '2026-10-07')
+        profit = self.move(inv, 'application', '100', '2026-11-04').json()
+        self.api('patch', f'/investment-movement/{profit["id"]}', {'profit': True})
+        self.move(inv, 'redemption', '150', '2026-12-01')  # 100 of cash, then 50 of profit
+        got = self.api('get', f'/investment/{inv["id"]}').json()
+        self.assertEqual((Decimal(got['balance']), Decimal(got['profit_balance'])), (Decimal('50'), Decimal('50')))
+        self.move(inv, 'redemption', '50', '2026-12-02')
+        got = self.api('get', f'/investment/{inv["id"]}').json()
+        self.assertEqual((Decimal(got['balance']), Decimal(got['profit_balance'])), (Decimal('0'), Decimal('0')))
+
+    def test_redemption_profit_patch_checks_role_and_company(self):
+        inv = self.create()
+        self.move(inv, 'application', '100', '2026-10-07')
+        redemption = self.move(inv, 'redemption', '20', '2026-12-01').json()
+        path = f'/investment-movement/{redemption["id"]}'
+        finance = User.objects.create_user(email='finance@test.com', password='Str@ngPassw8rd2026', role=Role.FINANCE)
+        finance.companies.add(self.company)
+        outsider = User.objects.create_user(email='outsider@test.com', password='Str@ngPassw8rd2026', role=Role.FINANCE)
+        outsider.companies.add(self.other)
+        reader = User.objects.create_user(email='reader@test.com', password='Str@ngPassw8rd2026', role=Role.MANAGER)
+        reader.companies.add(self.company)
+        self.assertEqual(self.api('patch', path, {'profit': True}, user=reader).status_code, 403)
+        self.assertEqual(self.api('patch', path, {'profit': True}, user=outsider).status_code, 404)
+        r = self.api('patch', path, {'profit': True}, user=finance)
+        self.assertEqual((r.status_code, r.json()['profit']), (200, True))
 
     def test_scoped_by_company_and_role(self):
         self.create()
