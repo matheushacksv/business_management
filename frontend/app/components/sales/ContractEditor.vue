@@ -4,7 +4,7 @@ import TextAlign from '@tiptap/extension-text-align'
 
 // Visual editor of a contract: the stored HTML keeps `{{key}}`, the editor shows each key as a chip
 const model = defineModel<string>({ required: true })
-const props = defineProps<{ keys: string[]; disabled?: boolean }>()
+const props = defineProps<{ keys: string[]; disabled?: boolean; page?: boolean }>()
 const { notifyError } = useApi()
 
 const KEY = /\{\{(\w+)\}\}/g
@@ -42,7 +42,7 @@ function onImage(e: Event) {
   reader.onload = () => insertImage(String(reader.result))
   reader.readAsDataURL(file)
 }
-function insertKey(editor: any) {
+function insertKeyMenu(editor: any) {
   const { from } = editor.state.selection
   const before = from > 1 ? editor.state.doc.textBetween(from - 1, from) : ''
   editor.chain().focus().insertContent(before && !/\s/.test(before) ? ' {{' : '{{').run()  // the menu opens on `{{`
@@ -72,20 +72,41 @@ const items = (editor: any) => [
   ],
   [
     { icon: 'i-lucide-image', tooltip: { text: 'Imagem' }, onClick: () => pickImage(editor) },
-    { icon: 'i-lucide-braces', tooltip: { text: 'Inserir chave' }, onClick: () => insertKey(editor) },
+    { icon: 'i-lucide-braces', tooltip: { text: 'Inserir chave' }, onClick: () => insertKeyMenu(editor) },
   ],
   [
     { kind: 'undo', icon: 'i-lucide-undo-2', tooltip: { text: 'Desfazer' } },
     { kind: 'redo', icon: 'i-lucide-redo-2', tooltip: { text: 'Refazer' } },
   ],
 ]
+
+const ed = ref<{ editor?: any }>()
+/** Insert the `{{key}}` chip at the cursor (used by the side panel of the edit modal) */
+function insertKey(key: string) {
+  ed.value?.editor?.chain().focus().insertContent({ type: 'mention', attrs: { id: key, label: key } }).insertContent(' ').run()
+}
+/** Headings (h1-h3) of the document, for the outline */
+function headings() {
+  const out: { level: number; text: string; pos: number }[] = []
+  ed.value?.editor?.state.doc.descendants((node: any, pos: number) => {
+    if (node.type.name === 'heading' && node.attrs.level <= 3 && node.textContent.trim()) out.push({ level: node.attrs.level, text: node.textContent, pos })
+  })
+  return out
+}
+function scrollToHeading(pos: number) {
+  const editor = ed.value?.editor
+  if (!editor) return
+  editor.chain().focus().setTextSelection(pos + 1).run()
+  ;(editor.view.nodeDOM(pos) as HTMLElement | null)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+defineExpose({ insertKey, headings, scrollToHeading })
 </script>
 
 <template>
-  <div class="rounded-lg border border-default">
-    <UEditor v-slot="{ editor }" v-model="content" content-type="html" :editable="!disabled" :extensions="extensions"
+  <div :class="page ? 'h-full overflow-auto bg-elevated' : 'rounded-lg border border-default'">
+    <UEditor v-slot="{ editor }" ref="ed" v-model="content" content-type="html" :editable="!disabled" :extensions="extensions"
              :image="{ allowBase64: true }" :mention="mention as any" class="contract-editor"
-             :ui="{ base: 'mx-auto min-h-[60vh] max-w-[210mm] bg-white p-8 text-black sm:px-12' }">
+             :ui="{ base: page ? 'mx-auto my-6 min-h-[297mm] max-w-[210mm] bg-white px-6 py-10 leading-relaxed text-black shadow-lg sm:px-[20mm] sm:py-[18mm]' : 'mx-auto min-h-[60vh] max-w-[210mm] bg-white p-8 text-black sm:px-12' }">
       <UEditorToolbar v-if="!disabled" :editor="editor" :items="items(editor) as any" class="sticky top-0 z-10 border-b border-default bg-default px-2 py-1" />
       <UEditorMentionMenu :editor="editor" :items="keyItems" char="{{" />
     </UEditor>

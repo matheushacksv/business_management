@@ -210,10 +210,10 @@ function startEdit() {
   editedHtml.value = draft.value!.html
   editing.value = true
 }
-async function saveDraft() {
+async function saveDraft(html: string) {
   savingDraft.value = true
   try {
-    draft.value = await unwrap(api.PUT('/api/sale/{sale_id}/contract', { params: { path: { sale_id: props.sale.id! } }, body: { html: editedHtml.value } }))
+    draft.value = await unwrap(api.PUT('/api/sale/{sale_id}/contract', { params: { path: { sale_id: props.sale.id! } }, body: { html } }))
     editing.value = false
     await loadPreview()
   } catch (e) {
@@ -348,15 +348,9 @@ function setSignedOn(date: string) {
                  @click="download(`/api/sale/${sale.id}/contract/pdf`, 'contrato.pdf').catch(notifyError)" />
       </div>
       <template v-if="draft">
-        <template v-if="editing">
-          <SalesContractEditor v-model="editedHtml" :keys="keys" />
-          <div class="flex gap-2">
-            <UButton label="Salvar" icon="i-lucide-check" size="sm" :loading="savingDraft" @click="saveDraft" />
-            <UButton label="Cancelar" color="neutral" variant="outline" size="sm" @click="editing = false" />
-          </div>
-        </template>
-        <iframe v-else-if="previewUrl" :src="previewUrl" title="Contrato" class="h-[70vh] w-full rounded-lg border border-default bg-white" />
+        <iframe v-if="previewUrl" :src="previewUrl" title="Contrato" class="h-[70vh] w-full rounded-lg border border-default bg-white" />
       </template>
+      <SalesContractEditModal v-model:open="editing" :html="editedHtml" :keys="keys" :title="sale.contact_name ?? undefined" :saving="savingDraft" @save="saveDraft" />
     </section>
 
     <section class="space-y-4">
