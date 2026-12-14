@@ -125,6 +125,8 @@ def update_case_service(*, user: User, case_id: int, **fields) -> CollectionCase
         if case.stage != old_stage and case.stage.breaks_agreement:  # moved to "Acordo descumprido"
             log.append(_break_agreement(case))
             case.save(update_fields=['agreement', 'updated_at'])
+        if fields.get('closed_at') and not case.unrecoverable_at:
+            log.append(_release_defaulted(case))
         if case.stage != old_stage:
             text = f'Etapa: {old_stage.name} → {case.stage.name}'
             if case.stage.requires_agreement:
@@ -345,6 +347,14 @@ def broken_agreement_service(*, user: User, case_id: int, stage_id: int) -> Coll
         _log(user, case, _break_agreement(case) + f'\nEtapa: {old_stage.name} → {stage.name}')
         case.save(update_fields=['stage', 'agreement', 'updated_at'])
     return get_case_service(user=user, case_id=case.pk)
+
+
+def _release_defaulted(case: CollectionCase) -> str:
+    """Concluded case (customer back to paying, settled...): its open defaulted installments leave it and become regular
+    receivables again (overdue, dunning, forecast). Agreement and paid ones stay; unrecoverable cases keep theirs."""
+    released = Transaction.objects.filter(collection_case=case, type=TransactionType.INFLOW, status=TransactionStatus.PLANNED,
+                                          agreement_installment=False).update(collection_case=None)
+    return f'{released} parcela(s) em aberto liberada(s) do jurídico: voltam à cobrança normal'
 
 
 def _break_agreement(case: CollectionCase) -> str:

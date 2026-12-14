@@ -6,7 +6,7 @@ from ninja_jwt.tokens import AccessToken
 
 from apps.companies.models import Company
 from apps.finance import selectors, services
-from apps.finance.models import Contact, Group, Transaction, TransactionStatus, TransactionType
+from apps.finance.models import LEGAL_SUSPENDED, Contact, Group, Transaction, TransactionStatus, TransactionType
 from apps.legal.models import ChecklistItem, CollectionCase, LegalStage
 from apps.users.models import Role, User
 
@@ -113,6 +113,22 @@ class CollectionCaseTests(TestCase):
         self.assertIn(agreement, texts[1])
         self.assertTrue(texts[2].startswith('Etapa: Nova Ação → Ação Protocolada'))
         self.assertEqual(comments[0]['author_name'], 'admin@test.com')
+
+    def test_closing_releases_open_defaulted_installments(self):
+        case_id = self.create().json()['id']
+        Transaction.objects.filter(pk=self.open2.pk).update(agreement_installment=True)  # an agreement one stays
+        self.patch(case_id, closed=True)
+        self.assertIsNone(Transaction.objects.get(pk=self.open1.pk).collection_case_id)
+        self.assertEqual(Transaction.objects.get(pk=self.open2.pk).collection_case_id, case_id)
+        self.assertFalse(Transaction.objects.filter(LEGAL_SUSPENDED).exists())  # regular receivable again
+        comments = self.client.get(f'/api/collection-case/{case_id}/comments', headers=self.auth).json()
+        self.assertTrue(any('1 parcela(s) em aberto liberada(s)' in c['text'] for c in comments), comments)
+
+    def test_closing_an_unrecoverable_case_keeps_its_installments(self):
+        case_id = self.create().json()['id']
+        self.patch(case_id, unrecoverable=True)
+        self.patch(case_id, closed=True)
+        self.assertEqual(Transaction.objects.filter(collection_case_id=case_id).count(), 2)
 
     def test_close_reopen_and_stage_setup(self):
         case_id = self.create().json()['id']
