@@ -46,6 +46,23 @@ const groups = computed(() => props.receivables.map(transaction => ({
 })))
 const complete = computed(() => groups.value.filter(group => group.invoices.length > 0
   && group.invoices.every(invoice => invoice.pending_reason === 'done')).length)
+// Collapsed parcels (by transaction id): complete ones start collapsed, the ones needing work stay open
+const collapsed = ref(new Set<number>())
+const isComplete = (invoices: Pending[]) => invoices.length > 0 && invoices.every(invoice => invoice.pending_reason === 'done')
+watch(items, () => {
+  collapsed.value = new Set(groups.value.filter(group => isComplete(group.invoices)).map(group => group.transaction.id!))
+})
+function toggle(id: number) {
+  const next = new Set(collapsed.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  collapsed.value = next
+}
+const allCollapsed = computed(() => groups.value.length > 0 && groups.value.every(group => collapsed.value.has(group.transaction.id!)))
+function toggleAll() {
+  collapsed.value = allCollapsed.value ? new Set() : new Set(groups.value.map(group => group.transaction.id!))
+}
+
 const withError = computed(() => items.value.filter(invoice => !invoice.done && !!invoice.error).length)
 const toIssue = computed(() => items.value.filter(invoice => invoice.pending_reason === 'missing_invoice').length)
 
@@ -219,23 +236,40 @@ async function createShare(ids = selection.ids.value) {
       <p class="text-sm text-muted">
         {{ complete }} de {{ groups.length }} parcelas com NF completa · {{ withError }} com erro · {{ toIssue }} sem nota
       </p>
+      <div class="flex flex-wrap gap-2">
+      <UButton v-if="groups.length" :label="allCollapsed ? 'Expandir todas' : 'Recolher todas'"
+               :icon="allCollapsed ? 'i-lucide-chevrons-up-down' : 'i-lucide-chevrons-down-up'" color="neutral"
+               variant="ghost" size="sm" @click="toggleAll" />
       <UButton v-if="canChange" label="Enviar todas ao contador" icon="i-lucide-share-2" color="neutral"
                variant="outline" size="sm" :loading="share.loading" :disabled="!items.length" @click="createShare([])" />
+      </div>
     </div>
 
     <USkeleton v-if="loading" class="h-40 w-full" />
     <p v-else-if="!groups.length" class="text-sm text-dimmed">Nenhuma parcela programada ainda.</p>
     <div v-else class="space-y-3" :class="{ 'opacity-70': loading }">
       <section v-for="group in groups" :key="group.transaction.id!" class="rounded-xl ring ring-default">
-        <header class="flex flex-wrap items-center gap-2 border-b border-muted px-3 py-2">
+        <header class="flex cursor-pointer select-none flex-wrap items-center gap-2 px-3 py-2"
+                :class="{ 'border-b border-muted': !collapsed.has(group.transaction.id!) }"
+                role="button" :aria-expanded="!collapsed.has(group.transaction.id!)" @click="toggle(group.transaction.id!)">
+          <UIcon :name="collapsed.has(group.transaction.id!) ? 'i-lucide-chevron-right' : 'i-lucide-chevron-down'"
+                 class="size-4 text-dimmed" />
           <div class="min-w-0 flex-1">
             <p class="truncate text-sm font-medium text-highlighted">{{ receivableLabel(group.transaction) }}</p>
             <p class="text-xs text-dimmed">{{ formatDate(group.transaction.date) }}</p>
           </div>
+          <template v-if="collapsed.has(group.transaction.id!)">
+            <span v-if="!group.invoices.length" class="text-xs text-dimmed">Sem NF exigida</span>
+            <span v-for="invoice in group.invoices" :key="invoice.id!" class="flex items-center gap-1 text-xs text-muted">
+              {{ invoice.kind === 'service' ? 'Serviço' : 'Produto' }}
+              <SStatusBadge kind="invoice" :value="invoice.pending_reason" />
+            </span>
+          </template>
           <SStatusBadge kind="status" :value="group.transaction.status" />
           <SMoney :value="group.transaction.amount" class="text-sm" />
         </header>
 
+        <template v-if="!collapsed.has(group.transaction.id!)">
         <div v-if="!group.invoices.length" class="flex flex-wrap items-center gap-2 px-3 py-3">
           <p class="flex-1 text-sm text-dimmed">Sem NF exigida</p>
           <template v-if="canChange">
@@ -286,6 +320,7 @@ async function createShare(ids = selection.ids.value) {
             </div>
           </li>
         </ul>
+        </template>
       </section>
     </div>
 
