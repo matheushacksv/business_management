@@ -1671,6 +1671,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sale/{sale_id}/receivables/redo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Redo Receivables Endpoint */
+        post: operations["api_endpoints_sales_redo_receivables_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sale/{sale_id}/receivables/candidates": {
         parameters: {
             query?: never;
@@ -6843,6 +6860,13 @@ export interface components {
         ContractSignedIn: {
             /** Signed On */
             signed_on?: string | null;
+        };
+        /** RedoReceivablesOut */
+        RedoReceivablesOut: {
+            /** Receivables */
+            receivables: components["schemas"]["TransactionOut"][];
+            /** Warnings */
+            warnings: string[];
         };
         /** LinkReceivables */
         LinkReceivables: {
@@ -13069,6 +13093,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransactionOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_redo_receivables_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateReceivables"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedoReceivablesOut"];
                 };
             };
         };

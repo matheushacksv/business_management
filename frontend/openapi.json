@@ -8378,6 +8378,53 @@
     ]
    }
   },
+  "/api/sale/{sale_id}/receivables/redo": {
+   "post": {
+    "operationId": "api_endpoints_sales_redo_receivables_endpoint",
+    "summary": "Redo Receivables Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RedoReceivablesOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GenerateReceivables"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/sale/{sale_id}/receivables/candidates": {
    "get": {
     "operationId": "api_endpoints_sales_list_receivable_candidates_endpoint",
@@ -25648,6 +25695,30 @@
      }
     },
     "title": "ContractSignedIn",
+    "type": "object"
+   },
+   "RedoReceivablesOut": {
+    "properties": {
+     "receivables": {
+      "items": {
+       "$ref": "#/components/schemas/TransactionOut"
+      },
+      "title": "Receivables",
+      "type": "array"
+     },
+     "warnings": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+     }
+    },
+    "required": [
+     "receivables",
+     "warnings"
+    ],
+    "title": "RedoReceivablesOut",
     "type": "object"
    },
    "LinkReceivables": {

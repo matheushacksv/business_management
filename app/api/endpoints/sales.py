@@ -51,6 +51,7 @@ from api.schemas.sales_dto import (
     AddOnPatch,
     CreateSale,
     GenerateReceivables,
+    RedoReceivablesOut,
     LinkReceivables,
     NamedCreate,
     PatchSale,
@@ -462,6 +463,14 @@ def list_receivables_endpoint(request, sale_id: int):
 def generate_receivables_endpoint(request, sale_id: int, data: GenerateReceivables):
     check_permission(request.user, 'transactions', CREATE)  # creates transactions too
     return 201, services.generate_receivables_service(user=request.user, sale_id=sale_id, **data.dict())
+
+
+@router.post('/sale/{sale_id}/receivables/redo', response=RedoReceivablesOut)
+@require_permission('sales', CHANGE)
+def redo_receivables_endpoint(request, sale_id: int, data: GenerateReceivables):
+    check_permission(request.user, 'transactions', CREATE)
+    check_permission(request.user, 'transactions', DELETE)
+    return services.redo_receivables_service(user=request.user, sale_id=sale_id, **data.dict())
 
 
 @router.get('/sale/{sale_id}/receivables/candidates', response=list[TransactionOut])

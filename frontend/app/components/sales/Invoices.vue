@@ -39,6 +39,7 @@ async function reload() {
 }
 
 watch(() => props.saleId, load, { immediate: true })
+defineExpose({ load })
 
 const groups = computed(() => props.receivables.map(transaction => ({
   transaction,

@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from ninja import ModelSchema, Schema
 from pydantic import EmailStr, Field, model_validator
 
+from api.schemas.transactions_dto import TransactionOut
 from apps.finance.models import ContactPartner
 from apps.sales.models import AdjustmentKind, CommissionDue, CommissionKind, AddOn, InvoiceMode, Plan, Product, Sale, Salesperson, SaleStatus, SignatureStatus
 
@@ -89,6 +90,11 @@ class GenerateReceivables(Schema):
     down_payment: Decimal = Field(Decimal('0'), ge=0, max_digits=14, decimal_places=2)
     down_payment_date: dt.date | None = None
     account_id: int | None = None
+
+
+class RedoReceivablesOut(Schema):
+    receivables: list[TransactionOut]
+    warnings: list[str]
 
 
 class LinkReceivables(Schema):
