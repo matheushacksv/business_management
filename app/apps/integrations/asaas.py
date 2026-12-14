@@ -324,7 +324,11 @@ def _paid(p: dict) -> tuple[str, str]:
             tx.save(update_fields=['status', 'date', 'account', 'flex_due', 'updated_at'])
             from apps.dunning.services import sync_cards_service
             transaction.on_commit(sync_cards_service)  # paid: the dunning card closes now, not on the next board load
-        message = 'Parcela baixada; ' + _issue_invoices(config, tx, p)
+        try:
+            message = 'Parcela baixada; ' + _issue_invoices(config, tx, p)
+        except ValidationError as e:  # the event shows the error; the NFs keep it too (Reprocess retries them)
+            record_issue_failure(tx, '; '.join(e.messages))
+            raise
     return EventStatus.PROCESSED, message
 
 
@@ -371,9 +375,21 @@ def issue_after_settle(tx: Transaction, p: dict | None) -> str:
         reason = '; '.join(e.messages)
     except (KeyError, TypeError) as e:  # odd API answer
         reason = f'resposta inesperada do Asaas: {e}'
-    kind = InvoiceKind.PRODUCT if product_only(tx) else InvoiceKind.SERVICE
-    Invoice.objects.update_or_create(transaction=tx, kind=kind, defaults={'error': reason[:1000]})
+    record_issue_failure(tx, reason)
     return reason
+
+
+def record_issue_failure(tx: Transaction, reason: str) -> None:
+    """Keeps why the receivable's NFs did not go out on each NF it needs: a service + product sale gets its product
+    NF-e too, even when the failure came before it (e.g. customer data missing at the NFS-e), so a retry sees both."""
+    kinds = [InvoiceKind.PRODUCT] if product_only(tx) else [InvoiceKind.SERVICE]
+    if tx.sale_id and not product_only(tx) and not service_only(tx):  # type:ignore
+        kinds.append(InvoiceKind.PRODUCT)
+    for kind in kinds:
+        invoice, _ = Invoice.objects.get_or_create(transaction=tx, kind=kind)
+        if not invoice.done and not invoice.bling_id and not (kind == InvoiceKind.SERVICE and invoice.asaas_id):
+            invoice.error = reason[:1000]
+            invoice.save(update_fields=['error', 'updated_at'])
 
 
 def issue_on_realized(transaction_ids: list[int]) -> None:
@@ -388,8 +404,7 @@ def issue_on_realized(transaction_ids: list[int]) -> None:
             try:
                 p = request(config, 'GET', f'/payments/{tx.asaas_id}') if config else None
             except ValidationError as e:  # never a standalone NFS-e for a charge: it could duplicate the charge's one
-                kind = InvoiceKind.PRODUCT if product_only(tx) else InvoiceKind.SERVICE
-                Invoice.objects.update_or_create(transaction=tx, kind=kind, defaults={'error': '; '.join(e.messages)[:1000]})
+                record_issue_failure(tx, '; '.join(e.messages))
                 continue
         issue_after_settle(tx, p)
 

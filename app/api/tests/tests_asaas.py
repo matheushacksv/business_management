@@ -116,6 +116,27 @@ class AsaasTests(TestCase):
         invoice = Invoice.objects.get(transaction=down, kind='service')
         self.assertEqual(invoice.error, INVOICE_ISSUE_REQUIRES_REALIZED)
 
+    def test_failed_settle_keeps_both_nfs_of_a_service_and_product_sale(self):
+        self.configure()
+        down = Transaction.objects.get(reference='Entrada')
+        Transaction.objects.filter(pk=down.pk).update(status=TransactionStatus.REALIZED)
+        down.refresh_from_db()
+        Contact.objects.filter(pk=self.contact.pk).update(document='')  # Pipedrive customer before the form
+
+        reason = asaas.issue_after_settle(down, None)
+
+        self.assertIn('Cliente sem CPF/CNPJ', reason)
+        errors = dict(Invoice.objects.filter(transaction=down).values_list('kind', 'error'))
+        self.assertEqual(set(errors), {'service', 'product'})  # the product NF-e is not lost before its turn
+        self.assertTrue(all('Cliente sem CPF/CNPJ' in e for e in errors.values()), errors)
+
+        Sale.objects.filter(pk=self.sale.pk).update(invoice_mode='service')
+        other = Transaction.objects.filter(sale=self.sale).exclude(pk=down.pk).first()
+        Transaction.objects.filter(pk=other.pk).update(status=TransactionStatus.REALIZED)
+        other.refresh_from_db()
+        asaas.issue_after_settle(other, None)
+        self.assertEqual(list(Invoice.objects.filter(transaction=other).values_list('kind', flat=True)), ['service'])
+
     def test_service_only_contract_invoices_the_whole_installment(self):
         self.configure()
         Sale.objects.filter(pk=self.sale.pk).update(invoice_mode='service')
