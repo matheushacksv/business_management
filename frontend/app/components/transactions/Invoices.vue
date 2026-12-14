@@ -3,6 +3,7 @@ import type { components } from '~/types/api'
 
 type Invoice = components['schemas']['InvoiceOut']
 const props = defineProps<{ transactionId: number; editable?: boolean }>()
+const emit = defineEmits<{ changed: [] }>()
 
 const { api, unwrap, notifyError, notifySuccess } = useApi()
 const confirm = useConfirm()
@@ -33,6 +34,7 @@ async function requireInvoice(kind: string) {
   try {
     await unwrap(api.POST('/api/invoice', { body: { transaction_id: props.transactionId, kind: kind as 'service' | 'product', done: false, number: '', notes: '' } }))
     await load()
+    emit('changed')
   } catch (e) {
     notifyError(e)
   }
@@ -58,6 +60,7 @@ async function save(invoice: Invoice) {
     editing.value = null
     notifySuccess('Nota atualizada')
     await load()
+    emit('changed')
   } catch (e) {
     notifyError(e)
   }
@@ -68,6 +71,7 @@ async function remove(invoice: Invoice) {
   try {
     await unwrap(api.DELETE('/api/invoice/{invoice_id}', { params: { path: { invoice_id: invoice.id! } } }))
     await load()
+    emit('changed')
   } catch (e) {
     notifyError(e)
   }
@@ -81,6 +85,7 @@ async function issue(invoice: Invoice) {
     const [r] = await unwrap(api.POST('/api/invoice/issue', { body: { ids: [invoice.id!] } }))
     r!.ok ? notifySuccess(r!.message) : notifyError(r!.message)
     await load()
+    emit('changed')
   } catch (e) {
     notifyError(e)
   } finally {
@@ -139,7 +144,7 @@ watch(() => props.transactionId, load, { immediate: true })
       <p v-if="invoice.done && invoice.file_waived && editing !== invoice.id" class="text-xs text-muted">Arquivo dispensado</p>
       <p v-if="invoice.error && !invoice.done && editing !== invoice.id" class="text-xs text-error">{{ invoice.error }}</p>
 
-      <AppAttachments target="invoice" :target-id="invoice.id!" :editable="editable" />
+      <AppAttachments target="invoice" :target-id="invoice.id!" :editable="editable" @changed="emit('changed')" />
     </div>
 
     <div v-if="editable && missingKinds.length" class="flex flex-wrap gap-2">

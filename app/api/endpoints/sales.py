@@ -72,7 +72,9 @@ from api.schemas.sales_dto import (
     MonthTaxParams,
     SetMonthTax,
 )
+from api.schemas.invoices_dto import PendingInvoiceOut
 from api.schemas.transactions_dto import TransactionOut
+from apps.finance import services as finance_services
 from apps.finance.exporter import XLSX_CONTENT_TYPE
 from apps.integrations import lookups
 from apps.sales import contract, contract_form, selectors, services
@@ -439,6 +441,12 @@ def delete_contract_template_endpoint(request, template_id: int):
 @require_permission('sales', CHANGE)
 def set_contract_signed_endpoint(request, sale_id: int, data: ContractSignedIn):
     return services.set_contract_signed_service(user=request.user, sale_id=sale_id, **data.dict())
+
+
+@router.get('/sale/{sale_id}/invoices', response=list[PendingInvoiceOut])
+@require_permission('transactions', VIEW)
+def list_sale_invoices_endpoint(request, sale_id: int):
+    return finance_services.sale_invoices_service(user=request.user, sale_id=sale_id)
 
 
 @router.get('/sale/{sale_id}/receivables', response=list[TransactionOut])

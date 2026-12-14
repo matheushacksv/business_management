@@ -8247,6 +8247,47 @@
     ]
    }
   },
+  "/api/sale/{sale_id}/invoices": {
+   "get": {
+    "operationId": "api_endpoints_sales_list_sale_invoices_endpoint",
+    "summary": "List Sale Invoices Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PendingInvoiceOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/sale/{sale_id}/receivables": {
    "get": {
     "operationId": "api_endpoints_sales_list_receivables_endpoint",
@@ -22089,6 +22130,10 @@
       "title": "Pending Reason",
       "type": "string"
      },
+     "has_attachment": {
+      "title": "Has Attachment",
+      "type": "boolean"
+     },
      "transaction_date": {
       "format": "date",
       "title": "Transaction Date",
@@ -22096,6 +22141,20 @@
      },
      "transaction_amount": {
       "title": "Transaction Amount",
+      "type": "string"
+     },
+     "transaction_reference": {
+      "title": "Transaction Reference",
+      "type": "string"
+     },
+     "sale_part": {
+      "enum": [
+       "deposit",
+       "down_payment",
+       "installment",
+       ""
+      ],
+      "title": "Sale Part",
       "type": "string"
      },
      "company_id": {
@@ -22151,8 +22210,11 @@
      "created_at",
      "updated_at",
      "pending_reason",
+     "has_attachment",
      "transaction_date",
      "transaction_amount",
+     "transaction_reference",
+     "sale_part",
      "company_id",
      "company_name",
      "contact_id",
