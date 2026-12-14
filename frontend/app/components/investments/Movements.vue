@@ -113,12 +113,15 @@ async function remove(m: Movement) {
           </p>
           <p v-if="m.notes || m.account_name" class="truncate text-xs text-dimmed">{{ [m.account_name, m.notes].filter(Boolean).join(' · ') }}</p>
         </div>
-        <UFieldGroup v-if="m.kind === 'application'" size="xs">
-          <UButton label="Caixa" :color="m.profit ? 'neutral' : 'primary'" :variant="m.profit ? 'outline' : 'solid'"
-                   :disabled="!canChange" @click="setProfit(m, false)" />
-          <UButton label="Lucros" :color="m.profit ? 'info' : 'neutral'" :variant="m.profit ? 'solid' : 'outline'"
-                   :disabled="!canChange" @click="setProfit(m, true)" />
-        </UFieldGroup>
+        <div v-if="m.kind !== 'balance'" class="flex flex-col items-end gap-1">
+          <UFieldGroup size="xs">
+            <UButton label="Caixa" :color="m.profit ? 'neutral' : 'primary'" :variant="m.profit ? 'outline' : 'solid'"
+                     :disabled="!canChange" @click="setProfit(m, false)" />
+            <UButton label="Lucros" :color="m.profit ? 'info' : 'neutral'" :variant="m.profit ? 'solid' : 'outline'"
+                     :disabled="!canChange" @click="setProfit(m, true)" />
+          </UFieldGroup>
+          <span v-if="m.kind === 'redemption'" class="text-xs text-dimmed">Resgate de lucros = distribuição aos sócios</span>
+        </div>
         <UButton v-if="canChange" icon="i-lucide-trash-2" color="neutral" variant="ghost" size="xs" aria-label="Excluir movimento" @click="remove(m)" />
       </div>
       <p v-if="!items.length" class="px-3 py-4 text-center text-muted">Nenhum movimento</p>

@@ -35,8 +35,10 @@ def _clean(fields: dict) -> dict:
 
 def position(inv: Investment, as_of: dt.date | None = None) -> dict:
     """Balance = last informed balance + applications − redemptions after it.
-    Yield = balance − (applied − redeemed)."""
-    applied = redeemed = balance = profit = ZERO  # profit: the share of the balance that came from profit applications
+    Yield = balance − (applied − redeemed).
+    Profit movements adjust the profit share directly; informed balances split yield proportionally,
+    and cash redemptions use company cash before taking any excess from profit."""
+    applied = redeemed = balance = profit = ZERO  # profit: the share of the balance set aside for the partners
     balance_date = None
     for m in inv.movements.all():  # prefetched, ordered by date
         if as_of and m.date > as_of:
@@ -50,9 +52,14 @@ def position(inv: Investment, as_of: dt.date | None = None) -> dict:
         if m.kind == MovementKind.REDEMPTION:
             redeemed += m.amount
             balance -= m.amount
-        else:
-            balance, balance_date = m.amount, m.date
-        # ponytail: yield and redemptions split in proportion to each share
+            if m.profit:
+                profit = max(profit - m.amount, ZERO)
+            else:
+                # Company cash is used first; only the excess reduces the profit share.
+                profit = min(profit, max(balance, ZERO))
+            continue
+        balance, balance_date = m.amount, m.date
+        # An informed balance changes both shares proportionally (the yield split).
         profit = profit * balance / before if before > 0 else ZERO
     gain = balance - (applied - redeemed)
     invested = applied - redeemed
@@ -152,8 +159,8 @@ def create_movement_service(
 def set_movement_profit_service(*, user: User, movement_id: int, profit: bool) -> Movement:
     m = Movement.objects.select_related('transaction__account').get(
         pk=movement_id, investment__company__in=list_companies_service(user=user))
-    if m.kind != MovementKind.APPLICATION:
-        raise ValidationError('Só aplicação é de caixa ou de lucros')
+    if m.kind not in (MovementKind.APPLICATION, MovementKind.REDEMPTION):
+        raise ValidationError('Só aplicação ou resgate é de caixa ou de lucros')
     with pghistory.context(user=user.pk):
         m.profit = profit
         m.save(update_fields=['profit'])
