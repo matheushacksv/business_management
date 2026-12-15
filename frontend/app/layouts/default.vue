@@ -63,6 +63,7 @@ const items = computed<NavigationMenuItem[][]>(() => {
   ])
 
   const settings = keep<NavigationMenuItem>([
+    can('automations') && { label: 'Automações', icon: 'i-lucide-workflow', to: '/automations', active: route.path.startsWith('/automations') },
     parent({ label: 'Cadastros', icon: 'i-lucide-folder-tree' }, ['/registers'], [
       can('contacts') && { label: 'Clientes e fornecedores', to: '/registers/contacts' },
       can('subgroups') && { label: 'Plano de contas', to: '/registers/subgroups' },

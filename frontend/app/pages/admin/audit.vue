@@ -12,6 +12,7 @@ const TARGETS: Record<string, string> = {
   transaction: 'Lançamento', invoice: 'Nota fiscal', sale: 'Venda', contact: 'Contato', company: 'Empresa',
   subgroup: 'Subgrupo', account: 'Conta', product: 'Produto', salesperson: 'Equipe', user: 'Usuário', attachment: 'Anexo',
   investment: 'Investimento', movement: 'Movimento de investimento', commission: 'Comissão', collectioncase: 'Processo jurídico',
+  automation: 'Automação',
 }
 const UNFILTERED = new Set(['attachment', 'collectioncase'])
 const targetOptions = Object.entries(TARGETS).filter(([k]) => !UNFILTERED.has(k)).map(([value, label]) => ({ value, label }))

@@ -14,6 +14,8 @@ from django.db import transaction
 from django.utils import timezone
 import pghistory
 
+from apps.automations.models import Trigger
+from apps.automations.triggers import fire_after_commit
 from apps.integrations.models import ZapSignConfig
 from apps.sales.models import ContractSignature, Sale, SignatureStatus, StatementSignature
 
@@ -95,7 +97,8 @@ def apply_client_signature(signature: ContractSignature, signers: list[dict]) ->
     signature.status = SignatureStatus.SIGNED
     signature.signed_at = signed_at
     signature.save(update_fields=['status', 'signed_at'])
-    Sale.objects.filter(pk=signature.sale_id, contract_signed_at__isnull=True).update(contract_signed_at=signed_at)
+    if Sale.objects.filter(pk=signature.sale_id, contract_signed_at__isnull=True).update(contract_signed_at=signed_at):
+        fire_after_commit(Trigger.CONTRACT_SIGNED, sale_id=signature.sale_id)
     return signed_at
 
 

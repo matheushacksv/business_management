@@ -17,6 +17,8 @@ class PipedriveConfig(models.Model):
 
     username = models.CharField(max_length=60, blank=True)
     password = models.CharField(max_length=128, blank=True)  # Django hash
+    api_token = models.CharField(max_length=200, blank=True)
+    company_domain = models.CharField(max_length=63, blank=True)
     user = models.ForeignKey('users.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     subgroup = models.ForeignKey('finance.SubGroup', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')  # receivables
 

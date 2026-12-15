@@ -18,7 +18,12 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => no
 
 // Settings
 const config = ref<components['schemas']['PipedriveConfigOut'] | null>(null)
-unwrap(api.GET('/api/integrations/pipedrive')).then(c => (config.value = c)).catch(notifyError)
+const pipedriveApi = reactive({ company_domain: '', api_token: '' })
+const savingPipedriveApi = ref(false)
+unwrap(api.GET('/api/integrations/pipedrive')).then((c) => {
+  config.value = c
+  pipedriveApi.company_domain = c.company_domain
+}).catch(notifyError)
 const revenueSubgroups = computed(() => (lookups.cache.value.subgroups ?? [])
   .filter(s => INFLOW_GROUPS.includes(s.group))
   .map(s => ({ label: s.name, value: s.id!, description: lookups.groupLabel(s.group) })))
@@ -28,6 +33,24 @@ async function saveSubgroup(subgroupId: number | undefined) {
     notifySuccess('Salvo')
   } catch (e) {
     notifyError(e)
+  }
+}
+
+async function savePipedriveApi() {
+  savingPipedriveApi.value = true
+  try {
+    const updated = await unwrap(api.PUT('/api/integrations/pipedrive', { body: {
+      company_domain: pipedriveApi.company_domain,
+      api_token: pipedriveApi.api_token || undefined,
+    } }))
+    config.value = updated
+    pipedriveApi.company_domain = updated.company_domain
+    pipedriveApi.api_token = ''
+    notifySuccess('Salvo')
+  } catch (e) {
+    notifyError(e)
+  } finally {
+    savingPipedriveApi.value = false
   }
 }
 
@@ -165,6 +188,18 @@ const columns: TableColumn<Event>[] = [
       </div>
       <UButton label="Copiar modelo do JSON" icon="i-lucide-braces" color="neutral" variant="outline" size="sm" class="mt-4"
                @click="copy(BODY_TEMPLATE)" />
+      <form v-if="config" class="mt-5 grid gap-4 border-t border-muted pt-5 md:grid-cols-2" @submit.prevent="savePipedriveApi">
+        <UFormField label="Domínio da conta Pipedrive">
+          <UInput v-model="pipedriveApi.company_domain" placeholder="empresa.pipedrive.com" maxlength="100" class="w-full" />
+        </UFormField>
+        <UFormField label="Token da API do Pipedrive">
+          <UInput v-model="pipedriveApi.api_token" type="password" autocomplete="new-password" maxlength="200"
+                  :placeholder="config.has_api_token ? 'Token configurado' : 'Informe o token'" class="w-full" />
+        </UFormField>
+        <div>
+          <UButton type="submit" label="Salvar configuração da API" :loading="savingPipedriveApi" />
+        </div>
+      </form>
     </SPanel>
     <IntegrationsKiwify v-else-if="tab === 'kiwify'" />
     <IntegrationsAsaas v-else-if="tab === 'asaas'" />

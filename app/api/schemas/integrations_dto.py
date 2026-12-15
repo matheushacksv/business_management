@@ -13,14 +13,22 @@ class PipedriveConfigOut(Schema):
     username: str
     user_email: str | None = None
     subgroup_id: int | None
+    company_domain: str
+    has_api_token: bool
 
     @staticmethod
     def resolve_user_email(obj) -> str | None:
         return obj.user.email if obj.user else None
 
+    @staticmethod
+    def resolve_has_api_token(obj) -> bool:
+        return bool(obj.api_token)
+
 
 class PipedriveConfigIn(Schema):
-    subgroup_id: int | None
+    subgroup_id: int | None = None
+    company_domain: str | None = Field(None, max_length=100)
+    api_token: str | None = Field(None, max_length=200)
 
 
 class KiwifyConfigOut(Schema):

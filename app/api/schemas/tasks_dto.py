@@ -70,6 +70,7 @@ class TaskOut(Schema):
     done: bool
     done_at: dt.datetime | None
     created_by_name: str | None = None
+    assignee_id: int | None = None
     created_at: dt.datetime
     checklist_total: int
     checklist_done: int

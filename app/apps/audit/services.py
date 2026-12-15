@@ -9,6 +9,8 @@ from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, Validat
 from django.db import models
 
 from apps.attachments.services import TARGETS as ATTACHMENT_TARGETS
+from apps.automations.models import Automation
+from apps.automations.services import get_automation_service
 from apps.companies.services import get_company_service, list_companies_service
 from apps.finance.models import Account, SubGroup
 from apps.finance.services import get_account_service, get_subgroup_service
@@ -29,6 +31,8 @@ class Target:
 
 TARGETS: dict[str, Target] = {
     **{name: Target(t.model, t.module, t.get) for name, t in ATTACHMENT_TARGETS.items()},
+    'automation': Target(Automation, 'automations',
+                         lambda user, pk: get_automation_service(user=user, automation_id=pk)),
     'company': Target(django_apps.get_model('companies', 'Company'), 'companies',
                       lambda user, pk: get_company_service(user=user, company_id=pk)),
     'subgroup': Target(SubGroup, 'subgroups', lambda user, pk: get_subgroup_service(subgroup_id=pk)),

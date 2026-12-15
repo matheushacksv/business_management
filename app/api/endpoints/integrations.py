@@ -14,10 +14,9 @@ from api.schemas.integrations_dto import (
     KiwifyConfigIn, KiwifyConfigOut,
 )
 from apps.companies.models import Company
-from apps.finance.models import SubGroup
 from apps.finance.services import _check_refs
 from apps.integrations import api4com, asaas, asaas_reconcile, bling, kiwify, meta_ads, openwa, services, zapsign
-from apps.integrations.models import AsaasConfig, BlingConfig, Call, KiwifyConfig, MetaAdsConfig, PhoneLine, PipedriveConfig, WebhookEvent, WhatsAppConfig, ZapSignConfig
+from apps.integrations.models import AsaasConfig, BlingConfig, Call, KiwifyConfig, MetaAdsConfig, PhoneLine, WebhookEvent, WhatsAppConfig, ZapSignConfig
 from apps.users.permissions import CHANGE, VIEW, check_permission, require_permission
 
 router = Router(tags=['Integrations'])
@@ -47,18 +46,13 @@ def pipedrive_deal_webhook(request):
 @router.get('/integrations/pipedrive', response=PipedriveConfigOut)
 @require_permission('users', VIEW)
 def get_pipedrive_config(request):
-    return PipedriveConfig.get()
+    return services.get_pipedrive_config_service(user=request.user)
 
 
 @router.put('/integrations/pipedrive', response=PipedriveConfigOut)
 @require_permission('users', CHANGE)
 def update_pipedrive_config(request, data: PipedriveConfigIn):
-    config = PipedriveConfig.get()
-    if data.subgroup_id is not None:
-        SubGroup.objects.get(pk=data.subgroup_id)
-    config.subgroup_id = data.subgroup_id
-    config.save()
-    return config
+    return services.update_pipedrive_config_service(user=request.user, **data.model_dump(exclude_unset=True))
 
 
 # Kiwify: HMAC-SHA1 of the raw body in ?signature=; processing errors stay on the event and still return 200

@@ -15,6 +15,8 @@ from django.utils import timezone
 from django.db.models.functions import Coalesce, Greatest, TruncDate, TruncMonth
 
 from apps.attachments.models import Attachment
+from apps.automations.models import Trigger
+from apps.automations.triggers import fire_after_commit
 from apps.companies.models import MonthlyTax
 from apps.companies.services import list_companies_service
 from apps.finance.models import Account, Contact, SalePart, SubGroup, Transaction, TransactionSeries, TransactionStatus, TransactionType
@@ -249,6 +251,9 @@ def create_sale_service(*, user: User, company_id: int, date: dt.date, amount: D
             _sync_role_commissions(sale, {field: None for field, *_ in ROLES}, commission_values)
             if receivables:
                 generate_receivables_service(user=user, sale_id=sale.pk, **receivables)
+            fire_after_commit(Trigger.SALE_CREATED, sale_id=sale.pk)
+            if sale.contract_signed_at:
+                fire_after_commit(Trigger.CONTRACT_SIGNED, sale_id=sale.pk)
     except IntegrityError:
         raise ValidationError('Invalid sale')
     if receivables and warnings is not None:
@@ -343,10 +348,15 @@ def update_sale_service(*, user: User, sale_id: int, **fields) -> Sale:
         setattr(sale, field, value)
     try:
         with transaction.atomic(), pghistory.context(user=user.pk):
+            first_signature = bool(fields.get('contract_signed_at')) and _sales_for(user).select_for_update().get(
+                pk=sale_id,
+            ).contract_signed_at is None
             sale.save(update_fields=[*fields, 'updated_at'])
             if add_on_ids is not None:
                 sale.add_ons.set(add_on_ids)
             _sync_role_commissions(sale, previous)
+            if first_signature:
+                fire_after_commit(Trigger.CONTRACT_SIGNED, sale_id=sale_id)
     except IntegrityError:
         raise ValidationError('Invalid sale')
     if contact_changed and sale.contact_id:  # a contact set later: the form goes out once it has a phone
@@ -1042,10 +1052,13 @@ def contract_signed_file_service(*, user: User, sale_id: int) -> str:
 
 def set_contract_signed_service(*, user: User, sale_id: int, signed_on: dt.date | None) -> Sale:
     """Contract signed on paper: the date it was signed (None = not signed)."""
-    sale = _sales_for(user).get(pk=sale_id)
-    sale.contract_signed_at = timezone.make_aware(dt.datetime.combine(signed_on, dt.time.min)) if signed_on else None
     with transaction.atomic(), pghistory.context(user=user.pk):
+        sale = _sales_for(user).select_for_update(of=('self',)).get(pk=sale_id)
+        first_signature = sale.contract_signed_at is None and signed_on is not None
+        sale.contract_signed_at = timezone.make_aware(dt.datetime.combine(signed_on, dt.time.min)) if signed_on else None
         sale.save(update_fields=['contract_signed_at', 'updated_at'])
+        if first_signature:
+            fire_after_commit(Trigger.CONTRACT_SIGNED, sale_id=sale.pk)
     return get_sale_service(user=user, sale_id=sale_id)
 
 

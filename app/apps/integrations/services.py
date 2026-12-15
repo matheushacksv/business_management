@@ -16,8 +16,9 @@ from pydantic import BaseModel, ValidationError as PydanticError, field_validato
 
 from apps.companies.models import Company
 from apps.companies.services import normalize_cnpj
-from apps.finance.models import Contact, ContactKind
+from apps.finance.models import Contact, ContactKind, SubGroup
 from apps.finance.services import customer_missing, parse_amount
+from apps.integrations import pipedrive_api
 from apps.integrations.lookups import plain
 from apps.integrations.meta_ads import extract_ad_id
 from apps.integrations.models import EventStatus, PipedriveConfig, WebhookEvent
@@ -25,7 +26,30 @@ from apps.sales.contract_form import send_form_automatically
 from apps.sales.models import AddOn, CommissionKind, Plan, Product, Sale, Salesperson
 from apps.sales.services import create_commission_service, create_sale_service, generate_receivables_service
 from apps.users.models import User
+from apps.users.permissions import CHANGE, VIEW, check_permission
 
+
+def get_pipedrive_config_service(*, user: User) -> PipedriveConfig:
+    check_permission(user, 'users', VIEW)
+    return PipedriveConfig.get()
+
+
+def update_pipedrive_config_service(*, user: User, **fields) -> PipedriveConfig:
+    check_permission(user, 'users', CHANGE)
+    if fields.get('subgroup_id') is not None:
+        SubGroup.objects.get(pk=fields['subgroup_id'])
+    if fields.get('company_domain') is None:
+        fields.pop('company_domain', None)
+    else:
+        fields['company_domain'] = pipedrive_api.normalize_domain(fields['company_domain'])
+    api_token = (fields.pop('api_token', None) or '').strip()
+    if api_token:
+        fields['api_token'] = api_token
+    config = PipedriveConfig.get()
+    for key, value in fields.items():
+        setattr(config, key, value)
+    config.save(update_fields=fields)
+    return config
 
 
 # Credentials (HTTP Basic, set on the Pipedrive automation)
@@ -35,7 +59,7 @@ def generate_credentials_service(*, user: User) -> tuple[str, str]:
     config = PipedriveConfig.get()
     username, password = f'pipedrive-{secrets.token_hex(3)}', secrets.token_urlsafe(24)
     config.username, config.password, config.user = username, make_password(password), user
-    config.save()
+    config.save(update_fields=['username', 'password', 'user'])
     return username, password
 
 
