@@ -1,3 +1,9 @@
+"""Action editor fields and validation rules.
+
+`visible_if` lists parameter values that must all match for a field to apply.
+`depends_on` names the parameter that supplies the context for a field's choices.
+"""
+
 from apps.automations.models import Trigger
 from apps.tasks.models import Priority
 
@@ -33,10 +39,14 @@ OPERATORS_BY_TYPE = {
 }
 
 
-def _param(key, label, type_, required=False, *, options=()):
+def _param(key, label, type_, required=False, *, options=(), visible_if=None, depends_on=None):
     spec = {'key': key, 'label': label, 'type': type_, 'required': required}
     if options:
         spec['options'] = [{'value': value, 'label': label} for value, label in options]
+    if visible_if:
+        spec['visible_if'] = visible_if
+    if depends_on:
+        spec['depends_on'] = depends_on
     return spec
 
 
@@ -75,8 +85,12 @@ ACTIONS = {
         _param('admins', 'Administradores', 'boolean'),
     )),
     'system.whatsapp': ('Enviar WhatsApp', (
-        _param('to', 'Destino (cliente ou telefone)', 'text', True),
-        _param('text', 'Mensagem', 'template', True),
+        _param('session', 'Número do WhatsApp', 'whatsapp_session', True),
+        _param('target', 'Destino', 'select', True, options=[('customer', 'Cliente'), ('phone', 'Telefone'), ('group', 'Grupo')]),
+        _param('phone', 'Telefone', 'template', True, visible_if={'target': 'phone'}),
+        _param('group_id', 'Grupo', 'whatsapp_group', True, visible_if={'target': 'group'}, depends_on='session'),
+        _param('text', 'Mensagem', 'template'),
+        _param('sticker_id', 'Figurinha', 'sticker'),
     )),
 }
 

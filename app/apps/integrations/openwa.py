@@ -1,7 +1,9 @@
-"""OpenWA (self-hosted WhatsApp gateway): text messages from a session (a linked number) to a person or a group.
+"""OpenWA (self-hosted WhatsApp gateway): sessions, groups, and text and sticker delivery.
 API: POST /api/sessions/{session}/messages/send-text {chatId, text} and GET /api/sessions/{session}/contacts/check/{number}
 (`{exists, whatsappId}`), header `X-API-Key`. Chat ids: `<digits>@c.us` (person), `<id>@g.us` (group)."""
 
+import base64
+import hashlib
 import json
 import re
 import urllib.error
@@ -9,6 +11,7 @@ import urllib.parse
 import urllib.request
 from http.client import HTTPException
 
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 
 from apps.integrations.errors import RetryableIntegrationError
@@ -17,12 +20,15 @@ from apps.integrations.models import WhatsAppConfig
 TIMEOUT = 20
 
 
-def _request(config: WhatsAppConfig, method: str, session: str, path: str, body: dict | None = None) -> dict:
+def _request(config: WhatsAppConfig, method: str, session: str | None, path: str, body: dict | None = None) -> dict | list:
     if not (config.base_url and config.api_key):
         raise ValidationError('WhatsApp não configurado')
-    if not session:
+    if session == '' or (session is None and path):
         raise ValidationError('Sessão do WhatsApp não configurada')
-    url = f'{config.base_url.rstrip("/")}/api/sessions/{urllib.parse.quote(session, safe="")}{path}'
+    url = f'{config.base_url.rstrip("/")}/api/sessions'
+    if session is not None:
+        url += '/' + urllib.parse.quote(session, safe='')
+    url += path
     req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None, headers={
         'X-API-Key': config.api_key, 'Content-Type': 'application/json', 'User-Agent': 'gestao-empresarial'})
     try:
@@ -46,6 +52,29 @@ def _request(config: WhatsAppConfig, method: str, session: str, path: str, body:
 
 def send_text(session: str, chat_id: str, text: str) -> None:
     _request(WhatsAppConfig.get(), 'POST', session, '/messages/send-text', {'chatId': chat_id, 'text': text})
+
+
+def send_sticker(session: str, chat_id: str, webp_bytes: bytes) -> None:
+    _request(WhatsAppConfig.get(), 'POST', session, '/messages/send-sticker', {
+        'chatId': chat_id, 'base64': base64.b64encode(webp_bytes).decode('ascii'), 'mimetype': 'image/webp',
+    })
+
+
+def _list(config, session, path):
+    items = _request(config, 'GET', session, path)
+    if not isinstance(items, list) or any(not isinstance(item, dict) or not item.get('id') for item in items):
+        raise ValidationError('O WhatsApp retornou uma lista inválida.')
+    return items
+
+
+def list_sessions() -> list[dict]:
+    return _list(WhatsAppConfig.get(), None, '')
+
+
+def list_groups(session: str) -> list[dict]:
+    config = WhatsAppConfig.get()
+    fingerprint = hashlib.sha256(json.dumps([config.base_url, config.api_key, session]).encode()).hexdigest()
+    return cache.get_or_set(f'openwa:groups:{fingerprint}', lambda: _list(config, session, '/groups'), 300)
 
 
 def _digits(phone: str) -> str:

@@ -2,7 +2,7 @@
 import type { CatalogParam } from '~/composables/useAutomations'
 
 // One action parameter, rendered by catalog `type`. Empty value = undefined (key dropped by the parent).
-const props = defineProps<{ param: CatalogParam }>()
+const props = defineProps<{ param: CatalogParam; dependency?: string; readonly?: boolean }>()
 const model = defineModel<any>()
 
 const { catalog } = useAutomationCatalog()
@@ -70,6 +70,11 @@ const numberValue = computed({
 
     <USelectMenu v-else-if="param.type === 'select'" :model-value="model" :items="param.options ?? []" value-key="value"
                  clear placeholder="Selecione" class="w-full" @update:model-value="model = clean($event)" />
+
+    <AutomationsWhatsAppField v-else-if="param.type === 'whatsapp_session' || param.type === 'whatsapp_group'"
+                             v-model="model" :kind="param.type" :session="dependency" :readonly="readonly" />
+
+    <AutomationsStickerPicker v-else-if="param.type === 'sticker'" v-model="model" :readonly="readonly" />
 
     <USwitch v-else-if="param.type === 'boolean'" :model-value="!!model" @update:model-value="model = $event ? true : undefined" />
 

@@ -16448,6 +16448,220 @@
     ]
    }
   },
+  "/api/automations/whatsapp/sessions": {
+   "get": {
+    "operationId": "api_endpoints_automations_whatsapp_sessions",
+    "summary": "Whatsapp Sessions",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/WhatsAppSessionOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Automations"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/automations/whatsapp/sessions/{session_id}/groups": {
+   "get": {
+    "operationId": "api_endpoints_automations_whatsapp_groups",
+    "summary": "Whatsapp Groups",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "session_id",
+      "schema": {
+       "title": "Session Id",
+       "type": "string"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/WhatsAppGroupOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Automations"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/automations/stickers": {
+   "get": {
+    "operationId": "api_endpoints_automations_list_stickers",
+    "summary": "List Stickers",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/AutomationStickerOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Automations"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "post": {
+    "operationId": "api_endpoints_automations_upload_sticker",
+    "summary": "Upload Sticker",
+    "parameters": [],
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AutomationStickerOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Automations"
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "title": "MultiPartBodyParams",
+        "type": "object",
+        "properties": {
+         "name": {
+          "title": "Name",
+          "type": "string"
+         },
+         "file": {
+          "format": "binary",
+          "title": "File",
+          "type": "string"
+         }
+        },
+        "required": [
+         "name",
+         "file"
+        ]
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/automations/stickers/{sticker_id}": {
+   "delete": {
+    "operationId": "api_endpoints_automations_delete_sticker",
+    "summary": "Delete Sticker",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sticker_id",
+      "schema": {
+       "title": "Sticker Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No Content"
+     }
+    },
+    "tags": [
+     "Automations"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/automations/stickers/{sticker_id}/image": {
+   "get": {
+    "operationId": "api_endpoints_automations_sticker_image",
+    "summary": "Sticker Image",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sticker_id",
+      "schema": {
+       "title": "Sticker Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    },
+    "tags": [
+     "Automations"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/automations/{automation_id}": {
    "get": {
     "operationId": "api_endpoints_automations_get_automation",
@@ -35169,7 +35383,10 @@
        "pipedrive_user",
        "sector",
        "checklist",
-       "boolean"
+       "boolean",
+       "whatsapp_session",
+       "whatsapp_group",
+       "sticker"
       ],
       "title": "Type",
       "type": "string"
@@ -35191,6 +35408,31 @@
        }
       ],
       "title": "Options"
+     },
+     "visible_if": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Visible If"
+     },
+     "depends_on": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Depends On"
      }
     },
     "required": [
@@ -35311,6 +35553,98 @@
      "name"
     ],
     "title": "PipedriveActivityTypeOut",
+    "type": "object"
+   },
+   "WhatsAppSessionOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "phone": {
+      "title": "Phone",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "connected": {
+      "title": "Connected",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "phone",
+     "status",
+     "label",
+     "connected"
+    ],
+    "title": "WhatsAppSessionOut",
+    "type": "object"
+   },
+   "WhatsAppGroupOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "WhatsAppGroupOut",
+    "type": "object"
+   },
+   "AutomationStickerOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "created_by_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created By Id"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "created_by_id",
+     "created_at"
+    ],
+    "title": "AutomationStickerOut",
     "type": "object"
    },
    "AutomationActiveIn": {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Right-hand panel: edits the data of the selected node, generated from the catalog.
 type Rule = { field?: string; op?: string; value?: any }
-const props = defineProps<{ node: { id: string; type: string; data: Record<string, any> } }>()
+const props = defineProps<{ node: { id: string; type: string; data: Record<string, any> }; readonly?: boolean }>()
 const emit = defineEmits<{ update: [data: Record<string, any>]; remove: [] }>()
 
 const { catalog, action: actionDef, field: fieldDef } = useAutomationCatalog()
@@ -27,10 +27,31 @@ const modeItems = [{ label: 'Todas (E)', value: 'all' }, { label: 'Qualquer (OU)
 // Action
 const def = computed(() => actionDef(data.value.action))
 const params = computed<Record<string, any>>(() => data.value.params ?? {})
+const legacyDestination = computed(() => data.value.action === 'system.whatsapp' ? whatsappDestination(params.value) : undefined)
+const displayedParams = computed(() => {
+  const destination = legacyDestination.value
+  return destination?.legacy ? { ...params.value, target: destination.target, phone: destination.phone } : params.value
+})
+const visibleParams = computed(() => def.value?.params.filter(p =>
+  Object.entries(p.visible_if ?? {}).every(([key, value]) => displayedParams.value[key] === value),
+) ?? [])
+
 function setParam(key: string, value: any) {
+  if (props.readonly) return
   const next = { ...params.value }
+  if (legacyDestination.value?.legacy && ['session', 'target', 'phone'].includes(key)) {
+    next.target = displayedParams.value.target
+    if (displayedParams.value.phone) next.phone = displayedParams.value.phone
+    delete next.to
+  }
   if (value === undefined) delete next[key]
   else next[key] = value
+  for (const param of def.value?.params ?? []) {
+    if ((param.depends_on === key && params.value[key] !== value)
+        || Object.entries(param.visible_if ?? {}).some(([field, expected]) => next[field] !== expected)) {
+      delete next[param.key]
+    }
+  }
   patch({ params: next })
 }
 const title = computed(() => ({
@@ -97,8 +118,9 @@ const waitAmount = computed({
 
     <template v-else-if="node.type === 'action'">
       <p v-if="!def" class="text-sm text-muted">Ação desconhecida.</p>
-      <AutomationsParamField v-for="p in def?.params ?? []" :key="`${node.id}-${p.key}`" :param="p"
-                             :model-value="params[p.key]" @update:model-value="setParam(p.key, $event)" />
+      <AutomationsParamField v-for="p in visibleParams" :key="`${node.id}-${p.key}`" :param="p" :readonly="readonly"
+                             :dependency="p.depends_on ? displayedParams[p.depends_on] : undefined"
+                             :model-value="displayedParams[p.key]" @update:model-value="setParam(p.key, $event)" />
     </template>
   </div>
 </template>

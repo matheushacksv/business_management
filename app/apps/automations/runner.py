@@ -8,7 +8,7 @@ from django.db import transaction
 from django.tasks import task
 from django.utils import timezone
 
-from apps.automations.actions import execute_action
+from apps.automations.actions import WhatsAppStickerRetry, execute_action
 from apps.automations.graph import condition_matches
 from apps.automations.models import AutomationRun, AutomationRunStep, NodeType, RunStatus
 from apps.integrations.errors import RetryableIntegrationError
@@ -52,8 +52,9 @@ def _failure(run, node, exc):
     else:
         logger.exception('Automation run %s failed at node %s', run.pk, node['id'])
         message = 'Falha inesperada ao executar o nó.'
+    output = {'whatsapp_text_destination': exc.destination} if isinstance(exc, WhatsAppStickerRetry) else {}
     step = AutomationRunStep.objects.create(
-        run=run, node_id=node['id'], type=node['type'], status=RunStatus.FAILED, error=message,
+        run=run, node_id=node['id'], type=node['type'], status=RunStatus.FAILED, error=message, output=output,
     )
     if retryable:
         attempt = run.steps.filter(node_id=step.node_id, status=RunStatus.FAILED).count()
@@ -76,7 +77,7 @@ def _execute_node(run, node, outgoing):
         with transaction.atomic():
             if kind == NodeType.ACTION:
                 with pghistory.context(source='automation', user=run.automation.created_by_id):
-                    status, output = execute_action(run=run, data=data)
+                    status, output = execute_action(run=run, node_id=node_id, data=data)
             elif kind == NodeType.CONDITION:
                 branch = 'yes' if condition_matches(run.context, data) else 'no'
                 output = {'branch': branch}

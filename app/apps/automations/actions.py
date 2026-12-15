@@ -3,9 +3,10 @@ from datetime import timedelta
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from apps.automations.graph import EXACT_TEMPLATE, context_value, empty, render_template
-from apps.automations.models import RunStatus, Trigger
+from apps.automations.graph import EXACT_TEMPLATE, context_value, empty, render_template, whatsapp_legacy_destination
+from apps.automations.models import AutomationSticker, RunStatus, Trigger
 from apps.integrations import openwa, pipedrive_api
+from apps.integrations.errors import RetryableIntegrationError
 from apps.integrations.models import WhatsAppConfig
 from apps.notifications.services import notify_admins_service, notify_users_service
 from apps.tasks.models import Priority, Sector
@@ -62,19 +63,61 @@ def _notify(params, render):
     return {'recipients': count}
 
 
-def _whatsapp(run, params, render):
-    target = params['to'].strip()
-    phone = run.context['customer']['phone'] if target == 'customer' else target
-    if not phone:
-        raise ValidationError('O cliente da venda está sem telefone.')
-    config = WhatsAppConfig.get()
-    session = config.signature_session if run.trigger == Trigger.CONTRACT_SIGNED else config.form_session
-    session = session or config.form_session or config.signature_session
+class WhatsAppStickerRetry(RetryableIntegrationError):
+    def __init__(self, messages, *, session, chat_id):
+        super().__init__(messages)
+        self.destination = {'session': session, 'chat_id': chat_id}
+
+
+def _whatsapp(run, node_id, params, render):
+    legacy = whatsapp_legacy_destination(params)
+    target, phone = legacy or (params['target'], params.get('phone'))
+    session = (params.get('session') or '').strip()
     if not session:
-        raise ValidationError('Sessão do WhatsApp não configurada.')
-    text = _required_text(render(params['text']), 'Mensagem')
-    chat_id = openwa.chat_id_for_phone(session, phone)
-    openwa.send_text(session, chat_id, text)
+        config = WhatsAppConfig.get()
+        preferred = config.signature_session if run.trigger == Trigger.CONTRACT_SIGNED else config.form_session
+        session = preferred or config.form_session or config.signature_session
+        if not session:
+            raise ValidationError('Sessão do WhatsApp não configurada.')
+
+    sticker_id = params.get('sticker_id')
+    sticker_bytes = None
+    if sticker_id:
+        sticker = AutomationSticker.objects.filter(pk=sticker_id).first()
+        if sticker is None:
+            raise ValidationError('Figurinha não encontrada.')
+        with sticker.file.open('rb') as image:
+            sticker_bytes = image.read()
+    text = render(params.get('text') or '').strip()
+    if not text and sticker_bytes is None:
+        _required_text(text, 'Mensagem')
+
+    destination = None
+    if text and sticker_bytes is not None:
+        previous = run.steps.filter(node_id=node_id, status=RunStatus.FAILED).last()
+        destination = previous.output.get('whatsapp_text_destination') if previous else None
+    if destination:
+        session, chat_id = destination['session'], destination['chat_id']
+    else:
+        if target == 'group':
+            chat_id = params['group_id']
+        else:
+            if target == 'customer':
+                phone = run.context['customer']['phone']
+                if not phone:
+                    raise ValidationError('O cliente da venda está sem telefone.')
+            elif not legacy:
+                phone = _required_text(render(phone), 'Telefone')
+            chat_id = openwa.chat_id_for_phone(session, phone)
+        if text:
+            openwa.send_text(session, chat_id, text)
+    if sticker_bytes is not None:
+        try:
+            openwa.send_sticker(session, chat_id, sticker_bytes)
+        except RetryableIntegrationError as exc:
+            if text:
+                raise WhatsAppStickerRetry(exc.messages, session=session, chat_id=chat_id) from exc
+            raise
     return {}
 
 
@@ -97,7 +140,7 @@ def _pipedrive(kind, deal_id, params, context, render):
     return pipedrive_api.update_field(deal_id=deal_id, field_key=params['field_key'], value=value)
 
 
-def execute_action(*, run, data):
+def execute_action(*, run, node_id, data):
     kind = data['action']
     # Optional fields may be blank in a canvas form.
     params = {key: value for key, value in data['params'].items() if key == 'value' or not empty(value)}
@@ -115,5 +158,5 @@ def execute_action(*, run, data):
     elif kind == 'system.notify':
         output = _notify(params, render)
     else:
-        output = _whatsapp(run, params, render)
+        output = _whatsapp(run, node_id, params, render)
     return RunStatus.SUCCEEDED, output

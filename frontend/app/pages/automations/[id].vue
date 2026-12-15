@@ -328,7 +328,7 @@ async function runTest() {
             <AutomationsRunsPanel v-show="panel === 'runs'" v-model:selected="selectedRun" :automation-id="id"
                                   :node-label="nodeLabel" :version="runsVersion" class="h-full" />
             <template v-if="panel === 'node'">
-              <AutomationsNodeForm v-if="selectedNode" :key="selectedNode.id" :node="selectedNode as any"
+              <AutomationsNodeForm v-if="selectedNode" :key="selectedNode.id" :node="selectedNode as any" :readonly="readonly"
                                    @update="updateNode" @remove="removeNode" />
               <p v-else class="p-4 text-sm text-muted">Selecione um bloco no canvas para editar.</p>
             </template>

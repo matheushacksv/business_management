@@ -10,7 +10,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from apps.automations.catalog import ACTIONS, FIELDS, OPERATORS_BY_TYPE
-from apps.automations.models import NodeType, Trigger
+from apps.automations.models import AutomationSticker, NodeType, Trigger
 
 
 WAIT_UNITS = ('minutes', 'hours', 'days')
@@ -111,8 +111,12 @@ def _valid_param(value, spec):
         except OverflowError:
             return False
         return True
-    if kind in ('stage', 'pipedrive_user', 'user', 'sector'):
+    if kind in ('stage', 'pipedrive_user', 'user', 'sector', 'sticker'):
         return _positive_id(value)
+    if kind == 'whatsapp_session':
+        return _valid_id(value) and value == value.strip()
+    if kind == 'whatsapp_group':
+        return _valid_id(value) and re.fullmatch(r'[^@\s]+@g\.us', value) is not None
     if kind == 'users':
         return isinstance(value, list) and all(_positive_id(item) for item in value)
     if kind == 'checklist':
@@ -125,6 +129,13 @@ def _valid_param(value, spec):
     return isinstance(value, str)
 
 
+def whatsapp_legacy_destination(params):
+    to = params.get('to')
+    if empty(params.get('target')) and isinstance(to, str) and (to := to.strip()):
+        return ('customer', None) if to == 'customer' else ('phone', to)
+    return None
+
+
 def _action_data(data, *, complete):
     kind = data.get('action')
     if not complete and empty(kind):
@@ -134,7 +145,13 @@ def _action_data(data, *, complete):
     params = data.get('params', {})
     if not isinstance(params, dict):
         raise ValidationError('Os parâmetros da ação devem ser um objeto.')
+    legacy = whatsapp_legacy_destination(params) if kind == 'system.whatsapp' else None
+    if legacy:
+        target, phone = legacy
+        params = {**params, 'target': target, 'phone': phone}
     for spec in ACTIONS[kind][1]:
+        if any(params.get(key) != expected for key, expected in spec.get('visible_if', {}).items()):
+            continue
         key, label = spec['key'], spec['label']
         value = params.get(key)
         if key == 'value' and key in params and not isinstance(value, str):
@@ -143,8 +160,9 @@ def _action_data(data, *, complete):
             if isinstance(value, list) and all(_positive_id(item) for item in value):
                 continue
             raise ValidationError(f'Valor inválido para o parâmetro “{label}”.')
-        if empty(value) and not (key == 'value' and value == ''):
-            if complete and spec['required']:
+        blank = empty(value) or (kind == 'system.whatsapp' and isinstance(value, str) and not value.strip())
+        if blank and not (key == 'value' and value == ''):
+            if complete and spec['required'] and not (legacy and key == 'session'):
                 raise ValidationError(f'Informe o parâmetro “{label}”.')
             continue
         if not _valid_param(value, spec):
@@ -156,14 +174,20 @@ def _action_data(data, *, complete):
                         raise ValidationError(f'Campo de modelo desconhecido: {field}.')
     if kind == 'system.notify' and complete and bool(params.get('admins')) == bool(params.get('user_ids')):
         raise ValidationError('Selecione os usuários ou os administradores para a notificação.')
+    if kind == 'system.whatsapp':
+        sticker_id = params.get('sticker_id')
+        if complete and not (str(params.get('text') or '').strip() or sticker_id):
+            raise ValidationError('Informe uma mensagem ou selecione uma figurinha.')
+        return sticker_id if not empty(sticker_id) else None
 
 
-def validate_graph(*, graph, trigger, active):
+def validate_graph(*, graph, trigger, active, lock_stickers=False):
     if trigger not in Trigger.values:
         raise ValidationError('Gatilho inválido.')
     if not isinstance(graph, dict) or not isinstance(graph.get('nodes'), list) or not isinstance(graph.get('edges'), list):
         raise ValidationError('O fluxo deve conter listas de nós e conexões.')
     nodes = {}
+    sticker_ids = set()
     root = None
     for node in graph['nodes']:
         if not isinstance(node, dict) or not _valid_id(node.get('id')):
@@ -204,7 +228,16 @@ def validate_graph(*, graph, trigger, active):
             if active and empty(unit):
                 raise ValidationError('Selecione uma unidade de espera.')
         else:
-            _action_data(data, complete=active)
+            sticker_id = _action_data(data, complete=active)
+            if sticker_id is not None:
+                sticker_ids.add(sticker_id)
+
+    if sticker_ids:
+        stickers = AutomationSticker.objects.filter(pk__in=sticker_ids).order_by('pk')
+        if lock_stickers:
+            stickers = stickers.select_for_update()
+        if set(stickers.values_list('pk', flat=True)) != sticker_ids:
+            raise ValidationError('Figurinha não encontrada.')
 
     outgoing = defaultdict(list)
     sorter = TopologicalSorter({node_id: () for node_id in nodes})
