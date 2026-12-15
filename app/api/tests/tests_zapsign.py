@@ -2,12 +2,19 @@ import base64
 import io
 import json
 import urllib.error
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
+from django.core.exceptions import ValidationError
+from django.core.management import call_command
+from django.utils import timezone
+
 from api.tests.tests_commissions import Base
+from apps.companies.models import Company
 from apps.integrations.models import ZapSignConfig
-from apps.sales.models import Salesperson, SignatureStatus, StatementSignature
+from apps.sales import services
+from apps.sales.models import ContractSignature, Sale, Salesperson, SignatureStatus, StatementSignature
+from apps.users.models import Role, User
 
 
 class Response:
@@ -238,9 +245,10 @@ class ZapSignStatementTests(Base):
 
     def test_webhook_signed_only_when_status_signed(self):
         self.send()
-        self.assertEqual(self.webhook({'event_type': 'doc_signed', 'token': 'doc1', 'status': 'pending'}).status_code, 200)
-        self.assertEqual(StatementSignature.objects.get().status, SignatureStatus.PENDING)
         signers = [{'token': 'sig1', 'status': 'signed', 'signed_at': '2026-12-02T14:30:00.000Z'}]
+        self.assertEqual(self.webhook({'event_type': 'doc_signed', 'token': 'doc1', 'status': 'pending',
+                                       'signers': signers}).status_code, 200)
+        self.assertEqual(StatementSignature.objects.get().status, SignatureStatus.PENDING)
         r = self.webhook({'event_type': 'doc_signed', 'token': 'doc1', 'status': 'signed', 'signers': signers})
         self.assertEqual(r.json()['status'], 'processed')
         sig = StatementSignature.objects.get()
@@ -279,3 +287,113 @@ class ZapSignStatementTests(Base):
         self.webhook({'event_type': 'doc_signed', 'token': 'doc1', 'status': 'signed', 'signers': []})
         r = self.api('get', f'/commission/statement/signature/file?{self.params}')
         self.assertEqual((r.status_code, r.json()), (200, {'url': 'https://files.zapsign.com.br/doc1.pdf'}))
+
+
+class ContractClientSignatureTests(Base):
+    def setUp(self):
+        super().setUp()
+        ZapSignConfig.objects.create(pk=1, api_token='t', webhook_token='s')
+        Sale.objects.filter(pk=self.sale.pk).update(contract_signed_at=None)
+        self.sale.refresh_from_db()
+        self.signature = ContractSignature.objects.create(
+            sale=self.sale, doc_token='contract-doc', sign_url='https://app.zapsign.com.br/verificar/client-token',
+            client_tokens=['client-token'], created_by=self.admin)
+        patcher = patch('apps.integrations.zapsign.request')
+        self.zapsign_request = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def webhook(self, payload):
+        return self.client.post('/api/webhooks/zapsign', data=json.dumps(payload), content_type='application/json',
+                                headers={'X-Zapsign-Secret': 's'})
+
+    def test_legacy_signature_uses_the_sign_url_token(self):
+        self.signature.client_tokens = []
+        self.signature.save(update_fields=['client_tokens'])
+        r = self.webhook({'event_type': 'doc_signed', 'token': 'contract-doc', 'status': 'pending', 'signers': [
+            {'token': 'client-token', 'status': 'signed', 'signed_at': '2026-12-02T14:30:00.000Z'},
+            {'token': 'contractor-token', 'status': 'new', 'signed_at': None},
+        ]})
+        self.assertEqual(r.json()['status'], 'processed')
+        self.signature.refresh_from_db()
+        self.assertEqual(self.signature.status, SignatureStatus.SIGNED)
+        self.assertEqual(self.signature.signed_at, datetime(2026, 12, 2, 14, 30, tzinfo=UTC))
+        self.assertEqual(Sale.objects.get(pk=self.sale.pk).contract_signed_at, self.signature.signed_at)
+
+    def test_later_full_document_event_does_not_move_signed_at(self):
+        client = {'token': 'client-token', 'status': 'signed', 'signed_at': '2026-12-02T14:30:00.000Z'}
+        contractor = {'token': 'contractor-token', 'status': 'new', 'signed_at': None}
+        self.webhook({'event_type': 'doc_signed', 'token': 'contract-doc', 'status': 'pending',
+                      'signers': [client, contractor]})
+        self.signature.refresh_from_db()
+        original = self.signature.signed_at
+        contractor.update(status='signed', signed_at='2026-12-05T18:00:00.000Z')
+        r = self.webhook({'event_type': 'doc_signed', 'token': 'contract-doc', 'status': 'signed',
+                          'signers': [client, contractor]})
+        self.assertEqual(r.json()['status'], 'ignored')
+        self.signature.refresh_from_db()
+        self.assertEqual(self.signature.signed_at, original)
+        self.assertEqual(Sale.objects.get(pk=self.sale.pk).contract_signed_at, original)
+
+    def test_refresh_service_applies_the_rule_and_throttles(self):
+        self.zapsign_request.return_value = {'signers': [
+            {'token': 'client-token', 'status': 'new', 'signed_at': None}]}
+        signature = services.refresh_contract_signature_service(user=self.admin, sale_id=self.sale.pk)
+        self.assertEqual(signature.status, SignatureStatus.PENDING)
+        self.assertIsNotNone(signature.checked_at)
+        self.zapsign_request.return_value = {'signers': [
+            {'token': 'client-token', 'status': 'signed', 'signed_at': '2026-12-02T14:30:00.000Z'}]}
+        signature = services.refresh_contract_signature_service(user=self.admin, sale_id=self.sale.pk)
+        self.assertEqual(signature.status, SignatureStatus.PENDING)
+        self.assertEqual(self.zapsign_request.call_count, 1)  # the second call is inside the 60-second slot
+        ContractSignature.objects.filter(pk=self.signature.pk).update(checked_at=timezone.now() - timedelta(seconds=61))
+        signature = services.refresh_contract_signature_service(user=self.admin, sale_id=self.sale.pk)
+        self.assertEqual(signature.status, SignatureStatus.SIGNED)
+        self.assertEqual(signature.signed_at, datetime(2026, 12, 2, 14, 30, tzinfo=UTC))
+        self.assertEqual(Sale.objects.get(pk=self.sale.pk).contract_signed_at, signature.signed_at)
+        self.assertEqual(self.zapsign_request.call_count, 2)
+        self.zapsign_request.assert_called_with('GET', '/docs/contract-doc/')
+
+    def test_refresh_service_swallows_zapsign_errors(self):
+        self.zapsign_request.side_effect = ValidationError('ZapSign indisponível')
+        with self.assertLogs('apps.sales.services', level='ERROR'):
+            signature = services.refresh_contract_signature_service(user=self.admin, sale_id=self.sale.pk)
+        self.assertEqual(signature.status, SignatureStatus.PENDING)
+        self.assertIsNotNone(signature.checked_at)
+        self.assertIsNone(Sale.objects.get(pk=self.sale.pk).contract_signed_at)
+
+    def test_sale_read_refreshes_the_pending_signature(self):
+        self.zapsign_request.return_value = {'signers': [
+            {'token': 'client-token', 'status': 'signed', 'signed_at': '2026-12-02T14:30:00.000Z'}]}
+        r = self.api('get', f'/sale/{self.sale.pk}')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['contract_signature']['status'], 'signed')
+        self.assertEqual(r.json()['contract_signed_at'], '2026-12-02T14:30:00Z')
+        self.zapsign_request.assert_called_once_with('GET', '/docs/contract-doc/')
+
+    def test_refresh_endpoint_ignores_throttle_and_checks_company_scope(self):
+        self.signature.checked_at = timezone.now()
+        self.signature.save(update_fields=['checked_at'])
+        other_company = Company.objects.create(name='B', cnpj='11222333000181')
+        outsider = User.objects.create_user(email='outside@test.com', password='Str@ngPassw8rd2026', role=Role.FINANCE)
+        outsider.companies.add(other_company)
+        path = f'/sale/{self.sale.pk}/contract/signature/refresh'
+        r = self.api('post', path, {}, user=outsider)
+        self.assertEqual(r.status_code, 404)
+        self.zapsign_request.assert_not_called()
+        self.zapsign_request.return_value = {'signers': [
+            {'token': 'client-token', 'status': 'signed', 'signed_at': '2026-12-02T14:30:00.000Z'}]}
+        r = self.api('post', path, {})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['status'], 'signed')
+        self.zapsign_request.assert_called_once_with('GET', '/docs/contract-doc/')
+
+    def test_management_command_refreshes_recently_checked_pending_rows(self):
+        self.signature.checked_at = timezone.now()
+        self.signature.save(update_fields=['checked_at'])
+        self.zapsign_request.return_value = {'signers': [
+            {'token': 'client-token', 'status': 'signed', 'signed_at': '2026-12-02T14:30:00.000Z'}]}
+        out = io.StringIO()
+        call_command('refresh_contract_signatures', stdout=out)
+        self.signature.refresh_from_db()
+        self.assertEqual(self.signature.status, SignatureStatus.SIGNED)
+        self.assertIn('checked: 1; signed: 1', out.getvalue())

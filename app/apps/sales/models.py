@@ -284,15 +284,21 @@ class StatementSignature(models.Model):
         constraints = [models.UniqueConstraint('salesperson', 'month', name='unique_statement_signature_month')]
 
 
-@pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
+# checked_at (automatic ZapSign polling) is not audited: it would add an event per check
+@pghistory.track(
+    pghistory.InsertEvent(), pghistory.UpdateEvent(condition=pghistory.AnyChange(exclude=['checked_at'])),
+    pghistory.DeleteEvent(), exclude=['checked_at'],
+)
 class ContractSignature(models.Model):
     """E-signature of a sale's contract on ZapSign; the customer signs the link. Resending replaces it."""
 
     sale = models.OneToOneField(Sale, on_delete=models.CASCADE, related_name='contract_signature')
     doc_token = models.CharField(max_length=64, unique=True)
     sign_url = models.URLField(max_length=500)
+    client_tokens = models.JSONField(default=list, blank=True)  # ZapSign signer tokens of the CONTRATANTE people
     status = models.CharField(max_length=10, choices=SignatureStatus.choices, default=SignatureStatus.PENDING)
     signed_at = models.DateTimeField(null=True, blank=True)
+    checked_at = models.DateTimeField(null=True, blank=True)  # last automatic status check on ZapSign
     created_by = models.ForeignKey('users.User', on_delete=models.PROTECT, related_name='+')
     created_at = models.DateTimeField(auto_now_add=True)
 

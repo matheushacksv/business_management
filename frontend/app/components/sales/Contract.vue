@@ -271,6 +271,9 @@ async function revoke() {
   if (!await confirm({ title: 'Revogar assinatura?', confirmLabel: 'Revogar' })) return
   await run(() => unwrap(api.POST('/api/sale/{sale_id}/contract/signature/revoke', { params: { path: { sale_id: props.sale.id! } } })))
 }
+async function refreshSignature() {
+  await run(() => unwrap(api.POST('/api/sale/{sale_id}/contract/signature/refresh', { params: { path: { sale_id: props.sale.id! } } })))
+}
 const copyLink = () => navigator.clipboard.writeText(signature.value?.sign_url ?? '').then(() => notifySuccess('Copiado'))
 // The tab opens on the click itself (a window.open after an await is blocked as a pop-up), then gets the file
 async function downloadSigned() {
@@ -360,6 +363,7 @@ function setSignedOn(date: string) {
         <UButton v-if="editable && sources.length" :label="resend ? 'Reenviar para assinatura' : 'Enviar para assinatura'" icon="i-lucide-file-signature"
                  color="neutral" variant="outline" size="sm" :loading="busy" @click="send" />
         <UButton v-if="editable && revocable" label="Revogar assinatura" icon="i-lucide-undo-2" color="error" variant="outline" size="sm" :loading="busy" @click="revoke" />
+        <UButton v-if="editable && signature?.status === 'pending'" label="Verificar agora" icon="i-lucide-refresh-cw" color="neutral" variant="outline" size="sm" :loading="busy" @click="refreshSignature" />
         <UButton v-if="signature?.status === 'pending'" label="Copiar link" icon="i-lucide-link" color="neutral" variant="outline" size="sm" @click="copyLink" />
         <UButton v-if="signature?.status === 'signed'" label="Baixar assinado" icon="i-lucide-download" color="neutral" variant="outline" size="sm" @click="downloadSigned" />
       </div>

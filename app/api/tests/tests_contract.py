@@ -339,18 +339,17 @@ class SendTests(ContractBase):
         return self.client.post('/api/webhooks/zapsign', data=json.dumps(payload), content_type='application/json',
                                 headers={'X-Zapsign-Secret': 's'})
 
-    def test_signed_only_when_the_document_is_signed_by_everyone(self):
+    def test_client_signature_signs_before_contractor_and_witnesses(self):
         self.generate()
         self.send()
-        # one signer signed: ZapSign reports the signer, the document is still pending
-        self.assertEqual(self.webhook({'event_type': 'doc_signed', 'token': 'doc1', 'status': 'pending',
-                                       'signers': [{'signed_at': '2026-11-03T10:00:00-03:00'}]}).json()['status'], 'ignored')
-        self.assertEqual(ContractSignature.objects.get().status, SignatureStatus.PENDING)
-        self.assertIsNone(Sale.objects.get(pk=self.sale2.pk).contract_signed_at)
-        self.webhook({'event_type': 'doc_signed', 'token': 'doc1', 'status': 'signed',
-                      'signers': [{'signed_at': '2026-11-03T10:00:00-03:00'}, {'signed_at': '2026-11-04T10:00:00-03:00'}]})
+        r = self.webhook({'event_type': 'doc_signed', 'token': 'doc1', 'status': 'pending', 'signers': [
+            {'token': 'sig1', 'status': 'signed', 'signed_at': '2026-11-03T10:00:00-03:00'},
+            {'token': 'contractor', 'status': 'new', 'signed_at': None},
+            {'token': 'witness', 'status': 'new', 'signed_at': None},
+        ]})
+        self.assertEqual(r.json()['status'], 'processed')
         self.assertEqual(ContractSignature.objects.get().status, SignatureStatus.SIGNED)
-        self.assertEqual(Sale.objects.get(pk=self.sale2.pk).contract_signed_at.date(), date(2026, 11, 4))
+        self.assertEqual(Sale.objects.get(pk=self.sale2.pk).contract_signed_at.date(), date(2026, 11, 3))
 
 
 class PartnerAndTemplateEndpointTests(ContractBase):
@@ -673,6 +672,7 @@ class MultiSignerSendTests(SignersBase):
         self.assertEqual([s['auth_mode'] for s in signers], ['assinaturaTela-tokenEmail'] * 2 + ['assinaturaTela', 'assinaturaTela-tokenEmail', 'assinaturaTela'])
         self.assertEqual([s['require_selfie_photo'] for s in signers], [True] * 2 + [True, False, False])
         self.assertTrue(all(s['lock_name'] and 'order_group' not in s for s in signers))  # no signing order
+        self.assertEqual(ContractSignature.objects.get().client_tokens, ['tok-Maria Souza', 'tok-João Lima'])
 
     def test_client_options_off_by_default(self):
         self.send()
@@ -730,17 +730,24 @@ class MultiSignerSendTests(SignersBase):
         return self.client.post('/api/webhooks/zapsign', data=json.dumps(payload), content_type='application/json',
                                 headers={'X-Zapsign-Secret': 's'})
 
-    def test_signed_only_when_all_three_sign(self):
+    def test_company_client_signs_only_after_both_partners(self):
         self.send()
-        signed = [{'signed_at': '2026-11-03T10:00:00-03:00'}]
-        for count in (1, 2):  # one, then two of three signers: the document is still pending
-            signers = signed * count + [{'signed_at': None}] * (3 - count)
-            r = self.webhook({'event_type': 'doc_signed', 'token': 'doc1', 'status': 'pending', 'signers': signers})
-            self.assertEqual(r.json()['status'], 'ignored')
-            self.assertEqual(ContractSignature.objects.get().status, SignatureStatus.PENDING)
-            self.assertIsNone(Sale.objects.get(pk=self.sale2.pk).contract_signed_at)
-        self.webhook({'event_type': 'doc_signed', 'token': 'doc1', 'status': 'signed',
-                      'signers': signed + [{'signed_at': '2026-11-05T10:00:00-03:00'}] * 2})
+        others = [
+            {'token': 'tok-Henrique', 'status': 'new', 'signed_at': None},
+            {'token': 'tok-Joelson', 'status': 'new', 'signed_at': None},
+            {'token': 'tok-Leonardo', 'status': 'new', 'signed_at': None},
+        ]
+        maria = {'token': 'tok-Maria Souza', 'status': 'signed', 'signed_at': '2026-11-03T10:00:00-03:00'}
+        joao = {'token': 'tok-João Lima', 'status': 'new', 'signed_at': None}
+        r = self.webhook({'event_type': 'doc_signed', 'token': 'doc1', 'status': 'pending',
+                          'signers': [maria, joao, *others]})
+        self.assertEqual(r.json()['status'], 'ignored')
+        self.assertEqual(ContractSignature.objects.get().status, SignatureStatus.PENDING)
+        self.assertIsNone(Sale.objects.get(pk=self.sale2.pk).contract_signed_at)
+        joao.update(status='signed', signed_at='2026-11-05T10:00:00-03:00')
+        r = self.webhook({'event_type': 'doc_signed', 'token': 'doc1', 'status': 'pending',
+                          'signers': [maria, joao, *others]})
+        self.assertEqual(r.json()['status'], 'processed')
         self.assertEqual(ContractSignature.objects.get().status, SignatureStatus.SIGNED)
         self.assertEqual(Sale.objects.get(pk=self.sale2.pk).contract_signed_at.date(), date(2026, 11, 5))
 
