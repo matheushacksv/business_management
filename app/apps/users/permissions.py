@@ -16,9 +16,10 @@ VIEW, CREATE, CHANGE, DELETE = 'view', 'create', 'change', 'delete'
 ALL = frozenset({VIEW, CREATE, CHANGE, DELETE})
 READ = frozenset({VIEW})
 
-MODULES = ('users', 'companies', 'subgroups', 'contacts', 'accounts', 'transactions', 'reports', 'sales', 'legal', 'dunning', 'investments', 'tasks', 'assets', 'proposals', 'traffic')
+MODULES = ('users', 'companies', 'subgroups', 'contacts', 'accounts', 'transactions', 'reports', 'sales', 'legal', 'dunning', 'investments', 'tasks', 'assets', 'proposals', 'traffic', 'automations')
 
 # ponytail: fixed matrix in code; move to DB (Django Groups) if the client needs custom roles
+# Automations use the admin access in has_permission. No other role grants this module.
 PERMISSIONS: dict[str, dict[str, frozenset[str]]] = {
     Role.FINANCE: {
         'companies': READ, 'subgroups': READ, 'contacts': ALL, 'accounts': ALL,
@@ -45,6 +46,8 @@ def has_permission(user: User, module: str, action: str) -> bool:
 
 def check_permission(user: User, module: str, action: str) -> None:
     if not has_permission(user, module, action):
+        if module == 'automations':
+            raise PermissionDenied('Você não tem permissão para acessar automações.')
         raise PermissionDenied(f'No permission to {action} {module}')
 
 

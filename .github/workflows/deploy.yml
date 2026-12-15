@@ -68,6 +68,5 @@ jobs:
             find /var/backups/gestao -name 'pre-deploy-*.sql.gz' -mtime +14 -delete
             docker stack deploy -c docker-compose.prod.yml gestao
             docker service update --force --image gestao-backend:latest gestao_app-backend
+            docker service update --force --image gestao-backend:latest gestao_app-worker
             docker service update --force --image gestao-frontend:latest gestao_app-frontend
-            
-       

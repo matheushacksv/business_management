@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     # Audit history
     'pgtrigger',
     'pghistory',
+    'django_tasks_db',
     # Local apps
     'apps.users',
     'apps.companies',
@@ -65,7 +66,13 @@ INSTALLED_APPS = [
     'apps.tasks',
     'apps.assets',
     'apps.proposals',
+    'apps.automations',
 ]
+
+TASKS = {'default': {'BACKEND': 'django_tasks_db.backend.DatabaseBackend'}}
+if 'test' in sys.argv:
+    TASKS['deferred'] = TASKS['default']
+    TASKS['default'] = {'BACKEND': 'django.tasks.backends.immediate.ImmediateBackend'}
 
 AUTH_USER_MODEL = 'users.User'
 

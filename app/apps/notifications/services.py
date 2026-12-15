@@ -5,13 +5,21 @@ from apps.notifications.models import Notification
 from apps.users.models import Role, User
 
 
+def _notify(recipients, *, kind, title, body, link):
+    return len(Notification.objects.bulk_create([
+        Notification(user_id=user_id, kind=kind, title=title, body=body, link=link)
+        for user_id in recipients.values_list('pk', flat=True)
+    ]))
+
+
 def notify_admins_service(*, kind: str, title: str, body: str = '', link: str = '') -> int:
-    admins = list(User.objects.filter(is_active=True).filter(Q(is_superuser=True) | Q(role=Role.ADMIN)))
-    Notification.objects.bulk_create([
-        Notification(user=admin, kind=kind, title=title, body=body, link=link)
-        for admin in admins
-    ])
-    return len(admins)
+    admins = User.objects.filter(is_active=True).filter(Q(is_superuser=True) | Q(role=Role.ADMIN))
+    return _notify(admins, kind=kind, title=title, body=body, link=link)
+
+
+def notify_users_service(*, user_ids: list[int], kind: str, title: str, body: str = '', link: str = '') -> int:
+    users = User.objects.filter(pk__in=user_ids, is_active=True)
+    return _notify(users, kind=kind, title=title, body=body, link=link)
 
 
 def list_notifications_service(*, user: User, limit: int = 50):

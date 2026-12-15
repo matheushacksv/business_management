@@ -10118,7 +10118,8 @@
         "user",
         "investment",
         "movement",
-        "commission"
+        "commission",
+        "automation"
        ],
        "title": "Target",
        "type": "string"
@@ -10202,7 +10203,8 @@
           "user",
           "investment",
           "movement",
-          "commission"
+          "commission",
+          "automation"
          ],
          "type": "string"
         },
@@ -16221,6 +16223,566 @@
     },
     "tags": [
      "Notifications"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/automations": {
+   "get": {
+    "operationId": "api_endpoints_automations_list_automations",
+    "summary": "List Automations",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/AutomationOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Automations"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "post": {
+    "operationId": "api_endpoints_automations_create_automation",
+    "summary": "Create Automation",
+    "parameters": [],
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AutomationOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Automations"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AutomationIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/automations/catalog": {
+   "get": {
+    "operationId": "api_endpoints_automations_automation_catalog",
+    "summary": "Automation Catalog",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AutomationCatalogOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Automations"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/automations/pipedrive/stages": {
+   "get": {
+    "operationId": "api_endpoints_automations_pipedrive_stages",
+    "summary": "Pipedrive Stages",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PipedrivePipelineOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Automations"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/automations/pipedrive/deal-fields": {
+   "get": {
+    "operationId": "api_endpoints_automations_pipedrive_deal_fields",
+    "summary": "Pipedrive Deal Fields",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PipedriveDealFieldOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Automations"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/automations/pipedrive/activity-types": {
+   "get": {
+    "operationId": "api_endpoints_automations_pipedrive_activity_types",
+    "summary": "Pipedrive Activity Types",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PipedriveActivityTypeOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Automations"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/automations/pipedrive/users": {
+   "get": {
+    "operationId": "api_endpoints_automations_pipedrive_users",
+    "summary": "Pipedrive Users",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PipedriveItemOut"
+         },
+         "title": "Response",
+         "type": "array"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Automations"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/automations/{automation_id}": {
+   "get": {
+    "operationId": "api_endpoints_automations_get_automation",
+    "summary": "Get Automation",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "automation_id",
+      "schema": {
+       "title": "Automation Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AutomationOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Automations"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "put": {
+    "operationId": "api_endpoints_automations_update_automation",
+    "summary": "Update Automation",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "automation_id",
+      "schema": {
+       "title": "Automation Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AutomationOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Automations"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AutomationIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   },
+   "delete": {
+    "operationId": "api_endpoints_automations_delete_automation",
+    "summary": "Delete Automation",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "automation_id",
+      "schema": {
+       "title": "Automation Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No Content"
+     }
+    },
+    "tags": [
+     "Automations"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/automations/{automation_id}/duplicate": {
+   "post": {
+    "operationId": "api_endpoints_automations_duplicate_automation",
+    "summary": "Duplicate Automation",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "automation_id",
+      "schema": {
+       "title": "Automation Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AutomationOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Automations"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/automations/{automation_id}/active": {
+   "patch": {
+    "operationId": "api_endpoints_automations_set_automation_active",
+    "summary": "Set Automation Active",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "automation_id",
+      "schema": {
+       "title": "Automation Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AutomationOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Automations"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AutomationActiveIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/automations/{automation_id}/test": {
+   "post": {
+    "operationId": "api_endpoints_automations_test_automation",
+    "summary": "Test Automation",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "automation_id",
+      "schema": {
+       "title": "Automation Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AutomationRunDetailOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Automations"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AutomationTestIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/automations/{automation_id}/runs": {
+   "get": {
+    "operationId": "api_endpoints_automations_list_automation_runs",
+    "summary": "List Automation Runs",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "automation_id",
+      "schema": {
+       "title": "Automation Id",
+       "type": "integer"
+      },
+      "required": true
+     },
+     {
+      "in": "query",
+      "name": "page",
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      },
+      "required": false
+     },
+     {
+      "in": "query",
+      "name": "page_size",
+      "schema": {
+       "anyOf": [
+        {
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Page Size"
+      },
+      "required": false
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PagedAutomationRunOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Automations"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
+  "/api/automation-runs/{run_id}": {
+   "get": {
+    "operationId": "api_endpoints_automations_get_automation_run",
+    "summary": "Get Automation Run",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "run_id",
+      "schema": {
+       "title": "Run Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AutomationRunDetailOut"
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Automations"
     ],
     "security": [
      {
@@ -27128,7 +27690,8 @@
          "user",
          "investment",
          "movement",
-         "commission"
+         "commission",
+         "automation"
         ],
         "type": "string"
        },
@@ -30489,11 +31052,21 @@
        }
       ],
       "title": "Subgroup Id"
+     },
+     "company_domain": {
+      "title": "Company Domain",
+      "type": "string"
+     },
+     "has_api_token": {
+      "title": "Has Api Token",
+      "type": "boolean"
      }
     },
     "required": [
      "username",
-     "subgroup_id"
+     "subgroup_id",
+     "company_domain",
+     "has_api_token"
     ],
     "title": "PipedriveConfigOut",
     "type": "object"
@@ -30510,11 +31083,32 @@
        }
       ],
       "title": "Subgroup Id"
+     },
+     "company_domain": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Domain"
+     },
+     "api_token": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Api Token"
      }
     },
-    "required": [
-     "subgroup_id"
-    ],
     "title": "PipedriveConfigIn",
     "type": "object"
    },
@@ -32584,6 +33178,17 @@
       ],
       "title": "Created By Name"
      },
+     "assignee_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Assignee Id"
+     },
      "created_at": {
       "format": "date-time",
       "title": "Created At",
@@ -32707,6 +33312,17 @@
        }
       ],
       "title": "Created By Name"
+     },
+     "assignee_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Assignee Id"
      },
      "created_at": {
       "format": "date-time",
@@ -34125,6 +34741,878 @@
      "created_at"
     ],
     "title": "NotificationOut",
+    "type": "object"
+   },
+   "AutomationGraph": {
+    "additionalProperties": true,
+    "properties": {
+     "nodes": {
+      "items": {
+       "$ref": "#/components/schemas/GraphNode"
+      },
+      "title": "Nodes",
+      "type": "array"
+     },
+     "edges": {
+      "items": {
+       "$ref": "#/components/schemas/GraphEdge"
+      },
+      "title": "Edges",
+      "type": "array"
+     }
+    },
+    "required": [
+     "nodes",
+     "edges"
+    ],
+    "title": "AutomationGraph",
+    "type": "object"
+   },
+   "AutomationOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "active": {
+      "title": "Active",
+      "type": "boolean"
+     },
+     "trigger": {
+      "$ref": "#/components/schemas/Trigger"
+     },
+     "company_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     },
+     "graph": {
+      "$ref": "#/components/schemas/AutomationGraph"
+     },
+     "created_by_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created By Id"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     },
+     "last_run_status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Run Status"
+     },
+     "last_run_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Run At"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "description",
+     "active",
+     "trigger",
+     "company_id",
+     "graph",
+     "created_by_id",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "AutomationOut",
+    "type": "object"
+   },
+   "GraphEdge": {
+    "additionalProperties": true,
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "target": {
+      "title": "Target",
+      "type": "string"
+     },
+     "sourceHandle": {
+      "anyOf": [
+       {
+        "enum": [
+         "yes",
+         "no"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sourcehandle"
+     }
+    },
+    "required": [
+     "id",
+     "source",
+     "target"
+    ],
+    "title": "GraphEdge",
+    "type": "object"
+   },
+   "GraphNode": {
+    "additionalProperties": true,
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "type": {
+      "$ref": "#/components/schemas/NodeType"
+     },
+     "position": {
+      "$ref": "#/components/schemas/NodePosition"
+     },
+     "data": {
+      "additionalProperties": true,
+      "title": "Data",
+      "type": "object"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "position",
+     "data"
+    ],
+    "title": "GraphNode",
+    "type": "object"
+   },
+   "NodePosition": {
+    "properties": {
+     "x": {
+      "title": "X",
+      "type": "number"
+     },
+     "y": {
+      "title": "Y",
+      "type": "number"
+     }
+    },
+    "required": [
+     "x",
+     "y"
+    ],
+    "title": "NodePosition",
+    "type": "object"
+   },
+   "NodeType": {
+    "enum": [
+     "trigger",
+     "condition",
+     "wait",
+     "action"
+    ],
+    "title": "NodeType",
+    "type": "string"
+   },
+   "Trigger": {
+    "enum": [
+     "sale_created",
+     "contract_signed"
+    ],
+    "title": "Trigger",
+    "type": "string"
+   },
+   "AutomationIn": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+     },
+     "active": {
+      "default": false,
+      "title": "Active",
+      "type": "boolean"
+     },
+     "trigger": {
+      "title": "Trigger",
+      "type": "string"
+     },
+     "company_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     },
+     "graph": {
+      "additionalProperties": true,
+      "title": "Graph",
+      "type": "object"
+     }
+    },
+    "required": [
+     "name",
+     "trigger"
+    ],
+    "title": "AutomationIn",
+    "type": "object"
+   },
+   "AutomationCatalogOut": {
+    "properties": {
+     "triggers": {
+      "items": {
+       "$ref": "#/components/schemas/CatalogChoice"
+      },
+      "title": "Triggers",
+      "type": "array"
+     },
+     "fields": {
+      "items": {
+       "$ref": "#/components/schemas/CatalogField"
+      },
+      "title": "Fields",
+      "type": "array"
+     },
+     "operators": {
+      "additionalProperties": {
+       "items": {
+        "$ref": "#/components/schemas/CatalogChoice"
+       },
+       "type": "array"
+      },
+      "title": "Operators",
+      "type": "object"
+     },
+     "actions": {
+      "items": {
+       "$ref": "#/components/schemas/CatalogAction"
+      },
+      "title": "Actions",
+      "type": "array"
+     }
+    },
+    "required": [
+     "triggers",
+     "fields",
+     "operators",
+     "actions"
+    ],
+    "title": "AutomationCatalogOut",
+    "type": "object"
+   },
+   "CatalogAction": {
+    "properties": {
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "params": {
+      "items": {
+       "$ref": "#/components/schemas/CatalogParam"
+      },
+      "title": "Params",
+      "type": "array"
+     }
+    },
+    "required": [
+     "key",
+     "label",
+     "params"
+    ],
+    "title": "CatalogAction",
+    "type": "object"
+   },
+   "CatalogChoice": {
+    "properties": {
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "label"
+    ],
+    "title": "CatalogChoice",
+    "type": "object"
+   },
+   "CatalogField": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "type": {
+      "enum": [
+       "text",
+       "number",
+       "date",
+       "datetime",
+       "list"
+      ],
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "label",
+     "type"
+    ],
+    "title": "CatalogField",
+    "type": "object"
+   },
+   "CatalogOption": {
+    "properties": {
+     "value": {
+      "title": "Value",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "value",
+     "label"
+    ],
+    "title": "CatalogOption",
+    "type": "object"
+   },
+   "CatalogParam": {
+    "properties": {
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "type": {
+      "enum": [
+       "text",
+       "template",
+       "number",
+       "select",
+       "user",
+       "users",
+       "stage",
+       "deal_field",
+       "activity_type",
+       "pipedrive_user",
+       "sector",
+       "checklist",
+       "boolean"
+      ],
+      "title": "Type",
+      "type": "string"
+     },
+     "required": {
+      "title": "Required",
+      "type": "boolean"
+     },
+     "options": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/CatalogOption"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Options"
+     }
+    },
+    "required": [
+     "key",
+     "label",
+     "type",
+     "required"
+    ],
+    "title": "CatalogParam",
+    "type": "object"
+   },
+   "PipedriveItemOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "PipedriveItemOut",
+    "type": "object"
+   },
+   "PipedrivePipelineOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "stages": {
+      "items": {
+       "$ref": "#/components/schemas/PipedriveItemOut"
+      },
+      "title": "Stages",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "stages"
+    ],
+    "title": "PipedrivePipelineOut",
+    "type": "object"
+   },
+   "PipedriveDealFieldOut": {
+    "properties": {
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "field_type": {
+      "title": "Field Type",
+      "type": "string"
+     },
+     "options": {
+      "items": {
+       "$ref": "#/components/schemas/PipedriveFieldOptionOut"
+      },
+      "title": "Options",
+      "type": "array"
+     }
+    },
+    "required": [
+     "key",
+     "name",
+     "field_type",
+     "options"
+    ],
+    "title": "PipedriveDealFieldOut",
+    "type": "object"
+   },
+   "PipedriveFieldOptionOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label"
+    ],
+    "title": "PipedriveFieldOptionOut",
+    "type": "object"
+   },
+   "PipedriveActivityTypeOut": {
+    "properties": {
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "name"
+    ],
+    "title": "PipedriveActivityTypeOut",
+    "type": "object"
+   },
+   "AutomationActiveIn": {
+    "properties": {
+     "active": {
+      "title": "Active",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "active"
+    ],
+    "title": "AutomationActiveIn",
+    "type": "object"
+   },
+   "AutomationRunDetailOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "automation_id": {
+      "title": "Automation Id",
+      "type": "integer"
+     },
+     "sale_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sale Id"
+     },
+     "trigger": {
+      "$ref": "#/components/schemas/Trigger"
+     },
+     "status": {
+      "$ref": "#/components/schemas/RunStatus"
+     },
+     "test": {
+      "title": "Test",
+      "type": "boolean"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "run_after": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run After"
+     },
+     "error": {
+      "title": "Error",
+      "type": "string"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "context": {
+      "additionalProperties": true,
+      "title": "Context",
+      "type": "object"
+     },
+     "steps": {
+      "items": {
+       "$ref": "#/components/schemas/AutomationRunStepOut"
+      },
+      "title": "Steps",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "automation_id",
+     "sale_id",
+     "trigger",
+     "status",
+     "test",
+     "started_at",
+     "finished_at",
+     "run_after",
+     "error",
+     "created_at",
+     "context",
+     "steps"
+    ],
+    "title": "AutomationRunDetailOut",
+    "type": "object"
+   },
+   "AutomationRunStepOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "node_id": {
+      "title": "Node Id",
+      "type": "string"
+     },
+     "type": {
+      "$ref": "#/components/schemas/NodeType"
+     },
+     "status": {
+      "$ref": "#/components/schemas/RunStatus"
+     },
+     "output": {
+      "additionalProperties": true,
+      "title": "Output",
+      "type": "object"
+     },
+     "error": {
+      "title": "Error",
+      "type": "string"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "node_id",
+     "type",
+     "status",
+     "output",
+     "error",
+     "created_at"
+    ],
+    "title": "AutomationRunStepOut",
+    "type": "object"
+   },
+   "RunStatus": {
+    "enum": [
+     "pending",
+     "running",
+     "waiting",
+     "succeeded",
+     "failed",
+     "skipped"
+    ],
+    "title": "RunStatus",
+    "type": "string"
+   },
+   "AutomationTestIn": {
+    "properties": {
+     "sale_id": {
+      "title": "Sale Id",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sale_id"
+    ],
+    "title": "AutomationTestIn",
+    "type": "object"
+   },
+   "AutomationRunOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "automation_id": {
+      "title": "Automation Id",
+      "type": "integer"
+     },
+     "sale_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sale Id"
+     },
+     "trigger": {
+      "$ref": "#/components/schemas/Trigger"
+     },
+     "status": {
+      "$ref": "#/components/schemas/RunStatus"
+     },
+     "test": {
+      "title": "Test",
+      "type": "boolean"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "run_after": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run After"
+     },
+     "error": {
+      "title": "Error",
+      "type": "string"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "automation_id",
+     "sale_id",
+     "trigger",
+     "status",
+     "test",
+     "started_at",
+     "finished_at",
+     "run_after",
+     "error",
+     "created_at"
+    ],
+    "title": "AutomationRunOut",
+    "type": "object"
+   },
+   "PagedAutomationRunOut": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/AutomationRunOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "count"
+    ],
+    "title": "PagedAutomationRunOut",
     "type": "object"
    }
   },

@@ -64,6 +64,22 @@ services:
         - traefik.http.routers.gestao-api.tls.certresolver=letsencryptresolver
         - traefik.http.services.gestao-api.loadbalancer.server.port=8000
 
+  app-worker:
+    image: gestao-backend:latest
+    env_file: ./.env
+    networks: [default, traefik]
+    command: ["python", "manage.py", "db_worker"]
+    healthcheck:
+      disable: true
+    stop_grace_period: 90s
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+      labels:
+        - traefik.enable=false
+
   app-frontend:
      image: gestao-frontend:latest
      networks: [traefik]

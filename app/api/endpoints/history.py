@@ -10,7 +10,7 @@ router = Router(tags=['History'])
 
 TargetName = Literal[
     'transaction', 'contact', 'invoice', 'sale', 'company', 'subgroup', 'account',
-    'product', 'salesperson', 'user', 'investment', 'movement', 'commission',
+    'product', 'salesperson', 'user', 'investment', 'movement', 'commission', 'automation',
 ]  # attachment events show up in the feed (unfiltered)
 FEED_PAGE_SIZE = 50
 

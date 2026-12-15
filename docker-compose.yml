@@ -47,6 +47,20 @@ services:
     ports:
       - "8000:8000"
 
+  app-worker:
+    profiles: [worker]
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    env_file: ./.env
+    depends_on:
+      app_backend:
+        condition: service_healthy
+    command: ["python", "manage.py", "db_worker"]
+    healthcheck:
+      disable: true
+    stop_grace_period: 90s
+
   app_frontend:
     build:
       context: .

@@ -3910,6 +3910,213 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Automations */
+        get: operations["api_endpoints_automations_list_automations"];
+        put?: never;
+        /** Create Automation */
+        post: operations["api_endpoints_automations_create_automation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Automation Catalog */
+        get: operations["api_endpoints_automations_automation_catalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/pipedrive/stages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pipedrive Stages */
+        get: operations["api_endpoints_automations_pipedrive_stages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/pipedrive/deal-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pipedrive Deal Fields */
+        get: operations["api_endpoints_automations_pipedrive_deal_fields"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/pipedrive/activity-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pipedrive Activity Types */
+        get: operations["api_endpoints_automations_pipedrive_activity_types"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/pipedrive/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pipedrive Users */
+        get: operations["api_endpoints_automations_pipedrive_users"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/{automation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Automation */
+        get: operations["api_endpoints_automations_get_automation"];
+        /** Update Automation */
+        put: operations["api_endpoints_automations_update_automation"];
+        post?: never;
+        /** Delete Automation */
+        delete: operations["api_endpoints_automations_delete_automation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/{automation_id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duplicate Automation */
+        post: operations["api_endpoints_automations_duplicate_automation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/{automation_id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set Automation Active */
+        patch: operations["api_endpoints_automations_set_automation_active"];
+        trace?: never;
+    };
+    "/api/automations/{automation_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Automation */
+        post: operations["api_endpoints_automations_test_automation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/{automation_id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Automation Runs */
+        get: operations["api_endpoints_automations_list_automation_runs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automation-runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Automation Run */
+        get: operations["api_endpoints_automations_get_automation_run"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7342,7 +7549,7 @@ export interface components {
             /** User Id */
             user_id?: number | null;
             /** Target */
-            target?: ("transaction" | "contact" | "invoice" | "sale" | "company" | "subgroup" | "account" | "product" | "salesperson" | "user" | "investment" | "movement" | "commission") | null;
+            target?: ("transaction" | "contact" | "invoice" | "sale" | "company" | "subgroup" | "account" | "product" | "salesperson" | "user" | "investment" | "movement" | "commission" | "automation") | null;
             /** Date From */
             date_from?: string | null;
             /** Date To */
@@ -8469,11 +8676,19 @@ export interface components {
             user_email?: string | null;
             /** Subgroup Id */
             subgroup_id: number | null;
+            /** Company Domain */
+            company_domain: string;
+            /** Has Api Token */
+            has_api_token: boolean;
         };
         /** PipedriveConfigIn */
         PipedriveConfigIn: {
             /** Subgroup Id */
-            subgroup_id: number | null;
+            subgroup_id?: number | null;
+            /** Company Domain */
+            company_domain?: string | null;
+            /** Api Token */
+            api_token?: string | null;
         };
         /** KiwifyConfigOut */
         KiwifyConfigOut: {
@@ -9135,6 +9350,8 @@ export interface components {
             done_at: string | null;
             /** Created By Name */
             created_by_name?: string | null;
+            /** Assignee Id */
+            assignee_id?: number | null;
             /**
              * Created At
              * Format: date-time
@@ -9174,6 +9391,8 @@ export interface components {
             done_at: string | null;
             /** Created By Name */
             created_by_name?: string | null;
+            /** Assignee Id */
+            assignee_id?: number | null;
             /**
              * Created At
              * Format: date-time
@@ -9655,6 +9874,317 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** AutomationGraph */
+        AutomationGraph: {
+            /** Nodes */
+            nodes: components["schemas"]["GraphNode"][];
+            /** Edges */
+            edges: components["schemas"]["GraphEdge"][];
+        } & {
+            [key: string]: unknown;
+        };
+        /** AutomationOut */
+        AutomationOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Active */
+            active: boolean;
+            trigger: components["schemas"]["Trigger"];
+            /** Company Id */
+            company_id: number | null;
+            graph: components["schemas"]["AutomationGraph"];
+            /** Created By Id */
+            created_by_id: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Last Run Status */
+            last_run_status?: string | null;
+            /** Last Run At */
+            last_run_at?: string | null;
+        };
+        /** GraphEdge */
+        GraphEdge: {
+            /** Id */
+            id: string;
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /** Sourcehandle */
+            sourceHandle?: ("yes" | "no") | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** GraphNode */
+        GraphNode: {
+            /** Id */
+            id: string;
+            type: components["schemas"]["NodeType"];
+            position: components["schemas"]["NodePosition"];
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        /** NodePosition */
+        NodePosition: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /**
+         * NodeType
+         * @enum {string}
+         */
+        NodeType: "trigger" | "condition" | "wait" | "action";
+        /**
+         * Trigger
+         * @enum {string}
+         */
+        Trigger: "sale_created" | "contract_signed";
+        /** AutomationIn */
+        AutomationIn: {
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Active
+             * @default false
+             */
+            active: boolean;
+            /** Trigger */
+            trigger: string;
+            /** Company Id */
+            company_id?: number | null;
+            /** Graph */
+            graph?: {
+                [key: string]: unknown;
+            };
+        };
+        /** AutomationCatalogOut */
+        AutomationCatalogOut: {
+            /** Triggers */
+            triggers: components["schemas"]["CatalogChoice"][];
+            /** Fields */
+            fields: components["schemas"]["CatalogField"][];
+            /** Operators */
+            operators: {
+                [key: string]: components["schemas"]["CatalogChoice"][];
+            };
+            /** Actions */
+            actions: components["schemas"]["CatalogAction"][];
+        };
+        /** CatalogAction */
+        CatalogAction: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Params */
+            params: components["schemas"]["CatalogParam"][];
+        };
+        /** CatalogChoice */
+        CatalogChoice: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /** CatalogField */
+        CatalogField: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "text" | "number" | "date" | "datetime" | "list";
+        };
+        /** CatalogOption */
+        CatalogOption: {
+            /** Value */
+            value: string;
+            /** Label */
+            label: string;
+        };
+        /** CatalogParam */
+        CatalogParam: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "text" | "template" | "number" | "select" | "user" | "users" | "stage" | "deal_field" | "activity_type" | "pipedrive_user" | "sector" | "checklist" | "boolean";
+            /** Required */
+            required: boolean;
+            /** Options */
+            options?: components["schemas"]["CatalogOption"][] | null;
+        };
+        /** PipedriveItemOut */
+        PipedriveItemOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** PipedrivePipelineOut */
+        PipedrivePipelineOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Stages */
+            stages: components["schemas"]["PipedriveItemOut"][];
+        };
+        /** PipedriveDealFieldOut */
+        PipedriveDealFieldOut: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Field Type */
+            field_type: string;
+            /** Options */
+            options: components["schemas"]["PipedriveFieldOptionOut"][];
+        };
+        /** PipedriveFieldOptionOut */
+        PipedriveFieldOptionOut: {
+            /** Id */
+            id: number;
+            /** Label */
+            label: string;
+        };
+        /** PipedriveActivityTypeOut */
+        PipedriveActivityTypeOut: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+        };
+        /** AutomationActiveIn */
+        AutomationActiveIn: {
+            /** Active */
+            active: boolean;
+        };
+        /** AutomationRunDetailOut */
+        AutomationRunDetailOut: {
+            /** Id */
+            id: number;
+            /** Automation Id */
+            automation_id: number;
+            /** Sale Id */
+            sale_id: number | null;
+            trigger: components["schemas"]["Trigger"];
+            status: components["schemas"]["RunStatus"];
+            /** Test */
+            test: boolean;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Run After */
+            run_after: string | null;
+            /** Error */
+            error: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Context */
+            context: {
+                [key: string]: unknown;
+            };
+            /** Steps */
+            steps: components["schemas"]["AutomationRunStepOut"][];
+        };
+        /** AutomationRunStepOut */
+        AutomationRunStepOut: {
+            /** Id */
+            id: number;
+            /** Node Id */
+            node_id: string;
+            type: components["schemas"]["NodeType"];
+            status: components["schemas"]["RunStatus"];
+            /** Output */
+            output: {
+                [key: string]: unknown;
+            };
+            /** Error */
+            error: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * RunStatus
+         * @enum {string}
+         */
+        RunStatus: "pending" | "running" | "waiting" | "succeeded" | "failed" | "skipped";
+        /** AutomationTestIn */
+        AutomationTestIn: {
+            /** Sale Id */
+            sale_id: number;
+        };
+        /** AutomationRunOut */
+        AutomationRunOut: {
+            /** Id */
+            id: number;
+            /** Automation Id */
+            automation_id: number;
+            /** Sale Id */
+            sale_id: number | null;
+            trigger: components["schemas"]["Trigger"];
+            status: components["schemas"]["RunStatus"];
+            /** Test */
+            test: boolean;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Run After */
+            run_after: string | null;
+            /** Error */
+            error: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** PagedAutomationRunOut */
+        PagedAutomationRunOut: {
+            /** Items */
+            items: components["schemas"]["AutomationRunOut"][];
+            /** Count */
+            count: number;
         };
     };
     responses: never;
@@ -13854,7 +14384,7 @@ export interface operations {
     api_endpoints_history_object_history_endpoint: {
         parameters: {
             query: {
-                target: "transaction" | "contact" | "invoice" | "sale" | "company" | "subgroup" | "account" | "product" | "salesperson" | "user" | "investment" | "movement" | "commission";
+                target: "transaction" | "contact" | "invoice" | "sale" | "company" | "subgroup" | "account" | "product" | "salesperson" | "user" | "investment" | "movement" | "commission" | "automation";
                 target_id: number;
             };
             header?: never;
@@ -13878,7 +14408,7 @@ export interface operations {
         parameters: {
             query?: {
                 user_id?: number | null;
-                target?: ("transaction" | "contact" | "invoice" | "sale" | "company" | "subgroup" | "account" | "product" | "salesperson" | "user" | "investment" | "movement" | "commission") | null;
+                target?: ("transaction" | "contact" | "invoice" | "sale" | "company" | "subgroup" | "account" | "product" | "salesperson" | "user" | "investment" | "movement" | "commission" | "automation") | null;
                 date_from?: string | null;
                 date_to?: string | null;
                 page?: number;
@@ -17245,6 +17775,339 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    api_endpoints_automations_list_automations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_automations_create_automation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_automations_automation_catalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationCatalogOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_automations_pipedrive_stages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipedrivePipelineOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_automations_pipedrive_deal_fields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipedriveDealFieldOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_automations_pipedrive_activity_types: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipedriveActivityTypeOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_automations_pipedrive_users: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipedriveItemOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_automations_get_automation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_automations_update_automation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_automations_delete_automation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_endpoints_automations_duplicate_automation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_automations_set_automation_active: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationActiveIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_automations_test_automation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationTestIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRunDetailOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_automations_list_automation_runs: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number | null;
+            };
+            header?: never;
+            path: {
+                automation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedAutomationRunOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_automations_get_automation_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRunDetailOut"];
+                };
             };
         };
     };

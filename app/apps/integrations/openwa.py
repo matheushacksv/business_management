@@ -7,9 +7,11 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
+from http.client import HTTPException
 
 from django.core.exceptions import ValidationError
 
+from apps.integrations.errors import RetryableIntegrationError
 from apps.integrations.models import WhatsAppConfig
 
 TIMEOUT = 20
@@ -34,8 +36,11 @@ def _request(config: WhatsAppConfig, method: str, session: str, path: str, body:
         message = data.get('message') if isinstance(data, dict) else None
         if isinstance(message, list):  # Nest validation errors
             message = '; '.join(map(str, message))
-        raise ValidationError(f'WhatsApp: {message or f"HTTP {e.code}"}')
-    except (urllib.error.URLError, TimeoutError, ValueError) as e:
+        cls = RetryableIntegrationError if e.code in (408, 429) or e.code >= 500 else ValidationError
+        raise cls(f'WhatsApp: {message or f"HTTP {e.code}"}')
+    except (OSError, HTTPException) as e:
+        raise RetryableIntegrationError(f'WhatsApp indisponível: {getattr(e, "reason", e)}')
+    except ValueError as e:
         raise ValidationError(f'WhatsApp indisponível: {getattr(e, "reason", e)}')
 
 

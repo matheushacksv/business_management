@@ -9,6 +9,7 @@ from api.endpoints.accounts import router as account_router
 from api.authentication import CookieJWTAuth
 from api.endpoints.attachments import router as attachment_router
 from api.endpoints.auth import router as auth_router
+from api.endpoints.automations import router as automation_router
 from api.endpoints.companies import router as company_router
 from api.endpoints.contacts import router as contact_router
 from api.endpoints.dunning import router as dunning_router
@@ -68,3 +69,4 @@ api.add_router('/', asset_router)
 api.add_router('/', proposals_router)
 api.add_router('/', traffic_router)
 api.add_router('/', notification_router)
+api.add_router('/', automation_router)
