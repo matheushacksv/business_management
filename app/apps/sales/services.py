@@ -1,5 +1,6 @@
 import base64
 import datetime as dt
+import logging
 import secrets
 from decimal import Decimal
 
@@ -25,6 +26,8 @@ from apps.users.models import User
 
 ZERO = Decimal('0')
 MONEY = DecimalField(max_digits=16, decimal_places=2)
+CONTRACT_REFRESH_INTERVAL = dt.timedelta(seconds=60)
+logger = logging.getLogger(__name__)
 
 
 def _clean(name: str) -> str:
@@ -967,15 +970,48 @@ def request_contract_signature_service(*, user: User, sale_id: int, attachment_i
         signature, _ = ContractSignature.objects.update_or_create(
             sale=sale,
             defaults={'doc_token': doc['token'], 'sign_url': doc['signers'][0]['sign_url'],
-                      'status': SignatureStatus.PENDING, 'signed_at': None, 'created_by': user},
+                      'client_tokens': [zapsign_signer['token'] for p, zapsign_signer in zip(people, doc['signers'])
+                                        if p.role == 'client'],
+                      'status': SignatureStatus.PENDING, 'signed_at': None, 'checked_at': None, 'created_by': user},
         )
     signature.warnings = send_signing_links(people, doc['signers'])  # type:ignore  # after the document exists: never undoes it
     return signature
 
 
-def _contract_signature(user: User, sale_id: int) -> ContractSignature:
+def _contract_signature(user: User, sale_id: int) -> ContractSignature | None:
     _sales_for(user).get(pk=sale_id)
-    return ContractSignature.objects.select_related('sale').filter(sale_id=sale_id).first()  # type:ignore
+    return ContractSignature.objects.select_related('sale').filter(sale_id=sale_id).first()
+
+
+def _refresh_contract_signature(*, signature: ContractSignature, user: User | None = None,
+                                force: bool = False) -> ContractSignature:
+    """Poll one pending document. Automatic callers claim a 60-second slot before making the request."""
+    now = timezone.now()
+    pending = ContractSignature.objects.filter(pk=signature.pk, status=SignatureStatus.PENDING)
+    if not force:
+        pending = pending.filter(Q(checked_at__isnull=True) | Q(checked_at__lte=now - CONTRACT_REFRESH_INTERVAL))
+    if not pending.update(checked_at=now):
+        signature.refresh_from_db()
+        return signature
+    try:
+        document = zapsign.request('GET', f'/docs/{signature.doc_token}/')
+    except ValidationError:
+        logger.exception('Could not refresh contract signature %s from ZapSign', signature.pk)
+        signature.refresh_from_db()
+        return signature
+    context = {'source': 'zapsign-refresh', **({'user': user.pk} if user is not None else {})}
+    with transaction.atomic(), pghistory.context(**context):
+        signature.refresh_from_db()  # a webhook may have signed it while the request was in flight
+        zapsign.apply_client_signature(signature, document.get('signers') or [])
+    return signature
+
+
+def refresh_contract_signature_service(*, user: User, sale_id: int,
+                                       force: bool = False) -> ContractSignature | None:
+    signature = _contract_signature(user, sale_id)  # company scope is checked before any ZapSign request
+    if signature is None or signature.status != SignatureStatus.PENDING:
+        return signature
+    return _refresh_contract_signature(signature=signature, user=user, force=force)
 
 
 def revoke_contract_signature_service(*, user: User, sale_id: int) -> ContractSignature:

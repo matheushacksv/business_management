@@ -56,15 +56,47 @@ def authenticate(secret: str | None) -> bool:
     return bool(expected) and bool(secret) and hmac.compare_digest(secret.encode(), expected.encode())
 
 
+def _timestamp(value) -> dt.datetime | None:
+    try:
+        stamp = dt.datetime.fromisoformat(value or '')
+    except (TypeError, ValueError):
+        return None
+    return timezone.make_aware(stamp) if timezone.is_naive(stamp) else stamp
+
+
 def _signed_at(payload: dict) -> dt.datetime:
-    stamps = []
-    for signer in payload.get('signers') or []:
-        try:
-            stamp = dt.datetime.fromisoformat(signer.get('signed_at') or '')
-        except (TypeError, ValueError):
-            continue
-        stamps.append(timezone.make_aware(stamp) if timezone.is_naive(stamp) else stamp)
-    return max(stamps, default=timezone.now())
+    stamps = [_timestamp(signer.get('signed_at')) for signer in payload.get('signers') or []]
+    return max((stamp for stamp in stamps if stamp is not None), default=timezone.now())
+
+
+def client_signed_at(signature: ContractSignature, signers: list[dict]) -> dt.datetime | None:
+    """Latest client signature when every CONTRATANTE signer signed, otherwise None.
+
+    Rows sent before client_tokens existed fall back to the token at the end of sign_url: the original
+    /verificar/<token> link belongs to the first signer, always a CONTRATANTE. Those rows have no partner tokens.
+    """
+    tokens = set(signature.client_tokens or [])
+    if not tokens:
+        tokens = {signature.sign_url.rstrip('/').rsplit('/', 1)[-1]}
+    clients = [signer for signer in signers if signer.get('token') in tokens]
+    if not tokens or {signer['token'] for signer in clients} != tokens:
+        return None
+    if any(signer.get('status') != 'signed' for signer in clients):
+        return None
+    stamps = [_timestamp(signer.get('signed_at')) for signer in clients]
+    return max((stamp for stamp in stamps if stamp is not None), default=None)
+
+
+def apply_client_signature(signature: ContractSignature, signers: list[dict]) -> dt.datetime | None:
+    """Apply the contract rule shared by webhooks and polling; an already signed contract never moves."""
+    signed_at = client_signed_at(signature, signers)
+    if signed_at is None or signature.status != SignatureStatus.PENDING:
+        return None
+    signature.status = SignatureStatus.SIGNED
+    signature.signed_at = signed_at
+    signature.save(update_fields=['status', 'signed_at'])
+    Sale.objects.filter(pk=signature.sale_id, contract_signed_at__isnull=True).update(contract_signed_at=signed_at)
+    return signed_at
 
 
 def receive_event_service(payload: dict) -> dict:
@@ -77,13 +109,15 @@ def receive_event_service(payload: dict) -> dict:
         return {'status': 'ignored', 'message': 'Documento revogado'}
     event = payload.get('event_type')
     with transaction.atomic(), pghistory.context(source='zapsign'):
-        if event == 'doc_signed' and payload.get('status') == 'signed':
-            signature.status = SignatureStatus.SIGNED
-            signature.signed_at = _signed_at(payload)
-            signature.save(update_fields=['status', 'signed_at'])
+        if event == 'doc_signed':
             if isinstance(signature, ContractSignature):
-                Sale.objects.filter(pk=signature.sale_id).update(contract_signed_at=signature.signed_at)
-            return {'status': 'processed', 'message': 'Assinado'}
+                if apply_client_signature(signature, payload.get('signers') or []):
+                    return {'status': 'processed', 'message': 'Assinado'}
+            elif payload.get('status') == 'signed':  # statements still require the full document
+                signature.status = SignatureStatus.SIGNED
+                signature.signed_at = _signed_at(payload)
+                signature.save(update_fields=['status', 'signed_at'])
+                return {'status': 'processed', 'message': 'Assinado'}
         if event == 'doc_refused':
             signature.status = SignatureStatus.REFUSED
             signature.save(update_fields=['status'])

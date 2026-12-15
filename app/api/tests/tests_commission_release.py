@@ -232,7 +232,7 @@ class ContractSignatureTests(Base):
     def test_webhook_signed_sets_the_contract_date(self):
         self.send()
         payload = {'event_type': 'doc_signed', 'token': 'doc1', 'status': 'signed',
-                   'signers': [{'signed_at': '2026-11-03T10:00:00-03:00'}]}
+                   'signers': [{'token': 'sig1', 'status': 'signed', 'signed_at': '2026-11-03T10:00:00-03:00'}]}
         self.assertEqual(self.webhook(payload).json()['status'], 'processed')
         sig = ContractSignature.objects.get()
         self.assertEqual(sig.status, SignatureStatus.SIGNED)
@@ -249,7 +249,8 @@ class ContractSignatureTests(Base):
 
     def test_revoke_signed_unsigns_the_sale(self):
         self.send()
-        self.webhook({'event_type': 'doc_signed', 'token': 'doc1', 'status': 'signed', 'signers': []})
+        self.webhook({'event_type': 'doc_signed', 'token': 'doc1', 'status': 'signed', 'signers': [
+            {'token': 'sig1', 'status': 'signed', 'signed_at': '2026-11-03T10:00:00-03:00'}]})
         r = self.api('post', f'/sale/{self.sale.pk}/contract/signature/revoke')
         self.assertEqual((r.status_code, r.json()['status']), (200, 'revoked'))
         self.assertIsNone(self.signed_at())

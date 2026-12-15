@@ -230,6 +230,7 @@ def list_sale_suggestions_endpoint(
 @router.get('/sale/{sale_id}', response=SaleOut)
 @require_permission('sales', VIEW)
 def get_sale_endpoint(request, sale_id: int):
+    services.refresh_contract_signature_service(user=request.user, sale_id=sale_id)
     return services.get_sale_service(user=request.user, sale_id=sale_id)
 
 
@@ -250,6 +251,12 @@ def delete_sale_endpoint(request, sale_id: int):
 @require_permission('sales', CHANGE)
 def send_contract_signature_endpoint(request, sale_id: int, data: ContractSignatureIn):
     return services.request_contract_signature_service(user=request.user, sale_id=sale_id, **data.dict())
+
+
+@router.post('/sale/{sale_id}/contract/signature/refresh', response=SignatureOut | None)
+@require_permission('sales', CHANGE)
+def refresh_contract_signature_endpoint(request, sale_id: int):
+    return services.refresh_contract_signature_service(user=request.user, sale_id=sale_id, force=True)
 
 
 @router.post('/sale/{sale_id}/contract/signature/revoke', response=SignatureOut)

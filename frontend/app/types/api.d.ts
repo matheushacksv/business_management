@@ -1305,6 +1305,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sale/{sale_id}/contract/signature/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh Contract Signature Endpoint */
+        post: operations["api_endpoints_sales_refresh_contract_signature_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sale/{sale_id}/contract/signature/revoke": {
         parameters: {
             query?: never;
@@ -12374,6 +12391,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContractSignatureOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_sales_refresh_contract_signature_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureOut"] | null;
                 };
             };
         };

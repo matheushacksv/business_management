@@ -7077,6 +7077,50 @@
     ]
    }
   },
+  "/api/sale/{sale_id}/contract/signature/refresh": {
+   "post": {
+    "operationId": "api_endpoints_sales_refresh_contract_signature_endpoint",
+    "summary": "Refresh Contract Signature Endpoint",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/SignatureOut"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    "tags": [
+     "Sales"
+    ],
+    "security": [
+     {
+      "CookieJWTAuth": []
+     }
+    ]
+   }
+  },
   "/api/sale/{sale_id}/contract/signature/revoke": {
    "post": {
     "operationId": "api_endpoints_sales_revoke_contract_signature_endpoint",
