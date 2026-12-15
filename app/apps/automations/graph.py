@@ -111,8 +111,11 @@ def _valid_param(value, spec):
         except OverflowError:
             return False
         return True
-    if kind in ('stage', 'pipedrive_user', 'user', 'sector', 'sticker'):
+    if kind in ('stage', 'pipedrive_user', 'user', 'sector'):
         return _positive_id(value)
+    if kind == 'stickers':
+        return isinstance(value, list) and len(value) <= 50 and len(set(value)) == len(value) and all(
+            _positive_id(item) for item in value)
     if kind == 'whatsapp_session':
         return _valid_id(value) and value == value.strip()
     if kind == 'whatsapp_group':
@@ -134,6 +137,18 @@ def whatsapp_legacy_destination(params):
     if empty(params.get('target')) and isinstance(to, str) and (to := to.strip()):
         return ('customer', None) if to == 'customer' else ('phone', to)
     return None
+
+
+def whatsapp_sticker_ids(params):
+    """Sticker ids of a WhatsApp action; the legacy single `sticker_id` counts as a one-item list.
+    Returns None when the stored value is malformed."""
+    ids = params.get('sticker_ids')
+    if empty(ids):
+        legacy = params.get('sticker_id')
+        ids = [] if empty(legacy) else [legacy]
+    if not isinstance(ids, list) or not all(_positive_id(item) for item in ids):
+        return None
+    return ids
 
 
 def _action_data(data, *, complete):
@@ -175,10 +190,13 @@ def _action_data(data, *, complete):
     if kind == 'system.notify' and complete and bool(params.get('admins')) == bool(params.get('user_ids')):
         raise ValidationError('Selecione os usuários ou os administradores para a notificação.')
     if kind == 'system.whatsapp':
-        sticker_id = params.get('sticker_id')
-        if complete and not (str(params.get('text') or '').strip() or sticker_id):
+        sticker_ids = whatsapp_sticker_ids(params)
+        if not isinstance(sticker_ids, list):
+            raise ValidationError('Valor inválido para o parâmetro “Figurinhas”.')
+        if complete and not (str(params.get('text') or '').strip() or sticker_ids):
             raise ValidationError('Informe uma mensagem ou selecione uma figurinha.')
-        return sticker_id if not empty(sticker_id) else None
+        return sticker_ids
+    return []
 
 
 def validate_graph(*, graph, trigger, active, lock_stickers=False):
@@ -228,9 +246,7 @@ def validate_graph(*, graph, trigger, active, lock_stickers=False):
             if active and empty(unit):
                 raise ValidationError('Selecione uma unidade de espera.')
         else:
-            sticker_id = _action_data(data, complete=active)
-            if sticker_id is not None:
-                sticker_ids.add(sticker_id)
+            sticker_ids.update(_action_data(data, complete=active) or ())
 
     if sticker_ids:
         stickers = AutomationSticker.objects.filter(pk__in=sticker_ids).order_by('pk')

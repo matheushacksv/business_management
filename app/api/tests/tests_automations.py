@@ -348,6 +348,75 @@ class AutomationTests(TestCase):
         self.assertEqual([call.args[0].full_url.rsplit('/', 1)[-1] for call in http.call_args_list],
                          ['send-text', 'send-sticker', 'send-sticker'])
 
+    @override_settings(STORAGES=MEMORY_STORAGES)
+    def test_whatsapp_random_sticker_is_picked_among_selected_and_recorded(self):
+        self.configure_whatsapp()
+        ids = [self.upload_sticker(name=f'Fig {n}').json()['id'] for n in range(3)]
+        automation = self.automation(graph(action(
+            'send', 'system.whatsapp', session='vendas', target='group', group_id='23@g.us', sticker_ids=ids,
+        )))
+        with patch('apps.automations.actions.random.choice', side_effect=lambda items: items[1]) as choice, \
+                patch('apps.integrations.openwa.urllib.request.urlopen', side_effect=[BytesIO(b'{}')]) as http:
+            fire_trigger(Trigger.SALE_CREATED, sale_id=self.sale().pk)
+        choice.assert_called_once_with(ids)
+        body = json.loads(http.call_args.args[0].data)
+        with AutomationSticker.objects.get(pk=ids[1]).file.open('rb') as image:
+            self.assertEqual(base64.b64decode(body['base64']), image.read())
+        step = automation.runs.get().steps.get(node_id='send')
+        self.assertEqual((step.output['sticker_id'], step.output['sticker_name']), (ids[1], 'Fig 1'))
+
+    @override_settings(STORAGES=MEMORY_STORAGES)
+    def test_whatsapp_random_sticker_is_stable_across_retries(self):
+        self.configure_whatsapp()
+        ids = [self.upload_sticker(name=f'Fig {n}').json()['id'] for n in range(3)]
+        automation = self.automation(graph(action(
+            'send', 'system.whatsapp', session='vendas', target='group', group_id='23@g.us', text='Olá', sticker_ids=ids,
+        )))
+        with patch('apps.automations.actions.random.choice', side_effect=[ids[2], ids[0]]), \
+                patch('apps.integrations.openwa.urllib.request.urlopen', side_effect=[
+                    BytesIO(b'{}'), TimeoutError('timeout'), BytesIO(b'{}'),
+                ]) as http:
+            fire_trigger(Trigger.SALE_CREATED, sale_id=self.sale().pk)
+            run = automation.runs.get()
+            self.assertEqual(run.status, RunStatus.WAITING)
+            self.assertEqual(run.steps.filter(status=RunStatus.FAILED).get().output['sticker_id'], ids[2])
+            with patch('apps.automations.runner.timezone.now', return_value=run.run_after):
+                run_automation.call(run.pk)
+        run.refresh_from_db()
+        self.assertEqual(run.status, RunStatus.SUCCEEDED)
+        first, second = [json.loads(call.args[0].data)['base64'] for call in http.call_args_list[1:]]
+        self.assertEqual(first, second)
+        self.assertEqual(run.steps.filter(node_id='send', status=RunStatus.SUCCEEDED).get().output['sticker_id'], ids[2])
+
+    @override_settings(STORAGES=MEMORY_STORAGES)
+    def test_whatsapp_legacy_sticker_id_still_sends_and_validates(self):
+        self.configure_whatsapp()
+        sticker_id = self.upload_sticker().json()['id']
+        automation = self.automation(graph(action(
+            'send', 'system.whatsapp', session='vendas', target='group', group_id='23@g.us', sticker_id=sticker_id,
+        )))
+        with patch('apps.integrations.openwa.urllib.request.urlopen', side_effect=[BytesIO(b'{}')]) as http:
+            fire_trigger(Trigger.SALE_CREATED, sale_id=self.sale().pk)
+        self.assertEqual(automation.runs.get().status, RunStatus.SUCCEEDED)
+        self.assertTrue(http.call_args.args[0].full_url.endswith('/send-sticker'))
+        with self.assertRaisesMessage(ValidationError, 'Figurinha não encontrada'):
+            validate_graph(graph=graph(action('send', 'system.whatsapp', sticker_ids=[sticker_id, 999])),
+                           trigger=Trigger.SALE_CREATED, active=False)
+        with self.assertRaisesMessage(ValidationError, 'Figurinhas'):
+            validate_graph(graph=graph(action('send', 'system.whatsapp', sticker_ids='x')),
+                           trigger=Trigger.SALE_CREATED, active=False)
+
+    @override_settings(STORAGES=MEMORY_STORAGES)
+    def test_sticker_delete_refused_when_in_sticker_ids_list(self):
+        ids = [self.upload_sticker(name=f'Fig {n}').json()['id'] for n in range(2)]
+        automation = self.automation(graph(action('send', 'system.whatsapp', target='customer', session='vendas', sticker_ids=ids)))
+        for sticker_id in ids:
+            response = self.api('delete', f'/automations/stickers/{sticker_id}')
+            self.assertEqual(response.status_code, 400, response.content)
+            self.assertIn(automation.name, response.json()['detail'][0])
+        automation.delete()
+        self.assertEqual(self.api('delete', f'/automations/stickers/{ids[0]}').status_code, 204)
+
     def test_legacy_whatsapp_phone_uses_signature_session(self):
         self.configure_whatsapp()
         trigger = Trigger.CONTRACT_SIGNED
@@ -672,7 +741,7 @@ class AutomationTests(TestCase):
         self.assertEqual(params['session']['type'], 'whatsapp_session')
         self.assertEqual(params['group_id']['visible_if'], {'target': 'group'})
         self.assertEqual(params['group_id']['depends_on'], 'session')
-        self.assertEqual(params['sticker_id']['type'], 'sticker')
+        self.assertEqual(params['sticker_ids']['type'], 'stickers')
         for path, expected_key in [('stages', 'stages'), ('deal-fields', 'field_type'),
                                    ('activity-types', 'key'), ('users', 'id')]:
             url = '/automations/pipedrive/' + path

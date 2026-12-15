@@ -36,7 +36,7 @@ const panel = ref<'node' | 'runs'>('node')
 const runsVersion = ref(0)
 const selectedRun = ref<number | null>(null)
 const saving = ref(false)
-let baseline = ''
+const baseline = ref('')
 
 const triggerNode = computed(() => nodes.value.find(n => n.type === 'trigger'))
 const trigger = computed<string>({
@@ -65,7 +65,7 @@ function serialize() {
   }
 }
 const snapshot = () => JSON.stringify({ form, graph: serialize() })
-const dirty = computed(() => ready.value && snapshot() !== baseline)
+const dirty = computed(() => ready.value && snapshot() !== baseline.value)
 
 function apply(automation: Automation) {
   Object.assign(form, {
@@ -78,7 +78,7 @@ function apply(automation: Automation) {
     nodes.value.unshift({ id: 'trigger', type: 'trigger', position: { x: 80, y: 160 }, data: { trigger: automation.trigger }, deletable: false })
   }
   edges.value = automation.graph.edges.map(e => decorate({ ...e, sourceHandle: e.sourceHandle ?? undefined }))
-  baseline = snapshot()
+  baseline.value = snapshot()
 }
 
 onMounted(async () => {
@@ -86,6 +86,9 @@ onMounted(async () => {
     await Promise.all([ensure(), lookups.ensure('companies')])
     apply(await unwrap(api.GET('/api/automations/{automation_id}', { params: { path: { automation_id: id } } })))
     ready.value = true
+    // Child components may normalize node data on mount: take the baseline after that settles.
+    await nextTick()
+    baseline.value = snapshot()
     nextTick(() => fitView({ padding: 0.3, maxZoom: 1 }))
   } catch (e) {
     notifyError(e)
@@ -102,7 +105,7 @@ async function save(): Promise<boolean> {
       body: { ...form, trigger: trigger.value, graph: serialize() },
     }))
     form.active = saved.active
-    baseline = snapshot()
+    baseline.value = snapshot()
     notifySuccess('Automação salva')
     return true
   } catch (e) {

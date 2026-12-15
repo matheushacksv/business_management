@@ -5,7 +5,7 @@ import pghistory
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import OuterRef, Subquery
+from django.db.models import OuterRef, Q, Subquery
 from PIL import Image, ImageOps
 
 from apps.automations.catalog import catalog_data
@@ -222,8 +222,11 @@ def upload_sticker_service(*, user, name, file):
 def delete_sticker_service(*, user, sticker_id):
     _check(user, DELETE)
     sticker = _get(AutomationSticker.objects.select_for_update(), sticker_id, 'Figurinha não encontrada.')
-    reference = {'nodes': [{'type': NodeType.ACTION, 'data': {'action': 'system.whatsapp', 'params': {'sticker_id': sticker_id}}}]}
-    references = Automation.objects.filter(graph__contains=reference)
+    uses = Q()
+    for params in ({'sticker_id': sticker_id}, {'sticker_ids': [sticker_id]}):
+        reference = {'nodes': [{'type': NodeType.ACTION, 'data': {'action': 'system.whatsapp', 'params': params}}]}
+        uses |= Q(graph__contains=reference)
+    references = Automation.objects.filter(uses)
     if references.exists():
         names = list(_automation_scope(user).filter(pk__in=references).values_list('name', flat=True))
         message = f'Figurinha usada nas automações: {", ".join(names)}.' if names else 'Figurinha usada em uma automação.'
