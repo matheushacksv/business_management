@@ -4,7 +4,7 @@ import type { components } from '~/types/api'
 type Sticker = components['schemas']['AutomationStickerOut']
 
 defineProps<{ readonly?: boolean }>()
-const model = defineModel<number>()
+const model = defineModel<number[]>({ default: () => [] })
 const auth = useAuth()
 const { api, unwrap, raw, notifyError, notifySuccess } = useApi()
 const confirm = useConfirm()
@@ -39,7 +39,7 @@ async function upload() {
     const response = await raw('/api/automations/stickers', { method: 'POST', body })
     const sticker: Sticker = await response.json()
     await load()
-    model.value = sticker.id
+    model.value = [...model.value, sticker.id]
     showUpload.value = false
     name.value = ''
     file.value = undefined
@@ -51,13 +51,17 @@ async function upload() {
   }
 }
 
+function toggle(id: number) {
+  model.value = model.value.includes(id) ? model.value.filter(item => item !== id) : [...model.value, id]
+}
+
 async function remove(sticker: Sticker) {
   if (deleting.value || !await confirm({ title: 'Excluir figurinha?', description: sticker.name })) return
   deleting.value = sticker.id
   try {
     await unwrap(api.DELETE('/api/automations/stickers/{sticker_id}', { params: { path: { sticker_id: sticker.id } } }))
     stickers.value = stickers.value.filter(item => item.id !== sticker.id)
-    if (model.value === sticker.id) model.value = undefined
+    model.value = model.value.filter(item => item !== sticker.id)
     notifySuccess('Figurinha excluída')
   } catch (error) {
     notifyError(error, 'Falha ao excluir a figurinha')
@@ -72,17 +76,23 @@ onMounted(load)
 <template>
   <div class="space-y-2">
     <div class="flex flex-wrap gap-1">
-      <UButton label="Sem figurinha" :variant="model == null ? 'soft' : 'ghost'" color="neutral" size="xs"
-               :aria-pressed="model == null" :disabled="readonly" @click="model = undefined" />
+      <UButton label="Limpar seleção" :variant="model.length ? 'ghost' : 'soft'" color="neutral" size="xs"
+               :disabled="readonly || !model.length" @click="model = []" />
+      <span v-if="model.length" class="self-center text-xs text-muted">
+        {{ model.length }} {{ model.length === 1 ? 'selecionada' : 'selecionadas' }}
+      </span>
       <UButton v-if="!readonly && auth.can('automations', 'create')" label="Enviar figurinha" icon="i-lucide-upload"
                color="neutral" variant="outline" size="xs" @click="showUpload = true" />
     </div>
+    <p class="text-xs text-muted">Com mais de uma, uma é sorteada a cada envio.</p>
     <USkeleton v-if="loading" class="h-16 w-full" />
     <div v-else-if="stickers.length" class="grid grid-cols-3 gap-1.5">
       <div v-for="sticker in stickers" :key="sticker.id" class="relative min-w-0">
-        <button type="button" :title="sticker.name" :aria-pressed="model === sticker.id" :disabled="readonly"
+        <button type="button" :title="sticker.name" :aria-pressed="model.includes(sticker.id)" :disabled="readonly"
                 class="flex w-full flex-col items-center gap-1 rounded-md border border-default p-1 text-xs hover:bg-elevated"
-                :class="{ 'ring-2 ring-primary': model === sticker.id }" @click="model = sticker.id">
+                :class="{ 'ring-2 ring-primary': model.includes(sticker.id) }" @click="toggle(sticker.id)">
+          <UIcon v-if="model.includes(sticker.id)" name="i-lucide-circle-check"
+                 class="absolute left-1 top-1 size-4 text-primary" />
           <img :src="imageUrl(sticker.id)" alt="" loading="lazy" class="size-12 object-contain">
           <span class="max-w-full truncate">{{ sticker.name }}</span>
         </button>

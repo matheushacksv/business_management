@@ -52,7 +52,7 @@ def _failure(run, node, exc):
     else:
         logger.exception('Automation run %s failed at node %s', run.pk, node['id'])
         message = 'Falha inesperada ao executar o nó.'
-    output = {'whatsapp_text_destination': exc.destination} if isinstance(exc, WhatsAppStickerRetry) else {}
+    output = {'whatsapp_text_destination': exc.destination, **exc.sent} if isinstance(exc, WhatsAppStickerRetry) else {}
     step = AutomationRunStep.objects.create(
         run=run, node_id=node['id'], type=node['type'], status=RunStatus.FAILED, error=message, output=output,
     )

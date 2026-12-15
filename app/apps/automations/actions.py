@@ -1,9 +1,10 @@
+import random
 from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from apps.automations.graph import EXACT_TEMPLATE, context_value, empty, render_template, whatsapp_legacy_destination
+from apps.automations.graph import EXACT_TEMPLATE, context_value, empty, render_template, whatsapp_legacy_destination, whatsapp_sticker_ids
 from apps.automations.models import AutomationSticker, RunStatus, Trigger
 from apps.integrations import openwa, pipedrive_api
 from apps.integrations.errors import RetryableIntegrationError
@@ -64,9 +65,10 @@ def _notify(params, render):
 
 
 class WhatsAppStickerRetry(RetryableIntegrationError):
-    def __init__(self, messages, *, session, chat_id):
+    def __init__(self, messages, *, session, chat_id, **sent):
         super().__init__(messages)
         self.destination = {'session': session, 'chat_id': chat_id}
+        self.sent = sent
 
 
 def _whatsapp(run, node_id, params, render):
@@ -80,12 +82,20 @@ def _whatsapp(run, node_id, params, render):
         if not session:
             raise ValidationError('Sessão do WhatsApp não configurada.')
 
-    sticker_id = params.get('sticker_id')
+    previous = run.steps.filter(node_id=node_id, status=RunStatus.FAILED).last()
+    previous_output = previous.output if previous else {}
+    sticker_ids = whatsapp_sticker_ids(params) or []
+    # Pick once per run/node: a retry reuses the sticker chosen by the failed attempt.
+    sticker_id = previous_output.get('sticker_id') if previous_output.get('sticker_id') in sticker_ids else None
+    if sticker_id is None and sticker_ids:
+        sticker_id = random.choice(sticker_ids)
     sticker_bytes = None
+    sent = {}
     if sticker_id:
         sticker = AutomationSticker.objects.filter(pk=sticker_id).first()
         if sticker is None:
             raise ValidationError('Figurinha não encontrada.')
+        sent = {'sticker_id': sticker.pk, 'sticker_name': sticker.name}
         with sticker.file.open('rb') as image:
             sticker_bytes = image.read()
     text = render(params.get('text') or '').strip()
@@ -94,8 +104,7 @@ def _whatsapp(run, node_id, params, render):
 
     destination = None
     if text and sticker_bytes is not None:
-        previous = run.steps.filter(node_id=node_id, status=RunStatus.FAILED).last()
-        destination = previous.output.get('whatsapp_text_destination') if previous else None
+        destination = previous_output.get('whatsapp_text_destination')
     if destination:
         session, chat_id = destination['session'], destination['chat_id']
     else:
@@ -116,9 +125,9 @@ def _whatsapp(run, node_id, params, render):
             openwa.send_sticker(session, chat_id, sticker_bytes)
         except RetryableIntegrationError as exc:
             if text:
-                raise WhatsAppStickerRetry(exc.messages, session=session, chat_id=chat_id) from exc
+                raise WhatsAppStickerRetry(exc.messages, session=session, chat_id=chat_id, **sent) from exc
             raise
-    return {}
+    return sent
 
 
 def _pipedrive(kind, deal_id, params, context, render):

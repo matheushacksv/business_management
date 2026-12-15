@@ -90,7 +90,7 @@ ACTIONS = {
         _param('phone', 'Telefone', 'template', True, visible_if={'target': 'phone'}),
         _param('group_id', 'Grupo', 'whatsapp_group', True, visible_if={'target': 'group'}, depends_on='session'),
         _param('text', 'Mensagem', 'template'),
-        _param('sticker_id', 'Figurinha', 'sticker'),
+        _param('sticker_ids', 'Figurinhas', 'stickers'),
     )),
 }
 

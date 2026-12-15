@@ -120,7 +120,7 @@ class CatalogOption(Schema):
 
 class CatalogParam(CatalogChoice):
     type: Literal['text', 'template', 'number', 'select', 'user', 'users', 'stage', 'deal_field', 'activity_type',
-                  'pipedrive_user', 'sector', 'checklist', 'boolean', 'whatsapp_session', 'whatsapp_group', 'sticker']
+                  'pipedrive_user', 'sector', 'checklist', 'boolean', 'whatsapp_session', 'whatsapp_group', 'stickers']
     required: bool
     options: list[CatalogOption] | None = None
     visible_if: dict[str, str] | None = None

@@ -10,7 +10,12 @@ const isWhatsApp = computed(() => props.data.action === 'system.whatsapp')
 const params = computed(() => props.data.params ?? {})
 const session = computed<string | undefined>(() => isWhatsApp.value ? params.value.session : undefined)
 const groupId = computed<string | undefined>(() => isWhatsApp.value && params.value.target === 'group' ? params.value.group_id : undefined)
-const stickerId = computed<number | undefined>(() => isWhatsApp.value ? params.value.sticker_id : undefined)
+const stickerIds = computed<number[]>(() => {
+  if (!isWhatsApp.value) return []
+  const ids = params.value.sticker_ids
+  if (Array.isArray(ids) && ids.length) return ids
+  return params.value.sticker_id ? [params.value.sticker_id] : []
+})
 
 function loadNames() {
   if (session.value) {
@@ -52,8 +57,15 @@ const summary = computed(() => {
         <div v-if="summary.length" class="min-w-0 flex-1">
           <p v-for="line in summary" :key="line" class="truncate" :title="line">{{ line }}</p>
         </div>
-        <img v-if="stickerId" :src="stickerImageUrl(stickerId)" alt="Figurinha" loading="lazy" class="size-8 object-contain">
-        <span v-if="!summary.length && !stickerId">Sem parâmetros</span>
+        <div v-if="stickerIds.length" class="flex shrink-0 items-center gap-1"
+             :title="stickerIds.length > 1 ? `Figurinha aleatória entre ${stickerIds.length}` : 'Figurinha'">
+          <div class="flex -space-x-3">
+            <img v-for="sticker in stickerIds.slice(0, 3)" :key="sticker" :src="stickerImageUrl(sticker)" alt="Figurinha"
+                 loading="lazy" class="size-8 rounded bg-default object-contain">
+          </div>
+          <span v-if="stickerIds.length > 1" class="text-xs">aleatória entre {{ stickerIds.length }}</span>
+        </div>
+        <span v-if="!summary.length && !stickerIds.length">Sem parâmetros</span>
       </div>
     </AutomationsNodeShell>
     <Handle type="source" :position="Position.Right" />

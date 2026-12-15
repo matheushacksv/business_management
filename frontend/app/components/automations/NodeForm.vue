@@ -30,7 +30,10 @@ const params = computed<Record<string, any>>(() => data.value.params ?? {})
 const legacyDestination = computed(() => data.value.action === 'system.whatsapp' ? whatsappDestination(params.value) : undefined)
 const displayedParams = computed(() => {
   const destination = legacyDestination.value
-  return destination?.legacy ? { ...params.value, target: destination.target, phone: destination.phone } : params.value
+  const shown: Record<string, any> = destination?.legacy ? { ...params.value, target: destination.target, phone: destination.phone } : { ...params.value }
+  // legacy single sticker: shown as a one-item selection (setParam below migrates it to sticker_ids)
+  if (shown.sticker_id && !shown.sticker_ids?.length) shown.sticker_ids = [shown.sticker_id]
+  return shown
 })
 const visibleParams = computed(() => def.value?.params.filter(p =>
   Object.entries(p.visible_if ?? {}).every(([key, value]) => displayedParams.value[key] === value),
@@ -44,6 +47,7 @@ function setParam(key: string, value: any) {
     if (displayedParams.value.phone) next.phone = displayedParams.value.phone
     delete next.to
   }
+  if (key === 'sticker_ids') delete next.sticker_id
   if (value === undefined) delete next[key]
   else next[key] = value
   for (const param of def.value?.params ?? []) {

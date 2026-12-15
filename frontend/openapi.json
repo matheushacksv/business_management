@@ -35386,7 +35386,7 @@
        "boolean",
        "whatsapp_session",
        "whatsapp_group",
-       "sticker"
+       "stickers"
       ],
       "title": "Type",
       "type": "string"

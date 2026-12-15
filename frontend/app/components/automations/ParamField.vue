@@ -74,7 +74,7 @@ const numberValue = computed({
     <AutomationsWhatsAppField v-else-if="param.type === 'whatsapp_session' || param.type === 'whatsapp_group'"
                              v-model="model" :kind="param.type" :session="dependency" :readonly="readonly" />
 
-    <AutomationsStickerPicker v-else-if="param.type === 'sticker'" v-model="model" :readonly="readonly" />
+    <AutomationsStickerPicker v-else-if="param.type === 'stickers'" v-model="model" :readonly="readonly" />
 
     <USwitch v-else-if="param.type === 'boolean'" :model-value="!!model" @update:model-value="model = $event ? true : undefined" />
 

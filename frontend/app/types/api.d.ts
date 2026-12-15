@@ -10125,7 +10125,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "text" | "template" | "number" | "select" | "user" | "users" | "stage" | "deal_field" | "activity_type" | "pipedrive_user" | "sector" | "checklist" | "boolean" | "whatsapp_session" | "whatsapp_group" | "sticker";
+            type: "text" | "template" | "number" | "select" | "user" | "users" | "stage" | "deal_field" | "activity_type" | "pipedrive_user" | "sector" | "checklist" | "boolean" | "whatsapp_session" | "whatsapp_group" | "stickers";
             /** Required */
             required: boolean;
             /** Options */
