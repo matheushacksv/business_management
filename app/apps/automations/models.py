@@ -45,6 +45,20 @@ class Automation(models.Model):
         return self.name
 
 
+@pghistory.track(pghistory.InsertEvent(), pghistory.UpdateEvent(), pghistory.DeleteEvent())
+class AutomationSticker(models.Model):
+    name = models.CharField(max_length=160)
+    file = models.FileField(upload_to='automation-stickers/')
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name', 'id']
+
+    def __str__(self):
+        return self.name
+
+
 class AutomationRun(models.Model):
     automation = models.ForeignKey(Automation, on_delete=models.CASCADE, related_name='runs')
     trigger = models.CharField(max_length=20, choices=Trigger.choices)

@@ -120,9 +120,11 @@ class CatalogOption(Schema):
 
 class CatalogParam(CatalogChoice):
     type: Literal['text', 'template', 'number', 'select', 'user', 'users', 'stage', 'deal_field', 'activity_type',
-                  'pipedrive_user', 'sector', 'checklist', 'boolean']
+                  'pipedrive_user', 'sector', 'checklist', 'boolean', 'whatsapp_session', 'whatsapp_group', 'sticker']
     required: bool
     options: list[CatalogOption] | None = None
+    visible_if: dict[str, str] | None = None
+    depends_on: str | None = None
 
 
 class CatalogAction(CatalogChoice):
@@ -160,3 +162,24 @@ class PipedriveDealFieldOut(Schema):
 class PipedriveActivityTypeOut(Schema):
     key: str
     name: str
+
+
+class WhatsAppGroupOut(Schema):
+    id: str
+    name: str
+
+
+class WhatsAppSessionOut(Schema):
+    id: str
+    name: str
+    phone: str
+    status: str
+    label: str
+    connected: bool
+
+
+class AutomationStickerOut(Schema):
+    id: int
+    name: str
+    created_by_id: int | None
+    created_at: datetime

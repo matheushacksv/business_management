@@ -1,10 +1,12 @@
-from ninja import Router
+from django.http import FileResponse
+from ninja import File, Form, Router
+from ninja.files import UploadedFile
 from ninja.pagination import PageNumberPagination, paginate
 
 from api.schemas.automations_dto import (
     AutomationActiveIn, AutomationCatalogOut, AutomationIn, AutomationOut, AutomationRunDetailOut,
-    AutomationRunOut, AutomationTestIn, PipedriveActivityTypeOut, PipedriveDealFieldOut, PipedriveItemOut,
-    PipedrivePipelineOut,
+    AutomationRunOut, AutomationStickerOut, AutomationTestIn, PipedriveActivityTypeOut, PipedriveDealFieldOut,
+    PipedriveItemOut, PipedrivePipelineOut, WhatsAppGroupOut, WhatsAppSessionOut,
 )
 from apps.automations import services
 from apps.users.permissions import CHANGE, CREATE, DELETE, VIEW, require_permission
@@ -53,6 +55,44 @@ def pipedrive_activity_types(request):
 @require_permission('automations', VIEW)
 def pipedrive_users(request):
     return services.pipedrive_lookup_service(user=request.user, lookup='users')
+
+
+@router.get('/automations/whatsapp/sessions', response=list[WhatsAppSessionOut])
+@require_permission('automations', VIEW)
+def whatsapp_sessions(request):
+    return services.whatsapp_sessions_service(user=request.user)
+
+
+@router.get('/automations/whatsapp/sessions/{session_id}/groups', response=list[WhatsAppGroupOut])
+@require_permission('automations', VIEW)
+def whatsapp_groups(request, session_id: str):
+    return services.whatsapp_groups_service(user=request.user, session_id=session_id)
+
+
+@router.get('/automations/stickers', response=list[AutomationStickerOut])
+@require_permission('automations', VIEW)
+def list_stickers(request):
+    return services.list_stickers_service(user=request.user)
+
+
+@router.post('/automations/stickers', response={201: AutomationStickerOut})
+@require_permission('automations', CREATE)
+def upload_sticker(request, name: Form[str], file: File[UploadedFile]):
+    return 201, services.upload_sticker_service(user=request.user, name=name, file=file)
+
+
+@router.delete('/automations/stickers/{sticker_id}', response={204: None})
+@require_permission('automations', DELETE)
+def delete_sticker(request, sticker_id: int):
+    services.delete_sticker_service(user=request.user, sticker_id=sticker_id)
+    return 204, None
+
+
+@router.get('/automations/stickers/{sticker_id}/image')
+@require_permission('automations', VIEW)
+def sticker_image(request, sticker_id: int):
+    sticker = services.get_sticker_service(user=request.user, sticker_id=sticker_id)
+    return FileResponse(sticker.file.open('rb'), content_type='image/webp', headers={'Cache-Control': 'private, no-cache'})
 
 
 @router.get('/automations/{automation_id}', response=AutomationOut)

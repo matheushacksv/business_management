@@ -4013,6 +4013,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/automations/whatsapp/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whatsapp Sessions */
+        get: operations["api_endpoints_automations_whatsapp_sessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/whatsapp/sessions/{session_id}/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whatsapp Groups */
+        get: operations["api_endpoints_automations_whatsapp_groups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/stickers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Stickers */
+        get: operations["api_endpoints_automations_list_stickers"];
+        put?: never;
+        /** Upload Sticker */
+        post: operations["api_endpoints_automations_upload_sticker"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/stickers/{sticker_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Sticker */
+        delete: operations["api_endpoints_automations_delete_sticker"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/stickers/{sticker_id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sticker Image */
+        get: operations["api_endpoints_automations_sticker_image"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/automations/{automation_id}": {
         parameters: {
             query?: never;
@@ -10039,11 +10125,17 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "text" | "template" | "number" | "select" | "user" | "users" | "stage" | "deal_field" | "activity_type" | "pipedrive_user" | "sector" | "checklist" | "boolean";
+            type: "text" | "template" | "number" | "select" | "user" | "users" | "stage" | "deal_field" | "activity_type" | "pipedrive_user" | "sector" | "checklist" | "boolean" | "whatsapp_session" | "whatsapp_group" | "sticker";
             /** Required */
             required: boolean;
             /** Options */
             options?: components["schemas"]["CatalogOption"][] | null;
+            /** Visible If */
+            visible_if?: {
+                [key: string]: string;
+            } | null;
+            /** Depends On */
+            depends_on?: string | null;
         };
         /** PipedriveItemOut */
         PipedriveItemOut: {
@@ -10085,6 +10177,42 @@ export interface components {
             key: string;
             /** Name */
             name: string;
+        };
+        /** WhatsAppSessionOut */
+        WhatsAppSessionOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string;
+            /** Status */
+            status: string;
+            /** Label */
+            label: string;
+            /** Connected */
+            connected: boolean;
+        };
+        /** WhatsAppGroupOut */
+        WhatsAppGroupOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** AutomationStickerOut */
+        AutomationStickerOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Created By Id */
+            created_by_id: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** AutomationActiveIn */
         AutomationActiveIn: {
@@ -17919,6 +18047,140 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PipedriveItemOut"][];
                 };
+            };
+        };
+    };
+    api_endpoints_automations_whatsapp_sessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppSessionOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_automations_whatsapp_groups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppGroupOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_automations_list_stickers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationStickerOut"][];
+                };
+            };
+        };
+    };
+    api_endpoints_automations_upload_sticker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Name */
+                    name: string;
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationStickerOut"];
+                };
+            };
+        };
+    };
+    api_endpoints_automations_delete_sticker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sticker_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_endpoints_automations_sticker_image: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sticker_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
