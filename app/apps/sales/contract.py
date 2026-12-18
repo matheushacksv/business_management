@@ -235,11 +235,11 @@ def _mark(values: dict[str, str]) -> dict[str, str]:
 
 
 def generate_contract_service(*, user: User, sale_id: int, template_id: int | None = None) -> SaleContract:
-    """Fills the template (the company's default one when none is chosen) with the sale's data and stores it as the
-    sale's draft, overwriting the previous one."""
+    """Fills the template (the company's default one when none is chosen; a chosen one may belong to any of the user's
+    companies) with the sale's data and stores it as the sale's draft, overwriting the previous one."""
     sale = _sales_for(user).select_related('company', 'contact', 'plan').get(pk=sale_id)
-    templates = ContractTemplate.objects.filter(company=sale.company)
-    template = templates.filter(pk=template_id).first() if template_id else templates.filter(is_default=True).first()
+    templates = list_templates_service(user=user)
+    template = (templates.filter(pk=template_id) if template_id else templates.filter(company=sale.company, is_default=True)).first()
     if template_id and template is None:
         raise ValidationError('Modelo de contrato não encontrado')
     missing = [] if template and template.html.strip() else ['modelo de contrato']

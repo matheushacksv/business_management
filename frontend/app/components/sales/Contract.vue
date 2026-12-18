@@ -155,14 +155,17 @@ const savingDraft = ref(false)
 const keys = ref<string[]>([])
 const templates = ref<Template[]>([])
 const templateId = ref<number | undefined>()
+const foreign = (t: Template) => t.company_id !== props.sale.company_id
+const templateItems = computed(() => templates.value.map(t => ({ label: foreign(t) ? `${t.name} · ${t.company_name}` : t.name, value: t.id })))
 const previewUrl = ref('')
 
 async function loadTemplates() {
   try {
     const [list, names] = await Promise.all([unwrap(api.GET('/api/contract-template')), unwrap(api.GET('/api/contract-key'))])
-    templates.value = list.filter(t => t.company_id === props.sale.company_id)
+    // The sale's company first; the others stay available for special contracts
+    templates.value = [...list].sort((a, b) => Number(foreign(a)) - Number(foreign(b)))
     keys.value = names
-    templateId.value = draft.value?.template_id ?? templates.value.find(t => t.is_default)?.id
+    templateId.value = draft.value?.template_id ?? templates.value.find(t => t.is_default && !foreign(t))?.id
   } catch (e) {
     notifyError(e)
   }
@@ -191,7 +194,12 @@ async function loadDraft() {
 watch(() => props.sale.id, () => { editing.value = false; loadDraft() }, { immediate: true })
 
 async function generate() {
-  if (draft.value?.edited && !await confirm({ title: 'Gerar novamente?', description: 'As edições feitas no contrato serão perdidas.', confirmLabel: 'Gerar novamente' })) return
+  const template = templates.value.find(t => t.id === templateId.value)
+  const warnings = [
+    template && foreign(template) && `O modelo é da empresa ${template.company_name}, diferente da empresa da venda. Confira os dados da contratada.`,
+    draft.value?.edited && 'As edições feitas no contrato serão perdidas.',
+  ].filter(Boolean)
+  if (warnings.length && !await confirm({ title: 'Gerar contrato?', description: warnings.join(' '), confirmLabel: 'Gerar' })) return
   generating.value = true
   try {
     draft.value = await unwrap(api.POST('/api/sale/{sale_id}/contract/generate', {
@@ -343,7 +351,7 @@ function setSignedOn(date: string) {
     <section class="space-y-3">
       <div class="flex flex-wrap items-center gap-2">
         <h3 class="mr-2 text-sm font-medium text-highlighted">Contrato</h3>
-        <USelect v-if="editable && templates.length" v-model="templateId" :items="templates.map(t => ({ label: t.name, value: t.id }))" size="sm" class="w-48" />
+        <USelect v-if="editable && templates.length" v-model="templateId" :items="templateItems" size="sm" class="w-64" />
         <UButton v-if="editable" :label="draft ? 'Gerar novamente' : 'Gerar contrato'" icon="i-lucide-wand-sparkles" color="neutral" variant="outline" size="sm"
                  :loading="generating" @click="generate" />
         <UButton v-if="editable && draft && !editing" label="Editar" icon="i-lucide-pencil" color="neutral" variant="outline" size="sm" @click="startEdit" />
