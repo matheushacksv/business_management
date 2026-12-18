@@ -553,10 +553,20 @@ class TemplateChoiceTests(ContractBase):
         self.assertEqual((r.json()['html'], r.json()['template_id']), ('<p>Contrato de '+AUTO('razao_social', 'Cliente Ltda')+'</p>', other.pk))
         self.assertEqual(self.api('post', f'/sale/{self.sale2.pk}/contract/generate?template_id=999999').status_code, 400)
 
-    def test_template_of_another_company_is_not_usable(self):
+    def test_template_of_another_company_of_the_user(self):
         self.installments(1, '12000', status=REALIZED)
+        other = Company.objects.create(name='B', cnpj='11222333000181')
+        special = ContractTemplate.objects.create(company=other, name='Especial', is_default=True, html='<p>Especial</p>')
+        self.assertEqual(self.generate().template_id, self.template.pk)  # the default is still the sale's company's
+        r = self.api('post', f'/sale/{self.sale2.pk}/contract/generate?template_id={special.pk}')
+        self.assertEqual((r.json()['html'], r.json()['template_id']), ('<p>Especial</p>', special.pk))
+
+    def test_template_out_of_the_user_companies_is_not_usable(self):
+        self.installments(1, '12000', status=REALIZED)
+        finance = User.objects.create_user(email='fin@test.com', password='Str@ngPassw8rd2026', role=Role.FINANCE)
+        finance.companies.add(self.company)
         stranger = ContractTemplate.objects.create(company=Company.objects.create(name='B', cnpj='11222333000181'), html='<p>x</p>')
-        self.assertEqual(self.api('post', f'/sale/{self.sale2.pk}/contract/generate?template_id={stranger.pk}').status_code, 400)
+        self.assertEqual(self.api('post', f'/sale/{self.sale2.pk}/contract/generate?template_id={stranger.pk}', user=finance).status_code, 400)
 
     def test_company_without_template(self):
         self.installments(1, '12000', status=REALIZED)
